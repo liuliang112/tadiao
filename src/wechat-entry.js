@@ -1,38 +1,36 @@
 import { StackGame } from "./game.js";
 import { platform } from "./platform.js";
+import { WechatUI, touchPoint } from "./wechat-ui.js";
 
 const canvas = globalThis.canvas || wx.createCanvas();
-let bestClean = Number(platform.load("bestClean", 0));
-let bestExplore = Number(platform.load("bestExplore", 0));
+const systemInfo = wx.getSystemInfoSync?.() || { windowWidth: 390, windowHeight: 693 };
+let ui;
 
 if (wx.cloud) wx.cloud.init({ traceUser: true });
 platform.login();
-platform.completeAssistFromLaunch();
 wx.showShareMenu({ withShareTicket: true });
 wx.onShareAppMessage(() => ({
-  title: `我在叠上天里吊到了${bestClean}层`,
-  query: `h=${bestClean}`,
+  title: `来玩叠上天，看看谁能吊得更高`,
+  query: "from=share",
 }));
 
 const game = new StackGame(canvas, {
+  onStart() {
+    ui?.onStart();
+  },
   onGameOver(result) {
-    bestClean = Math.max(bestClean, result.cleanHeight);
-    bestExplore = Math.max(bestExplore, result.height);
-    platform.save("bestClean", bestClean);
-    platform.save("bestExplore", bestExplore);
-    platform.uploadScore(bestClean, bestExplore);
+    ui?.onGameOver(result);
+    platform.uploadScore(ui?.bestClean || 0, ui?.bestExplore || 0);
   },
   onFeedback(feedback) {
     platform.vibrateFeedback(feedback.rating);
   },
 });
-game.setSkin(platform.load("equippedSkin", "wood"));
-game.setCrane(platform.load("equippedCrane", "industrial"));
-game.setBackground(platform.load("equippedBackground", "daybreak"));
+ui = new WechatUI(game, platform);
 
-wx.onTouchStart(() => {
-  if (game.state === "over" || game.state === "idle") game.start();
-  else if (game.state === "swing") game.drop();
+wx.onTouchStart((event) => {
+  const point = touchPoint(event, systemInfo);
+  if (point) ui.touch(point.x, point.y);
 });
 
-game.start();
+game.render();

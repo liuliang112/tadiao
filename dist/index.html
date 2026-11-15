@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
     <meta name="theme-color" content="#8ed5ee" />
     <title>叠上天</title>
-    <script type="module" crossorigin src="/assets/index-C70Gf3oM.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-YjymJLpk.css">
+    <script type="module" crossorigin src="/assets/index-l7QCtrek.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-C2e35vyQ.css">
   </head>
   <body>
     <main id="game-shell">
@@ -31,6 +31,7 @@
           <div>
             <span>当前装扮</span>
             <strong id="current-skin-name">工地原木</strong>
+            <span id="current-crane-name">工程黄</span>
           </div>
         </div>
         <div class="home-actions">
@@ -63,7 +64,7 @@
         <div id="crane-grid" class="product-grid hidden"></div>
         <div id="background-grid" class="product-grid hidden"></div>
         <div id="coin-grid" class="coin-grid hidden"></div>
-        <p class="shop-note">每局按层数和得分获得螺母。达到商品标注的历史层数后，可用螺母兑换；稀有款使用吊钩币。所有装扮都不改变判定。</p>
+        <p class="shop-note">箱子从低级排到顶级，每种都有自己的箱面光效，箱沿留白用来对落点。螺母款要先打到标注层数，吊钩币可以直接换更亮的箱子。装扮不改变判定。</p>
       </section>
 
       <section id="result-panel" class="screen result-screen hidden">
@@ -77,11 +78,10 @@
           </div>
           <div class="actions">
             <button id="retry-button">再来一局</button>
-            <button id="continue-button" class="secondary">看视频再吊一次</button>
-            <button id="assist-button" class="secondary">请好友送续吊券</button>
+            <button id="continue-button" class="secondary">免费续吊一次</button>
             <button id="result-home" class="text-button">返回首页</button>
           </div>
-          <p class="note" id="result-note">继续后仍可解锁风景，好友榜成绩停在当前层。</p>
+          <p class="note" id="result-note">每局可以免费续吊一次，续吊后不再提高好友榜成绩。</p>
         </div>
       </section>
 

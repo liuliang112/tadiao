@@ -28,4 +28,12 @@ export default [
       globals: { wx: "readonly" },
     },
   },
+  {
+    files: ["cloudfunctions/**/*.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "commonjs",
+      globals: globals.node,
+    },
+  },
 ];

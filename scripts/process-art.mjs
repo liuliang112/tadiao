@@ -1,6 +1,7 @@
 import { access, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { generateTierCranes } from "./generate-cranes.mjs";
 
 const sourceRoot = "/Users/liuliang/.cursor/projects/Users-liuliang-game/assets";
 const outputRoot = path.resolve("public/art");
@@ -95,29 +96,7 @@ for (const name of ["rescue", "gold", "mech", "quantum", "lunar", "carbon"]) {
   await rm(path.join(outputRoot, temporary));
 }
 
-await removeDarkBackground("modern-crane-skins.jpg", "modern-crane-skins.png");
-const craneNames = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
-for (let index = 0; index < craneNames.length; index += 1) {
-  await sharp(path.join(outputRoot, "modern-crane-skins.png"))
-    .extract({
-      left: (index % 4) * 256,
-      top: Math.floor(index / 4) * 288,
-      width: 256,
-      height: 288,
-    })
-    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toFile(path.join(outputRoot, `crane-${craneNames[index]}.png`));
-}
-for (const name of craneNames) {
-  const temporary = `crane-${name}-source.png`;
-  await removeDarkBackground(`crane-${name}-full.jpg`, temporary);
-  await sharp(path.join(outputRoot, temporary))
-    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toFile(path.join(outputRoot, `crane-${name}.png`));
-  await rm(path.join(outputRoot, temporary));
-}
+await generateTierCranes(outputRoot);
 
 const backgroundNames = ["daybreak", "sunset", "night", "aurora", "cyber"];
 for (let index = 0; index < backgroundNames.length; index += 1) {

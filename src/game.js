@@ -18,8 +18,10 @@ const CARGO_ART = [
   "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
 ];
 const CRANE_ART = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
-const CRANE_FRAME = { mastX: 199, jibRight: 701, boomY: 135, boomDepth: 52, driver: [232, 118] };
-const CRANE_LAYOUTS = Array.from({ length: 8 }, () => CRANE_FRAME);
+const CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
+const CRANE_LAYOUTS = Array.from({ length: 8 }, () => ({ ...CRANE_FRAME }));
+CRANE_LAYOUTS[5].boomDepth = 88;
+CRANE_LAYOUTS[7].boomDepth = 78;
 const BACKGROUND_ART = ["daybreak", "sunset", "night", "aurora", "cyber"];
 const ALTITUDE = {
   city: 6, clouds: 12, aviation: 24, stratosphere: 36, orbit: 50,
@@ -101,7 +103,7 @@ export class StackGame {
     if (!makeImage) return;
     const artwork = [
       ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png`]),
-      ...CRANE_ART.map((name, index) => [`crane${index}`, `/art/crane-${name}.png?v=armor`]),
+      ...CRANE_ART.map((name, index) => [`crane${index}`, `/art/crane-${name}.png?v=tier5`]),
       ...BACKGROUND_ART.map((name, index) => [`background${index}`, `/art/background-${name}.jpg`]),
       ["trafficBird", "/art/traffic-bird.png?v=2"],
       ["trafficPlane", "/art/traffic-plane.png?v=2"],
@@ -1966,100 +1968,151 @@ export class StackGame {
     const { id, fill, edge, accent } = this.craneStyle;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    if (id === "blacksteel") {
-      ctx.fillStyle = edge;
-      ctx.fillRect(-6, -4, 12, 10);
-      ctx.fillStyle = accent;
-      ctx.fillRect(5, -9, 3, 8);
-      ctx.strokeStyle = fill;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, 7, 5.5, 0.2, Math.PI * 0.8);
+    const pulley = (width, height, body, rim = edge) => {
+      ctx.fillStyle = body;
+      this.roundRect(ctx, -width / 2, -height, width, height, 2.5);
+      ctx.fill();
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.arc(0, -height * 0.5, Math.min(3.2, height * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = body;
+      ctx.beginPath();
+      ctx.arc(0, -height * 0.5, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const forgedHook = (radius, color, lineWidth = 2.6, latch = accent) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      ctx.moveTo(0, -1);
+      ctx.lineTo(0, 3);
+      ctx.arc(-1, 5, radius, -0.2, Math.PI * 0.92);
+      ctx.stroke();
+      ctx.strokeStyle = latch;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-radius - 0.2, 3.2);
+      ctx.lineTo(-1.5, 6.2);
+      ctx.stroke();
+    };
+    if (id === "blacksteel") {
+      pulley(15, 10, fill);
+      ctx.fillStyle = accent;
+      ctx.fillRect(-7.5, -3.5, 15, 2.5);
+      forgedHook(5.8, "#111820", 3.4, accent);
       return;
     }
     if (id === "royal") {
-      ctx.fillStyle = fill;
-      ctx.fillRect(-8, -5, 16, 11);
+      pulley(19, 11, "#171b21", accent);
       ctx.fillStyle = accent;
-      ctx.fillRect(-5, -3, 3, 3);
-      ctx.fillRect(2, -3, 3, 3);
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.arc(0, 8, 6.5, 0.1, Math.PI * 0.9);
+      ctx.arc(-4.5, -5.6, 2.3, 0, Math.PI * 2);
+      ctx.arc(4.5, -5.6, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-2, -1);
+      ctx.lineTo(-2, 3);
+      ctx.arc(-5, 4.5, 4.2, -0.15, Math.PI * 0.8);
+      ctx.moveTo(2, -1);
+      ctx.lineTo(2, 3);
+      ctx.arc(5, 4.5, 4.2, Math.PI + 0.15, Math.PI * 1.8, true);
       ctx.stroke();
       return;
     }
     if (id === "lunar") {
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(-4, -8, 8, 14);
-      ctx.strokeStyle = fill;
-      ctx.lineWidth = 1.4;
+      pulley(14, 11, "#dce5e8", "#273640");
+      ctx.fillStyle = "#273640";
+      this.roundRect(ctx, -5, -2, 10, 8, 2);
+      ctx.fill();
+      ctx.strokeStyle = "#4fc7e8";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 8, 4.2, 0.3, Math.PI * 0.75);
+      ctx.moveTo(-4, 3);
+      ctx.lineTo(-2, 7);
+      ctx.lineTo(0, 5);
+      ctx.lineTo(2, 7);
+      ctx.lineTo(4, 3);
       ctx.stroke();
       return;
     }
     if (id === "solar") {
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = 2;
-      ctx.fillStyle = accent;
-      ctx.beginPath();
-      ctx.arc(0, -2, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = edge;
-      ctx.beginPath();
-      ctx.arc(0, -2, 2.2, 0, Math.PI * 2);
-      ctx.stroke();
+      pulley(17, 10, "#e7dcc0", "#574424");
+      ctx.strokeStyle = "#d9a536";
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, 7, 5, 0.25, Math.PI * 0.8);
+      ctx.arc(0, -5, 5.5, 0, Math.PI * 2);
       ctx.stroke();
+      forgedHook(5.4, "#574424", 2.8, "#fff0a0");
       return;
     }
     if (id === "neon") {
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(-5, -6, 10, 12);
+      pulley(15, 10, "#1e2734", "#22e7e3");
+      ctx.strokeStyle = "#df38ff";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, 8, 4.5, 0.35, Math.PI * 0.7);
+      ctx.moveTo(-5, 0);
+      ctx.lineTo(-4, 6);
+      ctx.lineTo(0, 7);
+      ctx.lineTo(4, 6);
+      ctx.lineTo(5, 0);
+      ctx.stroke();
+      ctx.strokeStyle = "#22e7e3";
+      ctx.beginPath();
+      ctx.moveTo(-3.5, 3);
+      ctx.lineTo(3.5, 3);
       ctx.stroke();
       return;
     }
     if (id === "skyhook") {
-      ctx.fillStyle = edge;
-      ctx.fillRect(-11, -2, 8, 5);
-      ctx.fillRect(3, -2, 8, 5);
-      ctx.fillStyle = accent;
-      ctx.fillRect(-9, -1, 4, 2);
-      ctx.fillRect(5, -1, 4, 2);
+      pulley(18, 9, "#252936", "#8e51e8");
+      ctx.fillStyle = "#252936";
+      this.roundRect(ctx, -14, -1, 28, 6, 2);
+      ctx.fill();
+      ctx.strokeStyle = "#8e51e8";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#d7b4ff";
+      ctx.fillRect(-11, 1, 7, 2);
+      ctx.fillRect(4, 1, 7, 2);
+      ctx.strokeStyle = "#8e51e8";
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(-8, 8);
+      ctx.moveTo(11, 5);
+      ctx.lineTo(8, 8);
+      ctx.stroke();
       return;
     }
     if (id === "imperialDragon") {
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-7, -2);
-      ctx.lineTo(-4, 8);
-      ctx.moveTo(0, -4);
-      ctx.lineTo(0, 9);
-      ctx.moveTo(7, -2);
-      ctx.lineTo(4, 8);
+      pulley(20, 11, "#353d47", "#b88232");
+      ctx.fillStyle = "#11161c";
+      this.roundRect(ctx, -13, -2, 26, 6, 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6fe9ff";
+      ctx.lineWidth = 1.7;
       ctx.stroke();
-      ctx.fillStyle = edge;
-      ctx.fillRect(-5, -5, 10, 4);
+      ctx.strokeStyle = "#b88232";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-11, 4);
+      ctx.lineTo(-8, 8);
+      ctx.moveTo(-4, 4);
+      ctx.lineTo(-3, 8);
+      ctx.moveTo(4, 4);
+      ctx.lineTo(3, 8);
+      ctx.moveTo(11, 4);
+      ctx.lineTo(8, 8);
+      ctx.stroke();
       return;
     }
-    ctx.fillStyle = edge;
-    ctx.fillRect(-6, -3, 12, 9);
-    ctx.strokeStyle = fill;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(0, 8, 6, 0.15, Math.PI * 0.85);
-    ctx.stroke();
+    pulley(14, 9, fill);
+    forgedHook(5.4, edge, 2.8, "#ffc857");
   }
 
   sheavePoint(layout) {

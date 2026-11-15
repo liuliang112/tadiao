@@ -1,5 +1,5 @@
 {
-  "name": "claim-assist-reward",
+  "name": "login-session",
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {

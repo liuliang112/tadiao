@@ -18,7 +18,6 @@ const resultPanel = document.querySelector("#result-panel");
 const gameHud = document.querySelector("#game-hud");
 const dropButton = document.querySelector("#drop-button");
 const continueButton = document.querySelector("#continue-button");
-const assistButton = document.querySelector("#assist-button");
 const bestHeight = document.querySelector("#best-height");
 
 let bestClean = Number(platform.load("bestClean", 0));
@@ -31,7 +30,6 @@ let equippedCrane = platform.load("equippedCrane", "industrial");
 let ownedCranes = platform.load("ownedCranes", ["industrial"]);
 let equippedBackground = platform.load("equippedBackground", "daybreak");
 let ownedBackgrounds = platform.load("ownedBackgrounds", ["daybreak"]);
-let continueTickets = Number(platform.load("continueTickets", 0));
 const isTestMode = ["127.0.0.1", "localhost"].includes(window.location.hostname);
 if (isTestMode) {
   bolts = Math.max(bolts, 9999);
@@ -64,13 +62,9 @@ const game = new StackGame(canvas, {
     document.querySelector("#result-zone").textContent = `到达${result.zone} · ${result.score} 分`;
     document.querySelector("#result-score").textContent = result.score;
     continueButton.classList.toggle("hidden", !result.canContinue || result.demoMode);
-    assistButton.classList.toggle("hidden", !result.canContinue || result.demoMode);
-    assistButton.textContent = continueTickets > 0
-      ? `使用好友续吊券（${continueTickets}）`
-      : "请好友送续吊券";
     document.querySelector("#result-note").textContent = result.assisted
       ? "本局已经继续过一次，再来一局可以重新冲榜。"
-      : "继续后仍可解锁风景，好友榜成绩停在当前层。";
+      : "每局可以免费续吊一次，续吊后不再提高好友榜成绩。";
 
     const earnedBolts = result.assisted || result.demoMode
       ? 0
@@ -140,7 +134,7 @@ function cargoArtworkUrl(index) {
 }
 
 function craneArtworkUrl(index) {
-  return `/art/crane-${["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"][index]}.png`;
+  return `/art/crane-${["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"][index]}.png?v=tier5`;
 }
 
 function backgroundArtworkUrl(index) {
@@ -328,12 +322,18 @@ function renderCoinPacks() {
         showToast(result.reason);
         return;
       }
-      coins += result.coins;
+      coins = result.simulated
+        ? coins + result.coins
+        : Number(result.balance ?? coins);
       saveInventory();
       renderSkins();
       renderCranes();
       renderBackgrounds();
-      showToast(result.simulated ? `试玩到账 ${result.coins} 吊钩币` : `到账 ${result.coins} 吊钩币`);
+      showToast(result.pending
+        ? result.reason
+        : result.simulated
+          ? `试玩到账 ${result.coins} 吊钩币`
+          : `余额已更新：${coins} 吊钩币`);
     });
     return card;
   }));
@@ -380,33 +380,8 @@ dropButton.addEventListener("pointerdown", (event) => {
   event.stopPropagation();
   game.drop();
 });
-continueButton.addEventListener("click", async () => {
-  continueButton.disabled = true;
-  const completed = await platform.rewardedVideo(import.meta.env.VITE_REWARDED_AD_ID);
-  continueButton.disabled = false;
-  if (completed) game.continueGame();
-});
-assistButton.addEventListener("click", async () => {
-  if (continueTickets > 0) {
-    continueTickets -= 1;
-    platform.save("continueTickets", continueTickets);
-    game.continueGame();
-    return;
-  }
-  assistButton.disabled = true;
-  assistButton.textContent = "正在邀请好友";
-  const result = await platform.requestFriendAssist(game.height);
-  assistButton.disabled = false;
-  if (result.granted) {
-    showToast(result.simulated ? "试玩：好友已送来续吊券" : "好友续吊券已到账");
-    game.continueGame();
-  } else if (result.pending) {
-    assistButton.textContent = "等待好友打开";
-    showToast("好友打开邀请后，续吊券会自动到账");
-  } else {
-    assistButton.textContent = "请好友送续吊券";
-    showToast(result.reason);
-  }
+continueButton.addEventListener("click", () => {
+  game.continueGame();
 });
 
 window.addEventListener("keydown", (event) => {
@@ -418,13 +393,6 @@ window.addEventListener("keydown", (event) => {
 
 renderCoinPacks();
 updateWallets();
-platform.completeAssistFromLaunch();
-platform.claimFriendAssist().then((tickets) => {
-  if (tickets <= 0) return;
-  continueTickets += tickets;
-  platform.save("continueTickets", continueTickets);
-  showToast(`好友送来 ${tickets} 张续吊券`);
-});
 game.setSkin(equippedSkin);
 game.setCrane(equippedCrane);
 game.setBackground(equippedBackground);

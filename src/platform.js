@@ -1,4 +1,14 @@
 const isWeChat = typeof wx !== "undefined";
+let loginPromise;
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+function callFunction(name, data = {}) {
+  if (!isWeChat || !wx.cloud?.callFunction) {
+    return Promise.reject(new Error("微信云开发尚未配置"));
+  }
+  return wx.cloud.callFunction({ name, data }).then((result) => result.result || {});
+}
 
 export const platform = {
   isWeChat,
@@ -23,8 +33,21 @@ export const platform = {
   },
 
   login() {
-    if (!isWeChat) return;
-    wx.login({ fail: () => {} });
+    if (!isWeChat) return Promise.resolve({ success: true, simulated: true });
+    if (loginPromise) return loginPromise;
+    loginPromise = new Promise((resolve) => {
+      wx.login({
+        success: async ({ code }) => {
+          try {
+            resolve(await callFunction("loginSession", { code }));
+          } catch (error) {
+            resolve({ success: false, reason: error?.errMsg || error?.message || "微信登录失败" });
+          }
+        },
+        fail: () => resolve({ success: false, reason: "微信登录失败" }),
+      });
+    });
+    return loginPromise;
   },
 
   share(height, zone) {
@@ -48,90 +71,85 @@ export const platform = {
     });
   },
 
-  async rewardedVideo(adUnitId) {
-    if (!isWeChat || !adUnitId || !wx.createRewardedVideoAd) return true;
-    const ad = wx.createRewardedVideoAd({ adUnitId });
-    return new Promise((resolve) => {
-      const finish = (result) => {
-        ad.offClose(finish);
-        resolve(result?.isEnded !== false);
-      };
-      ad.onClose(finish);
-      ad.show().catch(() => ad.load().then(() => ad.show()).catch(() => resolve(false)));
-    });
-  },
-
   async purchaseCoins(pack) {
     if (!isWeChat) {
-      await new Promise((resolve) => setTimeout(resolve, 450));
+      await wait(450);
       return { success: true, simulated: true, coins: pack.coins };
     }
-    if (!wx.checkIsSupportMidasPayment || !wx.requestMidasPaymentGameItem) {
+    if (!wx.requestMidasPaymentGameItem) {
       return { success: false, reason: "当前微信版本暂不支持虚拟支付" };
     }
-    const supported = await new Promise((resolve) => {
-      wx.checkIsSupportMidasPayment({
-        success: (result) => resolve(Boolean(result.data?.allow_pay)),
-        fail: () => resolve(false),
+    if (wx.checkIsSupportMidasPayment) {
+      const supported = await new Promise((resolve) => {
+        wx.checkIsSupportMidasPayment({
+          success: (result) => resolve(Boolean(result.data?.allow_pay)),
+          fail: () => resolve(false),
+        });
       });
-    });
-    if (!supported) return { success: false, reason: "当前设备暂不支持虚拟支付" };
-    if (!wx.cloud?.callFunction) return { success: false, reason: "支付云函数尚未配置" };
+      if (!supported) return { success: false, reason: "当前设备暂不支持虚拟支付" };
+    }
 
     try {
-      const order = await wx.cloud.callFunction({
-        name: "createCoinOrder",
-        data: { productId: pack.id },
+      const login = await this.login();
+      if (!login.success) return login;
+      const before = await this.getWallet();
+      const system = wx.getDeviceInfo?.() || wx.getSystemInfoSync?.() || {};
+      const order = await callFunction("commerce", {
+        action: "createOrder",
+        productId: pack.id,
+        platform: system.platform,
       });
-      const payment = order.result?.payment;
-      if (!payment) return { success: false, reason: "订单创建失败" };
+      if (!order.success || !order.payment) {
+        return { success: false, reason: order.reason || "订单创建失败" };
+      }
       await new Promise((resolve, reject) => {
-        wx.requestMidasPaymentGameItem({ ...payment, mode: "coins", success: resolve, fail: reject });
+        wx.requestMidasPaymentGameItem({ ...order.payment, success: resolve, fail: reject });
       });
-      return { success: true, coins: pack.coins };
+      const expected = Number(before.balance || 0) + pack.coins;
+      for (let attempt = 0; attempt < 12; attempt += 1) {
+        await wait(attempt === 0 ? 500 : 1000);
+        const wallet = await this.getWallet();
+        if (wallet.success && wallet.balance >= expected) {
+          return { success: true, balance: wallet.balance };
+        }
+      }
+      return {
+        success: true,
+        pending: true,
+        balance: Number(before.balance || 0),
+        reason: "支付已完成，吊钩币正在到账",
+      };
     } catch (error) {
       return { success: false, reason: error?.errMsg || "支付没有完成" };
     }
   },
 
-  async requestFriendAssist(height) {
+  async getWallet() {
     if (!isWeChat) {
-      await new Promise((resolve) => setTimeout(resolve, 650));
-      return { granted: true, simulated: true };
+      return {
+        success: true,
+        simulated: true,
+        balance: Number(this.load("coins", 0)),
+        ownedItems: [],
+        paymentEnabled: false,
+      };
     }
-    if (!wx.cloud?.callFunction) return { granted: false, reason: "好友助力云函数尚未配置" };
     try {
-      const invite = await wx.cloud.callFunction({
-        name: "createAssistInvite",
-        data: { height },
-      });
-      const inviteId = invite.result?.inviteId;
-      if (!inviteId) return { granted: false, reason: "助力邀请创建失败" };
-      wx.shareAppMessage({
-        title: `我的塔已经叠到${height}层，帮我送一张续吊券`,
-        query: `assist=${encodeURIComponent(inviteId)}`,
-      });
-      return { granted: false, pending: true };
+      const result = await callFunction("commerce", { action: "wallet" });
+      return result.success ? result : { success: false, reason: result.reason || "钱包读取失败" };
     } catch (error) {
-      return { granted: false, reason: error?.errMsg || "暂时无法发起助力" };
+      return { success: false, reason: error?.errMsg || error?.message || "钱包读取失败" };
     }
   },
 
-  async claimFriendAssist() {
-    if (!isWeChat || !wx.cloud?.callFunction) return 0;
+  async spendCoins(productId) {
+    if (!isWeChat) return { success: false, reason: "浏览器使用本地测试余额" };
     try {
-      const result = await wx.cloud.callFunction({ name: "claimAssistReward" });
-      return Number(result.result?.tickets || 0);
-    } catch {
-      return 0;
+      const result = await callFunction("commerce", { action: "spend", productId });
+      return result.success ? result : { success: false, reason: result.reason || "购买失败" };
+    } catch (error) {
+      return { success: false, reason: error?.errMsg || error?.message || "购买失败" };
     }
-  },
-
-  completeAssistFromLaunch() {
-    if (!isWeChat || !wx.cloud?.callFunction) return;
-    const inviteId = wx.getLaunchOptionsSync?.().query?.assist;
-    if (!inviteId) return;
-    wx.cloud.callFunction({ name: "completeAssist", data: { inviteId } }).catch(() => {});
   },
 
   vibrateFeedback(rating) {

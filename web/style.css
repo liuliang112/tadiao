@@ -223,7 +223,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .crane-swatch, .background-swatch {
   position: relative;
-  height: 72px;
+  height: 96px;
   margin-bottom: 9px;
   overflow: hidden;
   border-radius: 8px;
@@ -275,7 +275,11 @@ canvas { display: block; width: 100%; height: 100%; }
   background-repeat: no-repeat;
   background-size: cover;
 }
-.crane-swatch.artwork-swatch { background-size: contain; }
+.crane-swatch.artwork-swatch {
+  background-color: #07141a;
+  background-size: 145% auto;
+  background-position: 0% 14%;
+}
 .background-swatch.artwork-swatch { background-position: center 72%; }
 .artwork-swatch::before, .artwork-swatch::after { display: none; }
 .product-meta { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
