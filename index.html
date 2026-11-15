@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <meta name="theme-color" content="#8ed5ee" />
+    <title>叠上天</title>
+    <link rel="stylesheet" href="/web/style.css" />
+  </head>
+  <body>
+    <main id="game-shell">
+      <canvas id="game" aria-label="叠上天游戏画面"></canvas>
+
+      <section id="home-panel" class="screen home-screen">
+        <header class="topbar">
+          <div class="brand-mark">叠</div>
+          <div class="wallet"><span>螺母</span><strong id="bolt-balance">240</strong></div>
+          <div class="wallet premium"><span>吊钩币</span><strong id="coin-balance">0</strong></div>
+        </header>
+        <div class="home-copy">
+          <p class="eyebrow">TOWER CRANE</p>
+          <h1>叠上天</h1>
+          <p>抓住摆锤最低点，把城市一层层留在脚下。</p>
+        </div>
+        <div class="home-card">
+          <div>
+            <span>历史最高</span>
+            <strong id="best-height">0 层</strong>
+          </div>
+          <div>
+            <span>当前装扮</span>
+            <strong id="current-skin-name">工地原木</strong>
+            <span id="current-crane-name">工程黄</span>
+          </div>
+        </div>
+        <div class="home-actions">
+          <button id="start-button" class="primary-action">开始吊装</button>
+          <button id="shop-button" class="icon-action"><span class="tool-icon">◇</span>工坊</button>
+        </div>
+        <button id="demo-button" class="demo-action">自动演示全部精准反馈</button>
+        <p class="home-tip" id="home-tip">整块屏幕都可以松钩</p>
+      </section>
+
+      <section id="shop-panel" class="screen shop-screen hidden">
+        <header class="shop-header">
+          <button id="shop-back" class="round-button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">WORKSHOP</p><h2>吊装工坊</h2></div>
+          <div class="wallet premium"><span>吊钩币</span><strong id="shop-coin-balance">0</strong></div>
+        </header>
+        <div class="shop-preview" id="shop-preview">
+          <div class="preview-crane"></div>
+          <div class="preview-rope"></div>
+          <div class="preview-box" id="preview-box"></div>
+          <p id="preview-skin-name">工地原木</p>
+        </div>
+        <nav class="shop-tabs">
+          <button class="shop-tab active" data-tab="skins">箱子皮肤</button>
+          <button class="shop-tab" data-tab="cranes">塔吊</button>
+          <button class="shop-tab" data-tab="backgrounds">背景</button>
+          <button class="shop-tab" data-tab="coins">吊钩币</button>
+        </nav>
+        <div id="skin-grid" class="product-grid"></div>
+        <div id="crane-grid" class="product-grid hidden"></div>
+        <div id="background-grid" class="product-grid hidden"></div>
+        <div id="coin-grid" class="coin-grid hidden"></div>
+        <p class="shop-note">箱子从低级排到顶级，每种都有自己的箱面光效，箱沿留白用来对落点。螺母款要先打到标注层数，吊钩币可以直接换更亮的箱子。装扮不改变判定。</p>
+      </section>
+
+      <section id="result-panel" class="screen result-screen hidden">
+        <div class="result-card">
+          <p class="eyebrow" id="result-reason">塔倒了</p>
+          <h2 id="result-height">0 层</h2>
+          <p id="result-zone">到达工地</p>
+          <div class="result-stats">
+            <div><span>本局得分</span><strong id="result-score">0</strong></div>
+            <div><span>获得螺母</span><strong id="result-bolts">+8</strong></div>
+          </div>
+          <div class="actions">
+            <button id="retry-button">再来一局</button>
+            <button id="continue-button" class="secondary">看视频再吊一次</button>
+            <button id="assist-button" class="secondary">请好友送续吊券</button>
+            <button id="result-home" class="text-button">返回首页</button>
+          </div>
+          <p class="note" id="result-note">继续后仍可解锁风景，好友榜成绩停在当前层。</p>
+        </div>
+      </section>
+
+      <div id="game-hud" class="game-controls hidden">
+        <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
+        <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </main>
+    <script type="module" src="/web/game-entry.js"></script>
+  </body>
+</html>

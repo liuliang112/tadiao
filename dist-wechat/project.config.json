@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "projectname": "stack-to-the-sky",
+  "compileType": "game",
+  "cloudfunctionRoot": "cloudfunctions/",
+  "setting": {
+    "es6": true,
+    "minified": false,
+    "urlCheck": false
+  }
+}
