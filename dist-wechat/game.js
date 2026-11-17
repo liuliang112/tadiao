@@ -450,7 +450,10 @@
       this.canvas = canvas2;
       this.ctx = canvas2.getContext("2d");
       this.hooks = hooks;
-      this.pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2);
+      this.pixelRatio = 1;
+      this.viewScale = 1;
+      this.viewOffsetX = 0;
+      this.viewOffsetY = 0;
       this.resize();
       this.lastTime = 0;
       this.running = false;
@@ -512,10 +515,45 @@
       context.putImageData(imageData, 0, 0);
       return canvas2;
     }
+    displayMetrics() {
+      var _a2, _b, _c, _d, _e, _f;
+      const wxInfo = ((_b = (_a2 = globalThis.wx) == null ? void 0 : _a2.getWindowInfo) == null ? void 0 : _b.call(_a2)) || ((_d = (_c = globalThis.wx) == null ? void 0 : _c.getSystemInfoSync) == null ? void 0 : _d.call(_c)) || null;
+      if ((wxInfo == null ? void 0 : wxInfo.windowWidth) && (wxInfo == null ? void 0 : wxInfo.windowHeight)) {
+        return {
+          dpr: wxInfo.pixelRatio || globalThis.devicePixelRatio || 2,
+          width: wxInfo.windowWidth,
+          height: wxInfo.windowHeight
+        };
+      }
+      const rect = (_f = (_e = this.canvas).getBoundingClientRect) == null ? void 0 : _f.call(_e);
+      return {
+        dpr: globalThis.devicePixelRatio || 1,
+        width: (rect == null ? void 0 : rect.width) || W,
+        height: (rect == null ? void 0 : rect.height) || H
+      };
+    }
     resize() {
-      this.canvas.width = W * this.pixelRatio;
-      this.canvas.height = H * this.pixelRatio;
-      this.ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+      const { dpr, width, height } = this.displayMetrics();
+      this.pixelRatio = Math.min(Math.max(dpr, 1), 3);
+      this.viewScale = Math.min(width / W, height / H);
+      this.viewOffsetX = (width - W * this.viewScale) / 2;
+      this.viewOffsetY = (height - H * this.viewScale) / 2;
+      this.canvas.width = Math.max(1, Math.round(width * this.pixelRatio));
+      this.canvas.height = Math.max(1, Math.round(height * this.pixelRatio));
+      this.applyTransform();
+    }
+    applyTransform() {
+      const scale = this.pixelRatio * this.viewScale;
+      this.ctx.setTransform(
+        scale,
+        0,
+        0,
+        scale,
+        this.viewOffsetX * this.pixelRatio,
+        this.viewOffsetY * this.pixelRatio
+      );
+      this.ctx.imageSmoothingEnabled = true;
+      if ("imageSmoothingQuality" in this.ctx) this.ctx.imageSmoothingQuality = "high";
     }
     bindInput() {
       if (this.canvas.addEventListener) {
@@ -914,7 +952,10 @@
     render() {
       const ctx = this.ctx;
       ctx.save();
-      ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = "#10181d";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      this.applyTransform();
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.shadowColor = "transparent";
@@ -3375,7 +3416,7 @@
     draw() {
       const ctx = this.game.ctx;
       ctx.save();
-      ctx.setTransform(this.game.pixelRatio, 0, 0, this.game.pixelRatio, 0, 0);
+      this.game.applyTransform();
       if (this.screen === "home") this.drawHome(ctx);
       else if (this.screen === "shop") this.drawShop(ctx);
       else if (this.screen === "result") this.drawResult(ctx);
@@ -3706,26 +3747,29 @@
       this.game.render();
     }
   };
-  function touchPoint(event, systemInfo2) {
+  function touchPoint(event, game2) {
     var _a2, _b;
     const touch = ((_a2 = event.touches) == null ? void 0 : _a2[0]) || ((_b = event.changedTouches) == null ? void 0 : _b[0]);
     if (!touch) return null;
-    const width = systemInfo2.windowWidth || W2;
-    const height = systemInfo2.windowHeight || H2;
+    const scale = game2.viewScale || 1;
     return {
-      x: touch.clientX * W2 / width,
-      y: touch.clientY * H2 / height
+      x: (touch.clientX - (game2.viewOffsetX || 0)) / scale,
+      y: (touch.clientY - (game2.viewOffsetY || 0)) / scale
     };
   }
 
   // src/wechat-entry.js
   var canvas = globalThis.canvas || wx.createCanvas();
-  var _a;
-  var systemInfo = ((_a = wx.getSystemInfoSync) == null ? void 0 : _a.call(wx)) || { windowWidth: 390, windowHeight: 693 };
   var ui;
-  if (wx.cloud) wx.cloud.init({ traceUser: true });
+  try {
+    if (wx.cloud) wx.cloud.init({ traceUser: true });
+  } catch (e) {
+  }
   platform.login();
-  wx.showShareMenu({ withShareTicket: true });
+  try {
+    wx.showShareMenu({ withShareTicket: true });
+  } catch (e) {
+  }
   wx.onShareAppMessage(() => ({
     title: `\u6765\u73A9\u5854\u540A\u53E0\u53E0\u4E50\uFF0C\u770B\u770B\u8C01\u80FD\u540A\u5F97\u66F4\u9AD8`,
     query: "from=share"
@@ -3744,8 +3788,13 @@
   });
   ui = new WechatUI(game, platform);
   wx.onTouchStart((event) => {
-    const point = touchPoint(event, systemInfo);
+    const point = touchPoint(event, game);
     if (point) ui.touch(point.x, point.y);
+  });
+  var _a;
+  (_a = wx.onWindowResize) == null ? void 0 : _a.call(wx, () => {
+    game.resize();
+    game.render();
   });
   game.render();
 })();

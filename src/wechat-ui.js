@@ -214,7 +214,7 @@ export class WechatUI {
   draw() {
     const ctx = this.game.ctx;
     ctx.save();
-    ctx.setTransform(this.game.pixelRatio, 0, 0, this.game.pixelRatio, 0, 0);
+    this.game.applyTransform();
     if (this.screen === "home") this.drawHome(ctx);
     else if (this.screen === "shop") this.drawShop(ctx);
     else if (this.screen === "result") this.drawResult(ctx);
@@ -557,14 +557,13 @@ export class WechatUI {
   }
 }
 
-export function touchPoint(event, systemInfo) {
+export function touchPoint(event, game) {
   const touch = event.touches?.[0] || event.changedTouches?.[0];
   if (!touch) return null;
-  const width = systemInfo.windowWidth || W;
-  const height = systemInfo.windowHeight || H;
+  const scale = game.viewScale || 1;
   return {
-    x: touch.clientX * W / width,
-    y: touch.clientY * H / height,
+    x: (touch.clientX - (game.viewOffsetX || 0)) / scale,
+    y: (touch.clientY - (game.viewOffsetY || 0)) / scale,
   };
 }
 

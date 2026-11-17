@@ -446,6 +446,8 @@ document.querySelector("#shop-button").addEventListener("click", () => {
 });
 document.querySelector("#shop-back").addEventListener("click", openHome);
 window.addEventListener("resize", () => {
+  game.resize();
+  game.render();
   if (!shopPanel.classList.contains("hidden")) updatePreview();
 });
 document.querySelector("#exchange-cancel").addEventListener("click", closeExchange);

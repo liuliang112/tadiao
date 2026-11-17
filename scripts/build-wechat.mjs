@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { cp, mkdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
 import sharp from "sharp";
 
@@ -13,7 +13,16 @@ const PLANETS = ["earth", "moon", "mars"];
 const TRAFFIC = ["bird", "plane", "ufo", "lander"];
 
 const outdir = "dist-wechat";
-const appid = process.env.WECHAT_APP_ID || "touristappid";
+let appid = process.env.WECHAT_APP_ID || "";
+if (!appid) {
+  try {
+    const previous = JSON.parse(await readFile(`${outdir}/project.config.json`, "utf8"));
+    if (previous.appid && previous.appid !== "touristappid") appid = previous.appid;
+  } catch {
+    // 第一次构建还没有工程配置。
+  }
+}
+if (!appid) appid = "touristappid";
 await mkdir(`${outdir}/open-data`, { recursive: true });
 await mkdir(`${outdir}/cloudfunctions`, { recursive: true });
 

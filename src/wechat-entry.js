@@ -3,12 +3,19 @@ import { platform } from "./platform.js";
 import { WechatUI, touchPoint } from "./wechat-ui.js";
 
 const canvas = globalThis.canvas || wx.createCanvas();
-const systemInfo = wx.getSystemInfoSync?.() || { windowWidth: 390, windowHeight: 693 };
 let ui;
 
-if (wx.cloud) wx.cloud.init({ traceUser: true });
+try {
+  if (wx.cloud) wx.cloud.init({ traceUser: true });
+} catch {
+  // 云开发没开通时，游戏仍然可以进入。
+}
 platform.login();
-wx.showShareMenu({ withShareTicket: true });
+try {
+  wx.showShareMenu({ withShareTicket: true });
+} catch {
+  // 分享菜单失败不影响开局。
+}
 wx.onShareAppMessage(() => ({
   title: `来玩塔吊叠叠乐，看看谁能吊得更高`,
   query: "from=share",
@@ -29,8 +36,12 @@ const game = new StackGame(canvas, {
 ui = new WechatUI(game, platform);
 
 wx.onTouchStart((event) => {
-  const point = touchPoint(event, systemInfo);
+  const point = touchPoint(event, game);
   if (point) ui.touch(point.x, point.y);
+});
+wx.onWindowResize?.(() => {
+  game.resize();
+  game.render();
 });
 
 game.render();

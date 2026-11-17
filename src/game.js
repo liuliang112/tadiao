@@ -79,7 +79,10 @@ export class StackGame {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.hooks = hooks;
-    this.pixelRatio = Math.min(globalThis.devicePixelRatio || 1, 2);
+    this.pixelRatio = 1;
+    this.viewScale = 1;
+    this.viewOffsetX = 0;
+    this.viewOffsetY = 0;
     this.resize();
     this.lastTime = 0;
     this.running = false;
@@ -147,10 +150,46 @@ export class StackGame {
     return canvas;
   }
 
+  displayMetrics() {
+    const wxInfo = globalThis.wx?.getWindowInfo?.() || globalThis.wx?.getSystemInfoSync?.() || null;
+    if (wxInfo?.windowWidth && wxInfo?.windowHeight) {
+      return {
+        dpr: wxInfo.pixelRatio || globalThis.devicePixelRatio || 2,
+        width: wxInfo.windowWidth,
+        height: wxInfo.windowHeight,
+      };
+    }
+    const rect = this.canvas.getBoundingClientRect?.();
+    return {
+      dpr: globalThis.devicePixelRatio || 1,
+      width: rect?.width || W,
+      height: rect?.height || H,
+    };
+  }
+
   resize() {
-    this.canvas.width = W * this.pixelRatio;
-    this.canvas.height = H * this.pixelRatio;
-    this.ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+    const { dpr, width, height } = this.displayMetrics();
+    this.pixelRatio = Math.min(Math.max(dpr, 1), 3);
+    this.viewScale = Math.min(width / W, height / H);
+    this.viewOffsetX = (width - W * this.viewScale) / 2;
+    this.viewOffsetY = (height - H * this.viewScale) / 2;
+    this.canvas.width = Math.max(1, Math.round(width * this.pixelRatio));
+    this.canvas.height = Math.max(1, Math.round(height * this.pixelRatio));
+    this.applyTransform();
+  }
+
+  applyTransform() {
+    const scale = this.pixelRatio * this.viewScale;
+    this.ctx.setTransform(
+      scale,
+      0,
+      0,
+      scale,
+      this.viewOffsetX * this.pixelRatio,
+      this.viewOffsetY * this.pixelRatio,
+    );
+    this.ctx.imageSmoothingEnabled = true;
+    if ("imageSmoothingQuality" in this.ctx) this.ctx.imageSmoothingQuality = "high";
   }
 
   bindInput() {
@@ -589,7 +628,10 @@ export class StackGame {
   render() {
     const ctx = this.ctx;
     ctx.save();
-    ctx.setTransform(this.pixelRatio, 0, 0, this.pixelRatio, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#10181d";
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.applyTransform();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowColor = "transparent";
