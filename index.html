@@ -4,22 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
     <meta name="theme-color" content="#8ed5ee" />
-    <title>叠上天</title>
+    <title>塔吊叠叠乐</title>
     <link rel="stylesheet" href="/web/style.css" />
   </head>
   <body>
     <main id="game-shell">
-      <canvas id="game" aria-label="叠上天游戏画面"></canvas>
+      <canvas id="game" aria-label="塔吊叠叠乐游戏画面"></canvas>
 
       <section id="home-panel" class="screen home-screen">
         <header class="topbar">
           <div class="brand-mark">叠</div>
-          <div class="wallet"><span>螺母</span><strong id="bolt-balance">240</strong></div>
-          <div class="wallet premium"><span>吊钩币</span><strong id="coin-balance">0</strong></div>
+          <div class="wallet"><span>螺母</span><strong id="bolt-balance">100</strong></div>
         </header>
         <div class="home-copy">
           <p class="eyebrow">TOWER CRANE</p>
-          <h1>叠上天</h1>
+          <h1>塔吊叠叠乐</h1>
           <p>抓住摆锤最低点，把城市一层层留在脚下。</p>
         </div>
         <div class="home-card">
@@ -37,33 +36,45 @@
           <button id="start-button" class="primary-action">开始吊装</button>
           <button id="shop-button" class="icon-action"><span class="tool-icon">◇</span>工坊</button>
         </div>
-        <button id="demo-button" class="demo-action">自动演示全部精准反馈</button>
+        <button id="rank-button" class="rank-action" type="button">好友榜</button>
         <p class="home-tip" id="home-tip">整块屏幕都可以松钩</p>
+      </section>
+
+      <section id="rank-panel" class="screen rank-screen hidden">
+        <header class="shop-header">
+          <button id="rank-back" class="round-button" type="button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">FRIENDS</p><h2>好友榜</h2></div>
+        </header>
+        <p class="rank-note">按历史最高层数排列。微信里会列出玩过的好友，浏览器里只能看到你自己。</p>
+        <ol id="rank-list" class="rank-list"></ol>
       </section>
 
       <section id="shop-panel" class="screen shop-screen hidden">
         <header class="shop-header">
           <button id="shop-back" class="round-button" aria-label="返回">‹</button>
           <div><p class="eyebrow">WORKSHOP</p><h2>吊装工坊</h2></div>
-          <div class="wallet premium"><span>吊钩币</span><strong id="shop-coin-balance">0</strong></div>
+          <div class="wallet"><span>螺母</span><strong id="shop-bolt-balance">100</strong></div>
         </header>
         <div class="shop-preview" id="shop-preview">
           <div class="preview-crane"></div>
-          <div class="preview-rope"></div>
-          <div class="preview-box" id="preview-box"></div>
+          <div class="preview-rig" id="preview-rig"></div>
+          <div class="preview-stack">
+            <div class="preview-box" id="preview-box"></div>
+            <div class="preview-box"></div>
+            <div class="preview-box"></div>
+          </div>
           <p id="preview-skin-name">工地原木</p>
         </div>
         <nav class="shop-tabs">
           <button class="shop-tab active" data-tab="skins">箱子皮肤</button>
           <button class="shop-tab" data-tab="cranes">塔吊</button>
           <button class="shop-tab" data-tab="backgrounds">背景</button>
-          <button class="shop-tab" data-tab="coins">吊钩币</button>
         </nav>
         <div id="skin-grid" class="product-grid"></div>
         <div id="crane-grid" class="product-grid hidden"></div>
         <div id="background-grid" class="product-grid hidden"></div>
         <div id="coin-grid" class="coin-grid hidden"></div>
-        <p class="shop-note">箱子从低级排到顶级，每种都有自己的箱面光效，箱沿留白用来对落点。螺母款要先打到标注层数，吊钩币可以直接换更亮的箱子。装扮不改变判定。</p>
+        <p class="shop-note">每类只有第一件免费。其余要打到标注层数，再用螺母兑换。装扮不改变判定。</p>
       </section>
 
       <section id="result-panel" class="screen result-screen hidden">
@@ -87,6 +98,18 @@
       <div id="game-hud" class="game-controls hidden">
         <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
         <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="exchange-dialog" class="exchange-dialog hidden">
+        <div class="exchange-card">
+          <p class="eyebrow">确认兑换</p>
+          <h3 id="exchange-name">救援红箱</h3>
+          <p id="exchange-detail">花费螺母后才会到账。</p>
+          <div class="exchange-actions">
+            <button id="exchange-cancel" type="button">再想想</button>
+            <button id="exchange-confirm" type="button">确认兑换</button>
+          </div>
+        </div>
       </div>
 
       <div id="toast" class="toast hidden"></div>

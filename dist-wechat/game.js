@@ -28,8 +28,8 @@
       shape: "chest",
       spriteIndex: 2,
       currency: "nuts",
-      unlock: 0,
-      price: 180
+      unlock: 6,
+      price: 160
     },
     {
       id: "midnight",
@@ -43,8 +43,8 @@
       shape: "reinforced",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 8,
-      price: 560
+      unlock: 12,
+      price: 480
     },
     {
       id: "gold",
@@ -57,9 +57,9 @@
       crane: "#c49127",
       shape: "vault",
       spriteIndex: 3,
-      currency: "coins",
-      unlock: 0,
-      price: 120
+      currency: "nuts",
+      unlock: 18,
+      price: 900
     },
     {
       id: "glass",
@@ -73,8 +73,8 @@
       shape: "prism",
       spriteIndex: 4,
       currency: "nuts",
-      unlock: 20,
-      price: 1800
+      unlock: 24,
+      price: 1400
     },
     {
       id: "reactor",
@@ -86,9 +86,9 @@
       accent: "#4be7ef",
       shape: "sprite",
       spriteIndex: 9,
-      currency: "coins",
-      unlock: 0,
-      price: 220
+      currency: "nuts",
+      unlock: 30,
+      price: 2e3
     },
     {
       id: "cosmos",
@@ -101,9 +101,9 @@
       crane: "#a9b5bd",
       shape: "pod",
       spriteIndex: 5,
-      currency: "coins",
-      unlock: 0,
-      price: 320
+      currency: "nuts",
+      unlock: 36,
+      price: 2600
     },
     {
       id: "dragonRelic",
@@ -115,9 +115,9 @@
       accent: "#d9c26b",
       shape: "sprite",
       spriteIndex: 8,
-      currency: "coins",
-      unlock: 0,
-      price: 420
+      currency: "nuts",
+      unlock: 44,
+      price: 3400
     },
     {
       id: "mech",
@@ -131,8 +131,8 @@
       shape: "capsule",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 44,
-      price: 5200
+      unlock: 50,
+      price: 4200
     },
     {
       id: "dragon",
@@ -145,9 +145,9 @@
       crane: "#633974",
       shape: "hex",
       spriteIndex: 7,
-      currency: "coins",
-      unlock: 0,
-      price: 560
+      currency: "nuts",
+      unlock: 58,
+      price: 5200
     },
     {
       id: "jadePalace",
@@ -160,8 +160,8 @@
       shape: "sprite",
       spriteIndex: 10,
       currency: "nuts",
-      unlock: 58,
-      price: 8600
+      unlock: 70,
+      price: 6400
     },
     {
       id: "orbitalPod",
@@ -173,9 +173,9 @@
       accent: "#45cfff",
       shape: "sprite",
       spriteIndex: 11,
-      currency: "coins",
-      unlock: 0,
-      price: 760
+      currency: "nuts",
+      unlock: 80,
+      price: 7600
     }
   ];
   var CRANES = [
@@ -202,8 +202,8 @@
       accent: "#ff5d50",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 10,
-      price: 320
+      unlock: 12,
+      price: 400
     },
     {
       id: "royal",
@@ -216,7 +216,7 @@
       spriteIndex: 3,
       currency: "nuts",
       unlock: 24,
-      price: 1800
+      price: 1600
     },
     {
       id: "lunar",
@@ -227,9 +227,9 @@
       edge: "#465766",
       accent: "#d5dee6",
       spriteIndex: 4,
-      currency: "coins",
-      unlock: 32,
-      price: 180
+      currency: "nuts",
+      unlock: 36,
+      price: 2800
     },
     {
       id: "solar",
@@ -241,8 +241,8 @@
       accent: "#fff0a0",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 42,
-      price: 4600
+      unlock: 50,
+      price: 4200
     },
     {
       id: "neon",
@@ -254,8 +254,8 @@
       accent: "#9fd7ea",
       spriteIndex: 2,
       currency: "nuts",
-      unlock: 54,
-      price: 6400
+      unlock: 60,
+      price: 5600
     },
     {
       id: "skyhook",
@@ -267,8 +267,8 @@
       accent: "#c9a6e8",
       spriteIndex: 5,
       currency: "nuts",
-      unlock: 66,
-      price: 8200
+      unlock: 70,
+      price: 6800
     },
     {
       id: "imperialDragon",
@@ -279,9 +279,9 @@
       edge: "#080807",
       accent: "#d3a342",
       spriteIndex: 7,
-      currency: "coins",
+      currency: "nuts",
       unlock: 80,
-      price: 520
+      price: 8e3
     }
   ];
   var BACKGROUNDS = [
@@ -306,8 +306,8 @@
       accent: "#ffd08a",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 0,
-      price: 200
+      unlock: 6,
+      price: 120
     },
     {
       id: "night",
@@ -317,9 +317,9 @@
       bottom: "#29466a",
       accent: "#8fd9ff",
       spriteIndex: 2,
-      currency: "coins",
+      currency: "nuts",
       unlock: 12,
-      price: 120
+      price: 480
     },
     {
       id: "aurora",
@@ -331,7 +331,7 @@
       spriteIndex: 3,
       currency: "nuts",
       unlock: 24,
-      price: 2e3
+      price: 1200
     },
     {
       id: "cyber",
@@ -341,9 +341,9 @@
       bottom: "#593567",
       accent: "#ff66c9",
       spriteIndex: 4,
-      currency: "coins",
-      unlock: 32,
-      price: 200
+      currency: "nuts",
+      unlock: 36,
+      price: 2200
     }
   ];
   var COIN_PACKS = [
@@ -365,7 +365,7 @@
   var HEADER_H = 64;
   var BOOM_Y = 108;
   var ROPE_LENGTH = 168;
-  var MAX_SWING_ANGLE = 0.58;
+  var MAX_SWING_ANGLE = 0.72;
   var ROPE_ANCHOR_X = 196;
   var ROPE_ANCHOR_Y = BOOM_Y + 8;
   var MAST_LEFT = 6;
@@ -661,6 +661,8 @@
         velocityY: position.velocityY,
         material: getZone(this.height).material
       };
+      const movingRight = Math.cos(this.swingTime) > 0.02 || Math.cos(this.swingTime) >= -0.02 && Math.sin(this.swingTime) > 0;
+      this.pendingSwingTime = movingRight ? Math.PI / 2 : -Math.PI / 2;
       this.state = "falling";
       (_b = (_a2 = this.hooks).onDrop) == null ? void 0 : _b.call(_a2);
     }
@@ -727,8 +729,9 @@
       }
     }
     updateTower(dt) {
-      const spring = lerp(4.5, 9.5, this.stability / 100);
-      const damping = lerp(1.8, 4.8, this.stability / 100);
+      const firmness = this.stability / 100;
+      const spring = lerp(3.4, 12, firmness);
+      const damping = lerp(1.15, 4.6, firmness);
       const acceleration = (this.targetAngle - this.angle) * spring - this.angularVelocity * damping;
       this.angularVelocity += acceleration * dt;
       this.angle += this.angularVelocity * dt;
@@ -740,7 +743,8 @@
       const desired = Math.max(0, this.blocks.length * BOX_H - 82);
       this.camera = lerp(this.camera, desired, clamp(dt * 5.5, 0, 1));
       const horizontalTarget = this.towerTopWorldX() - W / 2;
-      this.cameraX = lerp(this.cameraX, horizontalTarget, clamp(dt * 3.6, 0, 1));
+      const follow = lerp(1.8, 4.8, this.stability / 100);
+      this.cameraX = lerp(this.cameraX, horizontalTarget, clamp(dt * follow, 0, 1));
     }
     updateCelebrations(dt) {
       if (this.feedback) {
@@ -757,20 +761,29 @@
       }
       if (!this.feedback) this.mascotText = "";
     }
+    nudgeTower(direction, strength, softened) {
+      const heightFactor = Math.min(this.height, 28);
+      this.targetAngle = clamp(
+        this.targetAngle + direction * strength * (0.05 + heightFactor * 18e-4) * softened,
+        -0.16,
+        0.16
+      );
+      this.angularVelocity += direction * strength * (1.05 + heightFactor * 0.016) * softened;
+    }
     land() {
       var _a2, _b, _c, _d, _e;
       const box = this.dropBox;
       const topX = this.towerTopX();
-      if (this.height === 0) box.x = clamp(box.x, topX - BOX * 0.3, topX + BOX * 0.3);
-      else if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
+      if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
       const offset = box.x - topX;
       const ratio = Math.abs(offset) / BOX;
-      if (ratio > (this.height === 0 ? 0.75 : this.height < 3 ? 0.58 : 0.45)) {
+      if (ratio > (this.height > 0 && this.height < 3 ? 0.58 : 0.45)) {
         this.dropBox = null;
         this.gameOver("\u6CA1\u63A5\u4F4F");
         return;
       }
       const softened = this.height < 3 ? 0.5 : 1;
+      if (ratio <= 0.08) box.x = topX;
       const localX = box.x + this.cameraX - W / 2 - Math.sin(this.angle) * this.blocks.length * BOX_H;
       this.blocks.push({ x: localX, level: this.blocks.length, material: box.material });
       this.height += 1;
@@ -778,30 +791,21 @@
       this.dropBox = null;
       if (ratio <= 0.08) {
         this.combo += 1;
-        this.stability = clamp(this.stability + 22, 0, 100);
+        this.stability = clamp(this.stability + (this.combo >= 4 ? 14 : 9), 0, 100);
         this.score += Math.round(150 * Math.min(1 + this.combo * 0.1, 3));
-        this.message = this.combo >= 3 ? "\u7A33\u4F4F\u4E86" : "\u5B8C\u7F8E";
-        if (this.combo >= 3) {
-          this.targetAngle *= 0.25;
-          this.angularVelocity *= 0.4;
-        }
+        const calm = this.combo >= 4 ? 0.42 : 0.7;
+        this.targetAngle *= calm;
+        this.angularVelocity *= this.combo >= 4 ? 0.35 : 0.62;
       } else if (ratio <= 0.2) {
         this.combo = 0;
-        this.stability = clamp(this.stability + 8, 0, 100);
+        this.stability = clamp(this.stability - 6 * softened, 0, 100);
         this.score += 100;
-        this.message = "\u63A5\u4F4F\u4E86";
+        this.nudgeTower(Math.sign(offset) || 1, ratio * 0.55, softened);
       } else {
         this.combo = 0;
-        this.stability = clamp(this.stability - 18 * softened, 0, 100);
+        this.stability = clamp(this.stability - 20 * softened, 0, 100);
         this.score += 100;
-        this.message = this.height <= 3 ? "\u5854\u5F00\u59CB\u6643\u4E86" : "\u504F\u4E86";
-        const direction = Math.sign(offset);
-        this.targetAngle = clamp(
-          this.targetAngle + direction * ratio * (0.035 + this.height * 17e-4) * softened,
-          -0.18,
-          0.18
-        );
-        this.angularVelocity += direction * ratio * (0.22 + this.height * 8e-3) * softened;
+        this.nudgeTower(Math.sign(offset) || 1, ratio, softened);
       }
       if (this.challenge && !this.challenge.complete) {
         if (ratio <= 0.08) this.challenge.progress += 1;
@@ -815,14 +819,16 @@
       }
       this.showLandingFeedback(ratio);
       if (this.height === 1) this.message = "\u843D\u5F97\u8D8A\u51C6\uFF0C\u5854\u8EAB\u8D8A\u7A33";
+      else if (ratio <= 0.08 && this.combo >= 3) this.message = this.combo >= 5 ? "\u5854\u8EAB\u7A33\u4F4F\u4E86" : "\u6B63\u5728\u7A33\u4F4F";
       else this.message = "";
       if ((_c = this.challenge) == null ? void 0 : _c.complete) this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
-      this.messageTime = this.height === 1 ? 2.2 : 0;
+      this.messageTime = this.message ? this.height === 1 ? 2.2 : 1.2 : 0;
       this.checkZoneChange();
       this.state = "settle";
       setTimeout(() => {
+        var _a3;
         if (this.state === "settle") {
-          this.swingTime = -Math.PI / 2;
+          this.swingTime = (_a3 = this.pendingSwingTime) != null ? _a3 : -Math.PI / 2;
           this.state = "swing";
           this.demoTimer = this.demoMode ? 0.2 : 0.5;
         }
@@ -3075,6 +3081,15 @@
         query: `h=${height}&z=${encodeURIComponent(zone)}`
       });
     },
+    openFriendRank() {
+      if (!isWeChat || !wx.getOpenDataContext) return null;
+      const context = wx.getOpenDataContext();
+      const shared = context.canvas;
+      shared.width = 342;
+      shared.height = 470;
+      context.postMessage({ type: "ranking", key: "bestClean" });
+      return shared;
+    },
     uploadScore(cleanHeight, exploreHeight) {
       if (!isWeChat || !wx.setUserCloudStorage) return;
       const updateTime = Math.floor(Date.now() / 1e3);
@@ -3180,8 +3195,7 @@
   var TABS = [
     ["skins", "\u7BB1\u5B50"],
     ["cranes", "\u5854\u540A"],
-    ["backgrounds", "\u80CC\u666F"],
-    ["coins", "\u540A\u94A9\u5E01"]
+    ["backgrounds", "\u80CC\u666F"]
   ];
   var clamp2 = (value, min, max) => Math.max(min, Math.min(max, value));
   var WechatUI = class {
@@ -3195,10 +3209,13 @@
       this.paymentEnabled = false;
       this.toast = "";
       this.toastUntil = 0;
+      this.pendingExchange = null;
+      this.sharedCanvas = null;
+      this.rankTimer = 0;
       this.result = null;
       this.bestClean = Number(platform2.load("bestClean", 0));
       this.bestExplore = Number(platform2.load("bestExplore", 0));
-      this.bolts = Number(platform2.load("bolts", 240));
+      this.bolts = Number(platform2.load("bolts", 100));
       this.coins = Number(platform2.load("coins", 0));
       this.equippedSkin = platform2.load("equippedSkin", "wood");
       this.equippedCrane = platform2.load("equippedCrane", "industrial");
@@ -3210,6 +3227,17 @@
         BACKGROUNDS,
         "daybreak"
       );
+      if (platform2.load("economy") !== "nuts-v2") {
+        this.ownedSkins = ["wood"];
+        this.ownedCranes = ["industrial"];
+        this.ownedBackgrounds = ["daybreak"];
+        this.equippedSkin = "wood";
+        this.equippedCrane = "industrial";
+        this.equippedBackground = "daybreak";
+        if (this.bolts >= 9999) this.bolts = 240;
+        platform2.save("economy", "nuts-v2");
+        this.save();
+      }
       this.game.setSkin(this.equippedSkin);
       this.game.setCrane(this.equippedCrane);
       this.game.setBackground(this.equippedBackground);
@@ -3275,10 +3303,26 @@
       this.save();
     }
     openHome() {
+      this.stopRankRefresh();
       this.game.reset();
       this.game.state = "idle";
       this.screen = "home";
       this.game.render();
+    }
+    openRank() {
+      this.sharedCanvas = this.platform.openFriendRank();
+      this.screen = "rank";
+      this.stopRankRefresh();
+      this.rankTimer = setInterval(() => {
+        if (this.screen !== "rank") this.stopRankRefresh();
+        else this.game.render();
+      }, 400);
+      this.game.render();
+    }
+    stopRankRefresh() {
+      if (!this.rankTimer) return;
+      clearInterval(this.rankTimer);
+      this.rankTimer = 0;
     }
     items() {
       if (this.tab === "skins") return SKINS;
@@ -3300,7 +3344,7 @@
     }
     price(item) {
       if (item.price === 0) return "\u514D\u8D39";
-      return item.currency === "nuts" ? `${item.price} \u87BA\u6BCD` : `${item.price} \u25C6`;
+      return `${item.price} \u87BA\u6BCD`;
     }
     roundRect(ctx, x, y, width, height, radius) {
       const r = Math.min(radius, width / 2, height / 2);
@@ -3335,6 +3379,8 @@
       if (this.screen === "home") this.drawHome(ctx);
       else if (this.screen === "shop") this.drawShop(ctx);
       else if (this.screen === "result") this.drawResult(ctx);
+      else if (this.screen === "rank") this.drawRank(ctx);
+      if (this.pendingExchange) this.drawExchange(ctx);
       if (this.toast && Date.now() < this.toastUntil) {
         this.panel(ctx, 68, 620, 254, 38, 19, "rgba(5,17,24,.92)");
         ctx.fillStyle = "#fff";
@@ -3358,19 +3404,48 @@
       ctx.fillText("\u53E0", 41, 45);
       this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
       ctx.font = "700 12px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts}  \xB7  \u25C6 ${this.coins}`, 309, 43);
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 309, 43);
       ctx.textAlign = "left";
       ctx.fillStyle = "#fff";
-      ctx.font = "900 43px sans-serif";
-      ctx.fillText("\u53E0\u4E0A\u5929", 24, 488);
+      ctx.font = "900 36px sans-serif";
+      ctx.fillText("\u5854\u540A\u53E0\u53E0\u4E50", 24, 456);
       ctx.font = "600 14px sans-serif";
-      ctx.fillText("\u6293\u4F4F\u6446\u9524\u6700\u4F4E\u70B9\uFF0C\u628A\u57CE\u5E02\u4E00\u5C42\u5C42\u7559\u5728\u811A\u4E0B\u3002", 25, 515);
+      ctx.fillText("\u6293\u4F4F\u6446\u9524\u6700\u4F4E\u70B9\uFF0C\u628A\u57CE\u5E02\u4E00\u5C42\u5C42\u7559\u5728\u811A\u4E0B\u3002", 25, 484);
       ctx.fillStyle = "rgba(255,255,255,.62)";
       ctx.font = "700 11px sans-serif";
-      ctx.fillText(`\u5386\u53F2\u6700\u9AD8 ${this.bestClean} \u5C42`, 25, 548);
-      ctx.fillText(`\u5F53\u524D\u5854\u540A ${craneById(this.equippedCrane).name}`, 217, 548);
-      this.button(ctx, 20, 581, 270, 58, "\u5F00\u59CB\u540A\u88C5", true);
-      this.button(ctx, 299, 581, 71, 58, "\u5DE5\u574A");
+      ctx.fillText(`\u5386\u53F2\u6700\u9AD8 ${this.bestClean} \u5C42`, 25, 520);
+      ctx.fillText(`\u5F53\u524D\u5854\u540A ${craneById(this.equippedCrane).name}`, 217, 520);
+      this.button(ctx, 20, 548, 270, 52, "\u5F00\u59CB\u540A\u88C5", true);
+      this.button(ctx, 299, 548, 71, 52, "\u5DE5\u574A");
+      this.button(ctx, 20, 612, 350, 44, "\u597D\u53CB\u699C");
+    }
+    drawRank(ctx) {
+      ctx.fillStyle = "#14262f";
+      ctx.fillRect(0, 0, W2, H2);
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = "900 22px sans-serif";
+      ctx.fillText("\u2039  \u597D\u53CB\u699C", 18, 42);
+      ctx.fillStyle = "#8ea1a9";
+      ctx.font = "600 12px sans-serif";
+      ctx.fillText("\u6309\u5386\u53F2\u6700\u9AD8\u5C42\u6570\uFF0C\u53EA\u663E\u793A\u73A9\u8FC7\u7684\u5FAE\u4FE1\u597D\u53CB", 18, 68);
+      if (this.sharedCanvas) {
+        ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
+        return;
+      }
+      this.panel(ctx, 24, 104, 342, 72, 16, "#eef7f9");
+      ctx.fillStyle = "#ef713f";
+      ctx.font = "800 16px sans-serif";
+      ctx.fillText("1", 40, 146);
+      ctx.fillStyle = "#17313e";
+      ctx.fillText("\u6211", 74, 146);
+      ctx.textAlign = "right";
+      ctx.fillText(`${this.bestClean} \u5C42`, 346, 146);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#8ea1a9";
+      ctx.font = "600 12px sans-serif";
+      ctx.fillText("\u597D\u53CB\u540D\u5B57\u8981\u5728\u5FAE\u4FE1\u91CC\u624D\u80FD\u770B\u5230\u3002", 24, 210);
     }
     drawShop(ctx) {
       ctx.fillStyle = "#14262f";
@@ -3381,7 +3456,7 @@
       ctx.fillText("\u2039  \u540A\u88C5\u5DE5\u574A", 18, 38);
       ctx.textAlign = "right";
       ctx.font = "700 12px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts}   \u25C6 ${this.coins}`, 370, 37);
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 370, 37);
       TABS.forEach(([id, label], index) => {
         const x = 16 + index * 91;
         this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
@@ -3514,33 +3589,18 @@
         return;
       }
       const owned = this.ownedFor(item);
-      let remoteSpent = false;
       if (!owned) {
-        if (item.currency === "nuts" && this.bestClean < item.unlock) {
+        if (this.bestClean < item.unlock) {
           this.showToast(`\u5386\u53F2\u6700\u9AD8\u5230 ${item.unlock} \u5C42\u540E\u5F00\u653E`);
           return;
         }
-        if (item.currency === "coins" && this.platform.isWeChat) {
-          const result = await this.platform.spendCoins(item.id);
-          if (!result.success) {
-            this.showToast(result.reason);
-            return;
-          }
-          this.coins = Number(result.balance);
-          remoteSpent = true;
+        if (this.bolts < item.price) {
+          this.showToast("\u87BA\u6BCD\u4E0D\u591F");
+          return;
         }
-        if (!remoteSpent) {
-          const balance = item.currency === "nuts" ? this.bolts : this.coins;
-          if (balance < item.price) {
-            this.showToast(item.currency === "nuts" ? "\u87BA\u6BCD\u4E0D\u591F" : "\u540A\u94A9\u5E01\u4E0D\u591F");
-            return;
-          }
-          if (item.currency === "nuts") this.bolts -= item.price;
-          else this.coins -= item.price;
-        }
-        if (this.tab === "skins") this.ownedSkins.push(item.id);
-        if (this.tab === "cranes") this.ownedCranes.push(item.id);
-        if (this.tab === "backgrounds") this.ownedBackgrounds.push(item.id);
+        this.pendingExchange = item;
+        this.game.render();
+        return;
       }
       if (this.tab === "skins") {
         this.equippedSkin = item.id;
@@ -3555,6 +3615,40 @@
       this.save();
       this.game.render();
     }
+    confirmExchange() {
+      const item = this.pendingExchange;
+      this.pendingExchange = null;
+      if (!item) return;
+      if (this.bestClean < item.unlock || this.bolts < item.price) {
+        this.showToast(this.bolts < item.price ? "\u87BA\u6BCD\u4E0D\u591F" : `\u5386\u53F2\u6700\u9AD8\u5230 ${item.unlock} \u5C42\u540E\u5F00\u653E`);
+        return;
+      }
+      this.bolts -= item.price;
+      if (this.tab === "skins") this.ownedSkins.push(item.id);
+      if (this.tab === "cranes") this.ownedCranes.push(item.id);
+      if (this.tab === "backgrounds") this.ownedBackgrounds.push(item.id);
+      this.activateItem(item);
+      this.showToast(`\u5DF2\u5151\u6362${item.name}`);
+    }
+    drawExchange(ctx) {
+      const item = this.pendingExchange;
+      ctx.fillStyle = "rgba(4,14,20,.72)";
+      ctx.fillRect(0, 0, W2, H2);
+      this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7d9098";
+      ctx.font = "800 11px sans-serif";
+      ctx.fillText("\u786E\u8BA4\u5151\u6362", W2 / 2, 224);
+      ctx.fillStyle = "#15262d";
+      ctx.font = "900 22px sans-serif";
+      ctx.fillText(item.name, W2 / 2, 262);
+      ctx.fillStyle = "#5d717a";
+      ctx.font = "600 13px sans-serif";
+      ctx.fillText(`\u82B1\u8D39 ${item.price} \u87BA\u6BCD`, W2 / 2, 300);
+      ctx.fillText(`\u5151\u6362\u540E\u8FD8\u5269 ${this.bolts - item.price} \u87BA\u6BCD`, W2 / 2, 324);
+      this.button(ctx, 58, 372, 120, 48, "\u518D\u60F3\u60F3");
+      this.button(ctx, 196, 372, 136, 48, "\u786E\u8BA4\u5151\u6362", true);
+    }
     async touch(x, y) {
       var _a2;
       if (this.screen === "play") {
@@ -3562,11 +3656,15 @@
         return;
       }
       if (this.screen === "home") {
-        if (y >= 570 && x < 295) this.game.start();
-        else if (y >= 570) {
+        if (y >= 548 && y < 604 && x < 295) this.game.start();
+        else if (y >= 548 && y < 604) {
           this.screen = "shop";
           this.game.render();
-        }
+        } else if (y >= 612 && y < 660) this.openRank();
+        return;
+      }
+      if (this.screen === "rank") {
+        if (y < 78) this.openHome();
         return;
       }
       if (this.screen === "result") {
@@ -3578,6 +3676,12 @@
         return;
       }
       if (this.screen !== "shop") return;
+      if (this.pendingExchange) {
+        if (y >= 372 && y <= 420 && x >= 196 && x <= 332) this.confirmExchange();
+        else this.pendingExchange = null;
+        this.game.render();
+        return;
+      }
       if (y < 52) {
         this.openHome();
         return;
@@ -3623,7 +3727,7 @@
   platform.login();
   wx.showShareMenu({ withShareTicket: true });
   wx.onShareAppMessage(() => ({
-    title: `\u6765\u73A9\u53E0\u4E0A\u5929\uFF0C\u770B\u770B\u8C01\u80FD\u540A\u5F97\u66F4\u9AD8`,
+    title: `\u6765\u73A9\u5854\u540A\u53E0\u53E0\u4E50\uFF0C\u770B\u770B\u8C01\u80FD\u540A\u5F97\u66F4\u9AD8`,
     query: "from=share"
   }));
   var game = new StackGame(canvas, {

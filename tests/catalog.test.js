@@ -10,14 +10,9 @@ test("eight crane skins have unique artwork and increasing tiers", () => {
   assert.equal(CRANES.length, 8);
   assert.equal(new Set(CRANES.map((item) => item.id)).size, 8);
   assert.equal(new Set(CRANES.map((item) => item.spriteIndex)).size, 8);
-  assert.deepEqual(
-    CRANES.filter((item) => item.currency === "nuts").map((item) => item.price),
-    [0, 320, 1800, 4600, 6400, 8200],
-  );
-  assert.deepEqual(
-    CRANES.filter((item) => item.currency === "coins").map((item) => item.price),
-    [180, 520],
-  );
+  assert.equal(CRANES[0].price, 0);
+  assert.ok(CRANES.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
+  assert.deepEqual(CRANES.map((item) => item.price), [0, 400, 1600, 2800, 4200, 5600, 6800, 8000]);
 });
 
 test("server payment catalog matches client coin packs exactly", () => {
@@ -30,11 +25,10 @@ test("server payment catalog matches client coin packs exactly", () => {
   assert.equal(Object.keys(SERVER_PACKS).length, COIN_PACKS.length);
 });
 
-test("every premium cosmetic has a server-authoritative price", () => {
-  const premium = [...SKINS, ...CRANES, ...BACKGROUNDS]
-    .filter((item) => item.currency === "coins");
-  assert.deepEqual(
-    Object.fromEntries(premium.map((item) => [item.id, item.price])),
-    PREMIUM_ITEMS,
-  );
+test("only the first skin, crane, and background are free", () => {
+  for (const catalog of [SKINS, CRANES, BACKGROUNDS]) {
+    assert.equal(catalog[0].price, 0);
+    assert.ok(catalog.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
+  }
+  assert.equal(PREMIUM_ITEMS.gold, 120);
 });

@@ -3,7 +3,6 @@ import { platform } from "../src/platform.js";
 import { playLandingFeedback } from "./feedback-audio.js";
 import {
   BACKGROUNDS,
-  COIN_PACKS,
   CRANES,
   SKINS,
   backgroundById,
@@ -13,6 +12,7 @@ import {
 
 const canvas = document.querySelector("#game");
 const homePanel = document.querySelector("#home-panel");
+const rankPanel = document.querySelector("#rank-panel");
 const shopPanel = document.querySelector("#shop-panel");
 const resultPanel = document.querySelector("#result-panel");
 const gameHud = document.querySelector("#game-hud");
@@ -22,7 +22,7 @@ const bestHeight = document.querySelector("#best-height");
 
 let bestClean = Number(platform.load("bestClean", 0));
 let bestExplore = Number(platform.load("bestExplore", 0));
-let bolts = Number(platform.load("bolts", 240));
+let bolts = Number(platform.load("bolts", 100));
 let coins = Number(platform.load("coins", 0));
 let equippedSkin = platform.load("equippedSkin", "wood");
 let ownedSkins = platform.load("ownedSkins", ["wood"]);
@@ -31,10 +31,22 @@ let ownedCranes = platform.load("ownedCranes", ["industrial"]);
 let equippedBackground = platform.load("equippedBackground", "daybreak");
 let ownedBackgrounds = platform.load("ownedBackgrounds", ["daybreak"]);
 const isTestMode = ["127.0.0.1", "localhost"].includes(window.location.hostname);
-if (isTestMode) {
-  bolts = Math.max(bolts, 9999);
-  coins = Math.max(coins, 9999);
-  document.querySelector("#home-tip").textContent = "测试账户已发放虚拟货币 · 自动演示不记成绩";
+if (platform.load("economy") !== "nuts-v2") {
+  ownedSkins = ["wood"];
+  ownedCranes = ["industrial"];
+  ownedBackgrounds = ["daybreak"];
+  equippedSkin = "wood";
+  equippedCrane = "industrial";
+  equippedBackground = "daybreak";
+  if (bolts >= 9999) bolts = 240;
+  platform.save("economy", "nuts-v2");
+  platform.save("bolts", bolts);
+  platform.save("ownedSkins", ownedSkins);
+  platform.save("ownedCranes", ownedCranes);
+  platform.save("ownedBackgrounds", ownedBackgrounds);
+  platform.save("equippedSkin", equippedSkin);
+  platform.save("equippedCrane", equippedCrane);
+  platform.save("equippedBackground", equippedBackground);
 }
 if (!Array.isArray(ownedSkins)) ownedSkins = ["wood"];
 if (!Array.isArray(ownedCranes)) ownedCranes = ["industrial"];
@@ -94,14 +106,13 @@ const game = new StackGame(canvas, {
     renderSkins();
     renderCranes();
     renderBackgrounds();
-    updatePreview(skinById(equippedSkin));
+    updatePreview();
   },
 });
 
 function updateWallets() {
   document.querySelector("#bolt-balance").textContent = bolts;
-  document.querySelector("#coin-balance").textContent = coins;
-  document.querySelector("#shop-coin-balance").textContent = coins;
+  document.querySelector("#shop-bolt-balance").textContent = bolts;
   document.querySelector("#current-skin-name").textContent = skinById(equippedSkin).name;
   document.querySelector("#current-crane-name").textContent = craneById(equippedCrane).name;
 }
@@ -141,59 +152,142 @@ function backgroundArtworkUrl(index) {
   return `/art/background-${["daybreak", "sunset", "night", "aurora", "cyber"][index]}.jpg`;
 }
 
-function updatePreview(skin) {
-  const preview = document.querySelector("#preview-box");
-  const background = backgroundById(equippedBackground);
-  preview.className = `preview-box shape-${skin.shape}`;
-  preview.style.background = skin.fill;
-  preview.style.backgroundImage = "";
-  preview.style.backgroundSize = "";
-  preview.style.backgroundPosition = "";
-  if (Number.isInteger(skin.spriteIndex) && game.assets[`cargo${skin.spriteIndex}`]) {
-    preview.style.backgroundImage = `url(${cargoArtworkUrl(skin.spriteIndex)})`;
-    preview.style.backgroundSize = "contain";
-    preview.style.backgroundPosition = "center";
-  }
-  preview.style.borderColor = skin.edge;
-  document.querySelector("#preview-skin-name").textContent = skin.name;
-  const crane = craneById(equippedCrane);
-  document.querySelector(".preview-crane").style.background = `center / contain no-repeat url(${craneArtworkUrl(crane.spriteIndex)})`;
-  document.querySelector("#shop-preview").style.background = `center / cover url(${backgroundArtworkUrl(background.spriteIndex)})`;
+const PREVIEW_ART_TOP = 115;
+const PREVIEW_HANG_X = 662;
+const PREVIEW_JIB_UNDER = { skyhook: 236 };
+
+function renderPreviewRig(height, crane) {
+  const rig = document.querySelector("#preview-rig");
+  const edge = crane.edge || "#26343a";
+  const fill = crane.fill || "#e6b83f";
+  const accent = crane.accent || "#ffc857";
+  const hookY = Math.max(28, height - 22);
+  rig.innerHTML = `
+    <svg width="32" height="${height}" viewBox="0 0 32 ${height}" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="0" width="30" height="5" rx="1.2" fill="${edge}"/>
+      <circle cx="8" cy="2.6" r="2.1" fill="${fill}" stroke="${edge}" stroke-width="0.7"/>
+      <circle cx="24" cy="2.6" r="2.1" fill="${fill}" stroke="${edge}" stroke-width="0.7"/>
+      <rect x="14.3" y="5" width="3.4" height="7" fill="${edge}"/>
+      <circle cx="16" cy="13" r="4.4" fill="${edge}"/>
+      <circle cx="16" cy="13" r="1.7" fill="${accent}"/>
+      <line x1="14.5" y1="17" x2="14.5" y2="${hookY}" stroke="${edge}" stroke-width="1.45" stroke-linecap="round"/>
+      <line x1="17.5" y1="17" x2="17.5" y2="${hookY}" stroke="${edge}" stroke-width="1.45" stroke-linecap="round"/>
+      <line x1="16" y1="17" x2="16" y2="${hookY}" stroke="rgba(255,255,255,.5)" stroke-width="0.55"/>
+      <rect x="9.5" y="${hookY - 1}" width="13" height="7" rx="1.3" fill="${fill}" stroke="${edge}" stroke-width="1"/>
+      <circle cx="16" cy="${hookY + 2.4}" r="1.5" fill="${accent}"/>
+      <path d="M16 ${hookY + 6} v4.5 a5.2 5.2 0 0 1 -8.6 3.6" fill="none" stroke="${edge}" stroke-width="2.15" stroke-linecap="round"/>
+    </svg>`;
+}
+
+function layoutPreview(crane) {
+  const scene = document.querySelector("#shop-preview");
+  const art = document.querySelector(".preview-crane");
+  const rig = document.querySelector("#preview-rig");
+  const stack = document.querySelector(".preview-stack");
+  const under = PREVIEW_JIB_UNDER[crane.id] || 216;
+  const width = scene.clientWidth;
+  if (!width) return;
+  const scale = Math.min(width / 720, 68 / (under - PREVIEW_ART_TOP));
+  const top = 78 - under * scale;
+  let left = width - 46 - PREVIEW_HANG_X * scale;
+  if (left < -6) left = -6;
+  art.style.top = `${top}px`;
+  art.style.left = `${left}px`;
+  art.style.width = `${720 * scale}px`;
+  art.style.height = `${1280 * scale}px`;
+  const hangX = left + PREVIEW_HANG_X * scale;
+  const underY = top + under * scale;
+  const stackLeft = Math.max(8, Math.min(hangX - stack.offsetWidth / 2, width - stack.offsetWidth - 8));
+  stack.style.left = `${stackLeft}px`;
+  stack.style.right = "auto";
+  const rigHeight = Math.max(46, stack.offsetTop - underY + 16);
+  rig.style.top = `${underY - 2}px`;
+  rig.style.left = `${stackLeft + stack.offsetWidth / 2 - 16}px`;
+  rig.style.height = `${rigHeight}px`;
+  renderPreviewRig(rigHeight, crane);
+}
+
+function updatePreview(options = {}) {
+  const skin = options.skin || skinById(equippedSkin);
+  const crane = options.crane || craneById(equippedCrane);
+  const background = options.background || backgroundById(equippedBackground);
+  const scene = document.querySelector("#shop-preview");
+  scene.style.backgroundImage = `url(${backgroundArtworkUrl(background.spriteIndex)})`;
+  scene.style.backgroundSize = "cover";
+  scene.style.backgroundPosition = "center";
+  const craneArt = document.querySelector(".preview-crane");
+  craneArt.style.backgroundImage = `url(${craneArtworkUrl(crane.spriteIndex)})`;
+  const cargo = Number.isInteger(skin.spriteIndex) ? `url(${cargoArtworkUrl(skin.spriteIndex)})` : "none";
+  document.querySelectorAll(".preview-box").forEach((box) => {
+    box.style.backgroundColor = skin.fill;
+    box.style.backgroundImage = cargo;
+  });
+  document.querySelector("#preview-skin-name").textContent = options.label || skin.name;
+  layoutPreview(crane);
 }
 
 function priceText(item) {
   if (item.price === 0) return "免费";
-  return item.currency === "nuts" ? `${item.price} 螺母` : `${item.price} ◆`;
+  return `${item.price} 螺母`;
 }
 
 function productStatus(item, owned, equipped) {
   if (owned) return equipped ? "使用中" : "已拥有";
-  if (item.currency === "nuts" && !isTestMode && bestClean < item.unlock) return "未解锁";
+  if (bestClean < item.unlock) return "未解锁";
   return priceText(item);
 }
 
 function unlockText(item, owned) {
   if (owned) return "已收入工坊";
-  if (isTestMode && item.unlock > bestClean) return `测试账户已解锁 · ${priceText(item)}`;
-  if (item.currency === "coins") return `吊钩币可立即购买 · ${priceText(item)}`;
-  if (item.unlock > 0) return `历史最高到第 ${item.unlock} 层开放 · ${priceText(item)}`;
-  return `可立即兑换 · ${priceText(item)}`;
+  if (item.price === 0) return "免费使用";
+  if (item.unlock > 0 && bestClean < item.unlock) return `打到第 ${item.unlock} 层后，用螺母兑换`;
+  return `螺母兑换 · ${priceText(item)}`;
 }
 
 function spendFor(item) {
-  if (item.currency === "nuts" && !isTestMode && bestClean < item.unlock) {
+  if (bestClean < item.unlock) {
     showToast(`还需把历史最高提升到 ${item.unlock} 层`);
     return false;
   }
-  const balance = item.currency === "nuts" ? bolts : coins;
-  if (balance < item.price) {
-    showToast(item.currency === "nuts" ? `还差 ${item.price - balance} 个螺母` : "吊钩币不够，先去充值");
-    if (item.currency !== "nuts") switchShopTab("coins");
+  if (bolts < item.price) {
+    showToast(`还差 ${item.price - bolts} 个螺母`);
     return false;
   }
-  if (item.currency === "nuts") bolts -= item.price;
-  else coins -= item.price;
+  bolts -= item.price;
+  platform.save("bolts", bolts);
   return true;
+}
+
+let pendingExchange = null;
+
+function askExchange(item, apply) {
+  if (bestClean < item.unlock) {
+    showToast(`还需把历史最高提升到 ${item.unlock} 层`);
+    return;
+  }
+  if (bolts < item.price) {
+    showToast(`还差 ${item.price - bolts} 个螺母`);
+    return;
+  }
+  pendingExchange = { item, apply };
+  document.querySelector("#exchange-name").textContent = item.name;
+  document.querySelector("#exchange-detail").textContent = `花费 ${item.price} 螺母。当前 ${bolts}，兑换后还剩 ${bolts - item.price}。`;
+  document.querySelector("#exchange-dialog").classList.remove("hidden");
+}
+
+function closeExchange() {
+  pendingExchange = null;
+  document.querySelector("#exchange-dialog").classList.add("hidden");
+}
+
+function confirmExchange() {
+  const pending = pendingExchange;
+  if (!pending || !spendFor(pending.item)) {
+    closeExchange();
+    return;
+  }
+  closeExchange();
+  pending.apply();
 }
 
 function renderSkins() {
@@ -212,7 +306,7 @@ function renderSkins() {
         <span class="price">${productStatus(skin, owned, equippedSkin === skin.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
-      updatePreview(skin);
+      updatePreview({ skin });
       if (owned) {
         equippedSkin = skin.id;
         game.setSkin(skin.id);
@@ -221,13 +315,14 @@ function renderSkins() {
         showToast(`已换上${skin.name}`);
         return;
       }
-      if (!spendFor(skin)) return;
-      ownedSkins = [...ownedSkins, skin.id];
-      equippedSkin = skin.id;
-      game.setSkin(skin.id);
-      saveInventory();
-      renderSkins();
-      showToast(`已获得${skin.name}`);
+      askExchange(skin, () => {
+        ownedSkins = [...ownedSkins, skin.id];
+        equippedSkin = skin.id;
+        game.setSkin(skin.id);
+        saveInventory();
+        renderSkins();
+        showToast(`已获得${skin.name}`);
+      });
     });
     return card;
   }));
@@ -246,8 +341,7 @@ function renderCranes() {
         <span class="price">${productStatus(crane, owned, equippedCrane === crane.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
-      document.querySelector(".preview-crane").style.background = `center / contain no-repeat url(${craneArtworkUrl(crane.spriteIndex)})`;
-      document.querySelector("#preview-skin-name").textContent = crane.name;
+      updatePreview({ crane, label: crane.name });
       if (owned) {
         equippedCrane = crane.id;
         game.setCrane(crane.id);
@@ -256,13 +350,14 @@ function renderCranes() {
         showToast(`已启用${crane.name}`);
         return;
       }
-      if (!spendFor(crane)) return;
-      ownedCranes = [...ownedCranes, crane.id];
-      equippedCrane = crane.id;
-      game.setCrane(crane.id);
-      saveInventory();
-      renderCranes();
-      showToast(`已获得${crane.name}`);
+      askExchange(crane, () => {
+        ownedCranes = [...ownedCranes, crane.id];
+        equippedCrane = crane.id;
+        game.setCrane(crane.id);
+        saveInventory();
+        renderCranes();
+        showToast(`已获得${crane.name}`);
+      });
     });
     return card;
   }));
@@ -281,8 +376,7 @@ function renderBackgrounds() {
         <span class="price">${productStatus(background, owned, equippedBackground === background.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
-      document.querySelector("#shop-preview").style.background = `center / cover url(${backgroundArtworkUrl(background.spriteIndex)})`;
-      document.querySelector("#preview-skin-name").textContent = background.name;
+      updatePreview({ background, label: background.name });
       if (owned) {
         equippedBackground = background.id;
         game.setBackground(background.id);
@@ -291,49 +385,14 @@ function renderBackgrounds() {
         showToast(`已启用${background.name}`);
         return;
       }
-      if (!spendFor(background)) return;
-      ownedBackgrounds = [...ownedBackgrounds, background.id];
-      equippedBackground = background.id;
-      game.setBackground(background.id);
-      saveInventory();
-      renderBackgrounds();
-      showToast(`已获得${background.name}`);
-    });
-    return card;
-  }));
-}
-
-function renderCoinPacks() {
-  const grid = document.querySelector("#coin-grid");
-  grid.replaceChildren(...COIN_PACKS.map((pack) => {
-    const card = document.createElement("button");
-    card.className = "coin-pack";
-    card.innerHTML = `
-      <span>◆ ${pack.coins}</span>
-      <small>${pack.label}${pack.bonus ? ` · ${pack.bonus}` : ""}</small>
-      <b>¥${pack.price}</b>`;
-    card.addEventListener("click", async () => {
-      card.disabled = true;
-      card.querySelector("b").textContent = "处理中";
-      const result = await platform.purchaseCoins(pack);
-      card.disabled = false;
-      card.querySelector("b").textContent = `¥${pack.price}`;
-      if (!result.success) {
-        showToast(result.reason);
-        return;
-      }
-      coins = result.simulated
-        ? coins + result.coins
-        : Number(result.balance ?? coins);
-      saveInventory();
-      renderSkins();
-      renderCranes();
-      renderBackgrounds();
-      showToast(result.pending
-        ? result.reason
-        : result.simulated
-          ? `试玩到账 ${result.coins} 吊钩币`
-          : `余额已更新：${coins} 吊钩币`);
+      askExchange(background, () => {
+        ownedBackgrounds = [...ownedBackgrounds, background.id];
+        equippedBackground = background.id;
+        game.setBackground(background.id);
+        saveInventory();
+        renderBackgrounds();
+        showToast(`已获得${background.name}`);
+      });
     });
     return card;
   }));
@@ -350,29 +409,50 @@ function switchShopTab(tab) {
 }
 
 function openHome() {
+  closeExchange();
   game.reset();
   game.state = "idle";
   gameHud.classList.add("hidden");
   resultPanel.classList.add("hidden");
   shopPanel.classList.add("hidden");
+  rankPanel.classList.add("hidden");
   homePanel.classList.remove("hidden");
   game.render();
 }
 
 document.querySelector("#start-button").addEventListener("click", () => game.start());
-document.querySelector("#demo-button").addEventListener("click", () => game.startDemo());
 document.querySelector("#retry-button").addEventListener("click", () => game.start());
 document.querySelector("#result-home").addEventListener("click", openHome);
 document.querySelector("#pause-home").addEventListener("click", openHome);
+function openRank() {
+  const list = document.querySelector("#rank-list");
+  list.replaceChildren();
+  const row = document.createElement("li");
+  row.innerHTML = `<span class="place">1</span><span>我</span><span>${bestClean} 层</span>`;
+  list.append(row);
+  homePanel.classList.add("hidden");
+  rankPanel.classList.remove("hidden");
+}
+
+document.querySelector("#rank-button").addEventListener("click", openRank);
+document.querySelector("#rank-back").addEventListener("click", openHome);
 document.querySelector("#shop-button").addEventListener("click", () => {
   homePanel.classList.add("hidden");
   shopPanel.classList.remove("hidden");
-  updatePreview(skinById(equippedSkin));
+  updatePreview();
   renderSkins();
   renderCranes();
   renderBackgrounds();
 });
 document.querySelector("#shop-back").addEventListener("click", openHome);
+window.addEventListener("resize", () => {
+  if (!shopPanel.classList.contains("hidden")) updatePreview();
+});
+document.querySelector("#exchange-cancel").addEventListener("click", closeExchange);
+document.querySelector("#exchange-confirm").addEventListener("click", confirmExchange);
+document.querySelector("#exchange-dialog").addEventListener("click", (event) => {
+  if (event.target.id === "exchange-dialog") closeExchange();
+});
 document.querySelectorAll(".shop-tab").forEach((button) => {
   button.addEventListener("click", () => switchShopTab(button.dataset.tab));
 });
@@ -391,7 +471,6 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-renderCoinPacks();
 updateWallets();
 game.setSkin(equippedSkin);
 game.setCrane(equippedCrane);

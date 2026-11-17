@@ -1,6 +1,16 @@
 import { build } from "esbuild";
-import { cp, mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
+import sharp from "sharp";
+
+const CARGO = [
+  "wood", "neon", "rescue", "gold", "glass", "orbital",
+  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
+];
+const CRANES = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
+const BACKGROUNDS = ["daybreak", "sunset", "night", "aurora", "cyber"];
+const PLANETS = ["earth", "moon", "mars"];
+const TRAFFIC = ["bird", "plane", "ufo", "lander"];
 
 const outdir = "dist-wechat";
 const appid = process.env.WECHAT_APP_ID || "touristappid";
@@ -44,5 +54,33 @@ await writeFile(`${outdir}/project.config.json`, JSON.stringify({
 
 await cp("wechat/open-data/index.js", `${outdir}/open-data/index.js`);
 await cp("cloudfunctions", `${outdir}/cloudfunctions`, { recursive: true });
-await cp("public/art", `${outdir}/art`, { recursive: true });
+await packArtwork(outdir);
 console.log(`微信小游戏构建完成：${outdir}`);
+
+async function packArtwork(root) {
+  const art = `${root}/art`;
+  await rm(art, { recursive: true, force: true });
+  await mkdir(art, { recursive: true });
+  await Promise.all([
+    ...CARGO.map((name) => sharp(`public/art/cargo-${name}.png`)
+      .resize({ width: 256, height: 192, fit: "inside" })
+      .png({ compressionLevel: 9, palette: true, quality: 75, effort: 10 })
+      .toFile(`${art}/cargo-${name}.png`)),
+    ...CRANES.map((name) => sharp(`public/art/crane-${name}.png`)
+      .resize({ width: 540, withoutEnlargement: true })
+      .png({ compressionLevel: 9, effort: 10 })
+      .toFile(`${art}/crane-${name}.png`)),
+    ...BACKGROUNDS.map((name) => sharp(`public/art/background-${name}.jpg`)
+      .resize({ width: 540, withoutEnlargement: true })
+      .jpeg({ quality: 64, mozjpeg: true })
+      .toFile(`${art}/background-${name}.jpg`)),
+    ...PLANETS.map((name) => sharp(`public/art/planet-${name}.jpg`)
+      .resize({ width: 420, withoutEnlargement: true })
+      .jpeg({ quality: 70, mozjpeg: true })
+      .toFile(`${art}/planet-${name}.jpg`)),
+    ...TRAFFIC.map((name) => sharp(`public/art/traffic-${name}.png`)
+      .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9, effort: 10 })
+      .toFile(`${art}/traffic-${name}.png`)),
+  ]);
+}

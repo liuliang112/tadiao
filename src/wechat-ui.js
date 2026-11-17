@@ -14,7 +14,6 @@ const TABS = [
   ["skins", "箱子"],
   ["cranes", "塔吊"],
   ["backgrounds", "背景"],
-  ["coins", "吊钩币"],
 ];
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -30,10 +29,13 @@ export class WechatUI {
     this.paymentEnabled = false;
     this.toast = "";
     this.toastUntil = 0;
+    this.pendingExchange = null;
+    this.sharedCanvas = null;
+    this.rankTimer = 0;
     this.result = null;
     this.bestClean = Number(platform.load("bestClean", 0));
     this.bestExplore = Number(platform.load("bestExplore", 0));
-    this.bolts = Number(platform.load("bolts", 240));
+    this.bolts = Number(platform.load("bolts", 100));
     this.coins = Number(platform.load("coins", 0));
     this.equippedSkin = platform.load("equippedSkin", "wood");
     this.equippedCrane = platform.load("equippedCrane", "industrial");
@@ -45,6 +47,17 @@ export class WechatUI {
       BACKGROUNDS,
       "daybreak",
     );
+    if (platform.load("economy") !== "nuts-v2") {
+      this.ownedSkins = ["wood"];
+      this.ownedCranes = ["industrial"];
+      this.ownedBackgrounds = ["daybreak"];
+      this.equippedSkin = "wood";
+      this.equippedCrane = "industrial";
+      this.equippedBackground = "daybreak";
+      if (this.bolts >= 9999) this.bolts = 240;
+      platform.save("economy", "nuts-v2");
+      this.save();
+    }
     this.game.setSkin(this.equippedSkin);
     this.game.setCrane(this.equippedCrane);
     this.game.setBackground(this.equippedBackground);
@@ -119,10 +132,28 @@ export class WechatUI {
   }
 
   openHome() {
+    this.stopRankRefresh();
     this.game.reset();
     this.game.state = "idle";
     this.screen = "home";
     this.game.render();
+  }
+
+  openRank() {
+    this.sharedCanvas = this.platform.openFriendRank();
+    this.screen = "rank";
+    this.stopRankRefresh();
+    this.rankTimer = setInterval(() => {
+      if (this.screen !== "rank") this.stopRankRefresh();
+      else this.game.render();
+    }, 400);
+    this.game.render();
+  }
+
+  stopRankRefresh() {
+    if (!this.rankTimer) return;
+    clearInterval(this.rankTimer);
+    this.rankTimer = 0;
   }
 
   items() {
@@ -148,7 +179,7 @@ export class WechatUI {
 
   price(item) {
     if (item.price === 0) return "免费";
-    return item.currency === "nuts" ? `${item.price} 螺母` : `${item.price} ◆`;
+    return `${item.price} 螺母`;
   }
 
   roundRect(ctx, x, y, width, height, radius) {
@@ -187,6 +218,8 @@ export class WechatUI {
     if (this.screen === "home") this.drawHome(ctx);
     else if (this.screen === "shop") this.drawShop(ctx);
     else if (this.screen === "result") this.drawResult(ctx);
+    else if (this.screen === "rank") this.drawRank(ctx);
+    if (this.pendingExchange) this.drawExchange(ctx);
     if (this.toast && Date.now() < this.toastUntil) {
       this.panel(ctx, 68, 620, 254, 38, 19, "rgba(5,17,24,.92)");
       ctx.fillStyle = "#fff";
@@ -211,19 +244,49 @@ export class WechatUI {
     ctx.fillText("叠", 41, 45);
     this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
     ctx.font = "700 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}  ·  ◆ ${this.coins}`, 309, 43);
+    ctx.fillText(`螺母 ${this.bolts}`, 309, 43);
     ctx.textAlign = "left";
     ctx.fillStyle = "#fff";
-    ctx.font = "900 43px sans-serif";
-    ctx.fillText("叠上天", 24, 488);
+    ctx.font = "900 36px sans-serif";
+    ctx.fillText("塔吊叠叠乐", 24, 456);
     ctx.font = "600 14px sans-serif";
-    ctx.fillText("抓住摆锤最低点，把城市一层层留在脚下。", 25, 515);
+    ctx.fillText("抓住摆锤最低点，把城市一层层留在脚下。", 25, 484);
     ctx.fillStyle = "rgba(255,255,255,.62)";
     ctx.font = "700 11px sans-serif";
-    ctx.fillText(`历史最高 ${this.bestClean} 层`, 25, 548);
-    ctx.fillText(`当前塔吊 ${craneById(this.equippedCrane).name}`, 217, 548);
-    this.button(ctx, 20, 581, 270, 58, "开始吊装", true);
-    this.button(ctx, 299, 581, 71, 58, "工坊");
+    ctx.fillText(`历史最高 ${this.bestClean} 层`, 25, 520);
+    ctx.fillText(`当前塔吊 ${craneById(this.equippedCrane).name}`, 217, 520);
+    this.button(ctx, 20, 548, 270, 52, "开始吊装", true);
+    this.button(ctx, 299, 548, 71, 52, "工坊");
+    this.button(ctx, 20, 612, 350, 44, "好友榜");
+  }
+
+  drawRank(ctx) {
+    ctx.fillStyle = "#14262f";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#fff";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "900 22px sans-serif";
+    ctx.fillText("‹  好友榜", 18, 42);
+    ctx.fillStyle = "#8ea1a9";
+    ctx.font = "600 12px sans-serif";
+    ctx.fillText("按历史最高层数，只显示玩过的微信好友", 18, 68);
+    if (this.sharedCanvas) {
+      ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
+      return;
+    }
+    this.panel(ctx, 24, 104, 342, 72, 16, "#eef7f9");
+    ctx.fillStyle = "#ef713f";
+    ctx.font = "800 16px sans-serif";
+    ctx.fillText("1", 40, 146);
+    ctx.fillStyle = "#17313e";
+    ctx.fillText("我", 74, 146);
+    ctx.textAlign = "right";
+    ctx.fillText(`${this.bestClean} 层`, 346, 146);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#8ea1a9";
+    ctx.font = "600 12px sans-serif";
+    ctx.fillText("好友名字要在微信里才能看到。", 24, 210);
   }
 
   drawShop(ctx) {
@@ -235,7 +298,7 @@ export class WechatUI {
     ctx.fillText("‹  吊装工坊", 18, 38);
     ctx.textAlign = "right";
     ctx.font = "700 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}   ◆ ${this.coins}`, 370, 37);
+    ctx.fillText(`螺母 ${this.bolts}`, 370, 37);
     TABS.forEach(([id, label], index) => {
       const x = 16 + index * 91;
       this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
@@ -374,33 +437,18 @@ export class WechatUI {
       return;
     }
     const owned = this.ownedFor(item);
-    let remoteSpent = false;
     if (!owned) {
-      if (item.currency === "nuts" && this.bestClean < item.unlock) {
+      if (this.bestClean < item.unlock) {
         this.showToast(`历史最高到 ${item.unlock} 层后开放`);
         return;
       }
-      if (item.currency === "coins" && this.platform.isWeChat) {
-        const result = await this.platform.spendCoins(item.id);
-        if (!result.success) {
-          this.showToast(result.reason);
-          return;
-        }
-        this.coins = Number(result.balance);
-        remoteSpent = true;
+      if (this.bolts < item.price) {
+        this.showToast("螺母不够");
+        return;
       }
-      if (!remoteSpent) {
-        const balance = item.currency === "nuts" ? this.bolts : this.coins;
-        if (balance < item.price) {
-          this.showToast(item.currency === "nuts" ? "螺母不够" : "吊钩币不够");
-          return;
-        }
-        if (item.currency === "nuts") this.bolts -= item.price;
-        else this.coins -= item.price;
-      }
-      if (this.tab === "skins") this.ownedSkins.push(item.id);
-      if (this.tab === "cranes") this.ownedCranes.push(item.id);
-      if (this.tab === "backgrounds") this.ownedBackgrounds.push(item.id);
+      this.pendingExchange = item;
+      this.game.render();
+      return;
     }
     if (this.tab === "skins") {
       this.equippedSkin = item.id;
@@ -416,17 +464,57 @@ export class WechatUI {
     this.game.render();
   }
 
+  confirmExchange() {
+    const item = this.pendingExchange;
+    this.pendingExchange = null;
+    if (!item) return;
+    if (this.bestClean < item.unlock || this.bolts < item.price) {
+      this.showToast(this.bolts < item.price ? "螺母不够" : `历史最高到 ${item.unlock} 层后开放`);
+      return;
+    }
+    this.bolts -= item.price;
+    if (this.tab === "skins") this.ownedSkins.push(item.id);
+    if (this.tab === "cranes") this.ownedCranes.push(item.id);
+    if (this.tab === "backgrounds") this.ownedBackgrounds.push(item.id);
+    this.activateItem(item);
+    this.showToast(`已兑换${item.name}`);
+  }
+
+  drawExchange(ctx) {
+    const item = this.pendingExchange;
+    ctx.fillStyle = "rgba(4,14,20,.72)";
+    ctx.fillRect(0, 0, W, H);
+    this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7d9098";
+    ctx.font = "800 11px sans-serif";
+    ctx.fillText("确认兑换", W / 2, 224);
+    ctx.fillStyle = "#15262d";
+    ctx.font = "900 22px sans-serif";
+    ctx.fillText(item.name, W / 2, 262);
+    ctx.fillStyle = "#5d717a";
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText(`花费 ${item.price} 螺母`, W / 2, 300);
+    ctx.fillText(`兑换后还剩 ${this.bolts - item.price} 螺母`, W / 2, 324);
+    this.button(ctx, 58, 372, 120, 48, "再想想");
+    this.button(ctx, 196, 372, 136, 48, "确认兑换", true);
+  }
+
   async touch(x, y) {
     if (this.screen === "play") {
       if (this.game.state === "swing") this.game.drop();
       return;
     }
     if (this.screen === "home") {
-      if (y >= 570 && x < 295) this.game.start();
-      else if (y >= 570) {
+      if (y >= 548 && y < 604 && x < 295) this.game.start();
+      else if (y >= 548 && y < 604) {
         this.screen = "shop";
         this.game.render();
-      }
+      } else if (y >= 612 && y < 660) this.openRank();
+      return;
+    }
+    if (this.screen === "rank") {
+      if (y < 78) this.openHome();
       return;
     }
     if (this.screen === "result") {
@@ -438,6 +526,12 @@ export class WechatUI {
       return;
     }
     if (this.screen !== "shop") return;
+    if (this.pendingExchange) {
+      if (y >= 372 && y <= 420 && x >= 196 && x <= 332) this.confirmExchange();
+      else this.pendingExchange = null;
+      this.game.render();
+      return;
+    }
     if (y < 52) {
       this.openHome();
       return;

@@ -8,7 +8,7 @@ const GROUND = 590;
 const HEADER_H = 64;
 const BOOM_Y = 108;
 const ROPE_LENGTH = 168;
-const MAX_SWING_ANGLE = 0.58;
+const MAX_SWING_ANGLE = 0.72;
 const ROPE_ANCHOR_X = 196;
 const ROPE_ANCHOR_Y = BOOM_Y + 8;
 const MAST_LEFT = 6;
@@ -305,6 +305,9 @@ export class StackGame {
       velocityY: position.velocityY,
       material: getZone(this.height).material,
     };
+    const movingRight = Math.cos(this.swingTime) > 0.02
+      || (Math.cos(this.swingTime) >= -0.02 && Math.sin(this.swingTime) > 0);
+    this.pendingSwingTime = movingRight ? Math.PI / 2 : -Math.PI / 2;
     this.state = "falling";
     this.hooks.onDrop?.();
   }
@@ -384,8 +387,9 @@ export class StackGame {
   }
 
   updateTower(dt) {
-    const spring = lerp(4.5, 9.5, this.stability / 100);
-    const damping = lerp(1.8, 4.8, this.stability / 100);
+    const firmness = this.stability / 100;
+    const spring = lerp(3.4, 12, firmness);
+    const damping = lerp(1.15, 4.6, firmness);
     const acceleration = (this.targetAngle - this.angle) * spring - this.angularVelocity * damping;
     this.angularVelocity += acceleration * dt;
     this.angle += this.angularVelocity * dt;
@@ -399,7 +403,8 @@ export class StackGame {
     const desired = Math.max(0, this.blocks.length * BOX_H - 82);
     this.camera = lerp(this.camera, desired, clamp(dt * 5.5, 0, 1));
     const horizontalTarget = this.towerTopWorldX() - W / 2;
-    this.cameraX = lerp(this.cameraX, horizontalTarget, clamp(dt * 3.6, 0, 1));
+    const follow = lerp(1.8, 4.8, this.stability / 100);
+    this.cameraX = lerp(this.cameraX, horizontalTarget, clamp(dt * follow, 0, 1));
   }
 
   updateCelebrations(dt) {
@@ -418,21 +423,31 @@ export class StackGame {
     if (!this.feedback) this.mascotText = "";
   }
 
+  nudgeTower(direction, strength, softened) {
+    const heightFactor = Math.min(this.height, 28);
+    this.targetAngle = clamp(
+      this.targetAngle + direction * strength * (0.05 + heightFactor * 0.0018) * softened,
+      -0.16,
+      0.16,
+    );
+    this.angularVelocity += direction * strength * (1.05 + heightFactor * 0.016) * softened;
+  }
+
   land() {
     const box = this.dropBox;
     const topX = this.towerTopX();
-    if (this.height === 0) box.x = clamp(box.x, topX - BOX * 0.3, topX + BOX * 0.3);
-    else if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
+    if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
     const offset = box.x - topX;
     const ratio = Math.abs(offset) / BOX;
 
-    if (ratio > (this.height === 0 ? 0.75 : this.height < 3 ? 0.58 : 0.45)) {
+    if (ratio > (this.height > 0 && this.height < 3 ? 0.58 : 0.45)) {
       this.dropBox = null;
       this.gameOver("没接住");
       return;
     }
 
     const softened = this.height < 3 ? 0.5 : 1;
+    if (ratio <= 0.08) box.x = topX;
     const localX = box.x + this.cameraX - W / 2 - Math.sin(this.angle) * this.blocks.length * BOX_H;
     this.blocks.push({ x: localX, level: this.blocks.length, material: box.material });
     this.height += 1;
@@ -441,30 +456,21 @@ export class StackGame {
 
     if (ratio <= 0.08) {
       this.combo += 1;
-      this.stability = clamp(this.stability + 22, 0, 100);
+      this.stability = clamp(this.stability + (this.combo >= 4 ? 14 : 9), 0, 100);
       this.score += Math.round(150 * Math.min(1 + this.combo * 0.1, 3));
-      this.message = this.combo >= 3 ? "稳住了" : "完美";
-      if (this.combo >= 3) {
-        this.targetAngle *= 0.25;
-        this.angularVelocity *= 0.4;
-      }
+      const calm = this.combo >= 4 ? 0.42 : 0.7;
+      this.targetAngle *= calm;
+      this.angularVelocity *= this.combo >= 4 ? 0.35 : 0.62;
     } else if (ratio <= 0.2) {
       this.combo = 0;
-      this.stability = clamp(this.stability + 8, 0, 100);
+      this.stability = clamp(this.stability - 6 * softened, 0, 100);
       this.score += 100;
-      this.message = "接住了";
+      this.nudgeTower(Math.sign(offset) || 1, ratio * 0.55, softened);
     } else {
       this.combo = 0;
-      this.stability = clamp(this.stability - 18 * softened, 0, 100);
+      this.stability = clamp(this.stability - 20 * softened, 0, 100);
       this.score += 100;
-      this.message = this.height <= 3 ? "塔开始晃了" : "偏了";
-      const direction = Math.sign(offset);
-      this.targetAngle = clamp(
-        this.targetAngle + direction * ratio * (0.035 + this.height * 0.0017) * softened,
-        -0.18,
-        0.18,
-      );
-      this.angularVelocity += direction * ratio * (0.22 + this.height * 0.008) * softened;
+      this.nudgeTower(Math.sign(offset) || 1, ratio, softened);
     }
     if (this.challenge && !this.challenge.complete) {
       if (ratio <= 0.08) this.challenge.progress += 1;
@@ -478,14 +484,15 @@ export class StackGame {
     }
     this.showLandingFeedback(ratio);
     if (this.height === 1) this.message = "落得越准，塔身越稳";
+    else if (ratio <= 0.08 && this.combo >= 3) this.message = this.combo >= 5 ? "塔身稳住了" : "正在稳住";
     else this.message = "";
     if (this.challenge?.complete) this.message = "高度目标完成";
-    this.messageTime = this.height === 1 ? 2.2 : 0;
+    this.messageTime = this.message ? (this.height === 1 ? 2.2 : 1.2) : 0;
     this.checkZoneChange();
     this.state = "settle";
     setTimeout(() => {
       if (this.state === "settle") {
-        this.swingTime = -Math.PI / 2;
+        this.swingTime = this.pendingSwingTime ?? -Math.PI / 2;
         this.state = "swing";
         this.demoTimer = this.demoMode ? 0.2 : 0.5;
       }

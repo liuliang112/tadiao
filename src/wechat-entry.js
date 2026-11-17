@@ -10,7 +10,7 @@ if (wx.cloud) wx.cloud.init({ traceUser: true });
 platform.login();
 wx.showShareMenu({ withShareTicket: true });
 wx.onShareAppMessage(() => ({
-  title: `来玩叠上天，看看谁能吊得更高`,
+  title: `来玩塔吊叠叠乐，看看谁能吊得更高`,
   query: "from=share",
 }));
 

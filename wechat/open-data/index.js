@@ -22,30 +22,41 @@ function drawRanking(users, key, title) {
   ctx.font = "bold 24px sans-serif";
   ctx.fillText(title, 24, 42);
 
-  users
+  const ranked = users
     .map((user) => ({ ...user, score: scoreOf(user, key) }))
     .sort((a, b) => b.score - a.score)
-    .slice(0, 10)
-    .forEach((user, index) => {
-      const y = 82 + index * 48;
-      ctx.fillStyle = index < 3 ? "#ef713f" : "#657985";
-      ctx.font = "bold 16px sans-serif";
-      ctx.fillText(String(index + 1), 24, y);
-      ctx.fillStyle = "#17313e";
-      ctx.fillText(user.nickname || "微信好友", 58, y);
-      ctx.textAlign = "right";
-      ctx.fillText(`${user.score} 层`, width - 24, y);
-      ctx.textAlign = "left";
-    });
+    .slice(0, 10);
+  if (!ranked.length) {
+    ctx.fillStyle = "#657985";
+    ctx.font = "16px sans-serif";
+    ctx.fillText("还没有好友玩过", 24, 96);
+    ctx.fillText("玩过的微信好友会出现在这里", 24, 126);
+    return;
+  }
+  ranked.forEach((user, index) => {
+    const y = 82 + index * 44;
+    const name = (user.nickname || "微信好友").slice(0, 8);
+    ctx.fillStyle = index < 3 ? "#ef713f" : "#657985";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(String(index + 1), 24, y);
+    ctx.fillStyle = "#17313e";
+    ctx.fillText(name, 58, y);
+    ctx.textAlign = "right";
+    ctx.fillText(`${user.score} 层`, width - 24, y);
+    ctx.textAlign = "left";
+  });
 }
 
 wx.onMessage((message) => {
   if (message.type !== "ranking") return;
-  const key = message.key === "bestClean" ? "bestClean" : "cleanHeight";
+  const key = "bestClean";
   wx.getFriendCloudStorage({
     keyList: [key],
     success(result) {
-      drawRanking(result.data || [], key, key === "bestClean" ? "历史好友榜" : "本周好友榜");
+      drawRanking(result.data || [], key, "历史最高");
+    },
+    fail() {
+      drawRanking([], key, "历史最高");
     },
   });
 });

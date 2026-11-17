@@ -58,6 +58,16 @@ export const platform = {
     });
   },
 
+  openFriendRank() {
+    if (!isWeChat || !wx.getOpenDataContext) return null;
+    const context = wx.getOpenDataContext();
+    const shared = context.canvas;
+    shared.width = 342;
+    shared.height = 470;
+    context.postMessage({ type: "ranking", key: "bestClean" });
+    return shared;
+  },
+
   uploadScore(cleanHeight, exploreHeight) {
     if (!isWeChat || !wx.setUserCloudStorage) return;
     const updateTime = Math.floor(Date.now() / 1000);
