@@ -362,6 +362,7 @@
   var BOX = 64;
   var BOX_H = 48;
   var GROUND = 590;
+  var IDLE_STACK_LIFT = 56;
   var HEADER_H = 64;
   var BOOM_Y = 108;
   var ROPE_LENGTH = 168;
@@ -445,15 +446,18 @@
     for (const candidate of ZONES) if (height >= candidate.from) zone = candidate;
     return zone;
   }
-  var StackGame = class _StackGame {
+  var StackGame = class {
     constructor(canvas2, hooks = {}) {
       this.canvas = canvas2;
       this.ctx = canvas2.getContext("2d");
       this.hooks = hooks;
       this.pixelRatio = 1;
+      this.screenWidth = W;
+      this.screenHeight = H;
       this.viewScale = 1;
       this.viewOffsetX = 0;
       this.viewOffsetY = 0;
+      this.touchUsesDevicePixels = false;
       this.resize();
       this.lastTime = 0;
       this.running = false;
@@ -466,9 +470,11 @@
       this.bindInput();
       this.reset();
       this.loadArtwork();
+      this.beginLoop();
     }
     loadArtwork() {
-      const makeImage = typeof Image !== "undefined" ? () => new Image() : this.canvas.createImage ? () => this.canvas.createImage() : null;
+      var _a6;
+      const makeImage = ((_a6 = globalThis.wx) == null ? void 0 : _a6.createImage) ? () => wx.createImage() : this.canvas.createImage ? () => this.canvas.createImage() : typeof Image !== "undefined" ? () => new Image() : null;
       if (!makeImage) return;
       const artwork = [
         ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png`]),
@@ -489,11 +495,11 @@
           resolve();
         };
         image.onerror = resolve;
-        image.src = src;
+        image.src = globalThis.wx ? src.split("?")[0] : src;
       }))).then(() => {
-        var _a2, _b;
+        var _a7, _b;
         this.render();
-        (_b = (_a2 = this.hooks).onAssetsLoaded) == null ? void 0 : _b.call(_a2);
+        (_b = (_a7 = this.hooks).onAssetsLoaded) == null ? void 0 : _b.call(_a7);
       });
     }
     solidifyArtwork(image) {
@@ -516,8 +522,8 @@
       return canvas2;
     }
     displayMetrics() {
-      var _a2, _b, _c, _d, _e, _f;
-      const wxInfo = ((_b = (_a2 = globalThis.wx) == null ? void 0 : _a2.getWindowInfo) == null ? void 0 : _b.call(_a2)) || ((_d = (_c = globalThis.wx) == null ? void 0 : _c.getSystemInfoSync) == null ? void 0 : _d.call(_c)) || null;
+      var _a6, _b, _c, _d, _e, _f;
+      const wxInfo = ((_b = (_a6 = globalThis.wx) == null ? void 0 : _a6.getWindowInfo) == null ? void 0 : _b.call(_a6)) || ((_d = (_c = globalThis.wx) == null ? void 0 : _c.getSystemInfoSync) == null ? void 0 : _d.call(_c)) || null;
       if ((wxInfo == null ? void 0 : wxInfo.windowWidth) && (wxInfo == null ? void 0 : wxInfo.windowHeight)) {
         return {
           dpr: wxInfo.pixelRatio || globalThis.devicePixelRatio || 2,
@@ -535,9 +541,11 @@
     resize() {
       const { dpr, width, height } = this.displayMetrics();
       this.pixelRatio = Math.min(Math.max(dpr, 1), 3);
+      this.screenWidth = width;
+      this.screenHeight = height;
       this.viewScale = Math.min(width / W, height / H);
       this.viewOffsetX = (width - W * this.viewScale) / 2;
-      this.viewOffsetY = (height - H * this.viewScale) / 2;
+      this.viewOffsetY = Math.max(0, height - H * this.viewScale);
       this.canvas.width = Math.max(1, Math.round(width * this.pixelRatio));
       this.canvas.height = Math.max(1, Math.round(height * this.pixelRatio));
       this.applyTransform();
@@ -556,13 +564,14 @@
       if ("imageSmoothingQuality" in this.ctx) this.ctx.imageSmoothingQuality = "high";
     }
     bindInput() {
+      if (globalThis.wx) return;
       if (this.canvas.addEventListener) {
         this.canvas.addEventListener("pointerdown", this.pointer);
       }
     }
     pointer(event) {
-      var _a2;
-      (_a2 = event == null ? void 0 : event.preventDefault) == null ? void 0 : _a2.call(event);
+      var _a6;
+      (_a6 = event == null ? void 0 : event.preventDefault) == null ? void 0 : _a6.call(event);
       if (this.state === "swing") this.drop();
     }
     reset() {
@@ -645,18 +654,41 @@
       this.stars = stars;
       this.galaxyStars = galaxy;
     }
+    nowMs() {
+      var _a6, _b, _c;
+      return (_c = (_b = (_a6 = globalThis.performance) == null ? void 0 : _a6.now) == null ? void 0 : _b.call(_a6)) != null ? _c : Date.now();
+    }
+    scheduleFrame(callback) {
+      var _a6;
+      let fired = false;
+      const run = (now) => {
+        if (fired) return;
+        fired = true;
+        clearTimeout(timer);
+        callback(typeof now === "number" ? now : this.nowMs());
+      };
+      const timer = setTimeout(() => run(this.nowMs()), 32);
+      try {
+        const raf = ((_a6 = this.canvas) == null ? void 0 : _a6.requestAnimationFrame) ? this.canvas.requestAnimationFrame.bind(this.canvas) : globalThis.requestAnimationFrame;
+        if (typeof raf === "function") raf(run);
+      } catch (e) {
+      }
+    }
+    beginLoop() {
+      this.running = true;
+      this.lastTime = this.nowMs();
+      this.loopToken = (this.loopToken || 0) + 1;
+      const token = this.loopToken;
+      this.scheduleFrame(() => this.frame(this.nowMs(), token));
+    }
     start() {
-      var _a2, _b;
+      var _a6, _b;
       this.reset();
       this.state = "swing";
       this.message = "\u70B9\u4E00\u4E0B\uFF0C\u628A\u7BB1\u5B50\u653E\u6B63";
       this.messageTime = 2.8;
-      (_b = (_a2 = this.hooks).onStart) == null ? void 0 : _b.call(_a2);
-      this.running = true;
-      this.lastTime = performance.now();
-      this.loopToken = (this.loopToken || 0) + 1;
-      const token = this.loopToken;
-      requestAnimationFrame((now) => _StackGame.prototype.frame.call(this, now, token));
+      (_b = (_a6 = this.hooks).onStart) == null ? void 0 : _b.call(_a6);
+      this.beginLoop();
     }
     startDemo() {
       this.start();
@@ -679,7 +711,7 @@
       this.render();
     }
     drop() {
-      var _a2, _b;
+      var _a6, _b;
       if (this.state !== "swing") return;
       const position = this.hookPosition();
       let velocityX = position.velocityX;
@@ -702,7 +734,7 @@
       const movingRight = Math.cos(this.swingTime) > 0.02 || Math.cos(this.swingTime) >= -0.02 && Math.sin(this.swingTime) > 0;
       this.pendingSwingTime = movingRight ? Math.PI / 2 : -Math.PI / 2;
       this.state = "falling";
-      (_b = (_a2 = this.hooks).onDrop) == null ? void 0 : _b.call(_a2);
+      (_b = (_a6 = this.hooks).onDrop) == null ? void 0 : _b.call(_a6);
     }
     period() {
       if (this.height < 13) return 2.6;
@@ -809,7 +841,7 @@
       this.angularVelocity += direction * strength * (1.05 + heightFactor * 0.016) * softened;
     }
     land() {
-      var _a2, _b, _c, _d, _e;
+      var _a6, _b, _c, _d, _e;
       const box = this.dropBox;
       const topX = this.towerTopX();
       if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
@@ -852,7 +884,7 @@
           this.challenge.complete = true;
           this.score += 220 + this.challenge.target * 80;
           this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
-          (_b = (_a2 = this.hooks).onChallenge) == null ? void 0 : _b.call(_a2, { ...this.challenge, score: this.score });
+          (_b = (_a6 = this.hooks).onChallenge) == null ? void 0 : _b.call(_a6, { ...this.challenge, score: this.score });
         }
       }
       this.showLandingFeedback(ratio);
@@ -864,9 +896,9 @@
       this.checkZoneChange();
       this.state = "settle";
       setTimeout(() => {
-        var _a3;
+        var _a7;
         if (this.state === "settle") {
-          this.swingTime = (_a3 = this.pendingSwingTime) != null ? _a3 : -Math.PI / 2;
+          this.swingTime = (_a7 = this.pendingSwingTime) != null ? _a7 : -Math.PI / 2;
           this.state = "swing";
           this.demoTimer = this.demoMode ? 0.2 : 0.5;
         }
@@ -874,7 +906,7 @@
       (_e = (_d = this.hooks).onScore) == null ? void 0 : _e.call(_d, this.snapshot());
     }
     showLandingFeedback(ratio) {
-      var _a2, _b;
+      var _a6, _b;
       let rating;
       if (ratio <= 0.03) {
         rating = { key: "perfect", title: "PERFECT", subtitle: "\u4E25\u4E1D\u5408\u7F1D", color: "#ffd56a" };
@@ -891,7 +923,7 @@
       else if (rating.key === "great") this.mascotText = "\u6F02\u4EAE\uFF01";
       else if (rating.key === "good" && this.height % 4 === 0) this.mascotText = "\u7A33\u4F4F\u8282\u594F";
       else if (rating.key === "risky") this.mascotText = "\u4E0B\u4E00\u7BB1\u628A\u91CD\u5FC3\u62C9\u56DE\u6765";
-      (_b = (_a2 = this.hooks).onFeedback) == null ? void 0 : _b.call(_a2, { rating: rating.key, combo: this.combo, stability: this.stability });
+      (_b = (_a6 = this.hooks).onFeedback) == null ? void 0 : _b.call(_a6, { rating: rating.key, combo: this.combo, stability: this.stability });
     }
     checkZoneChange() {
       const zone = getZone(this.height);
@@ -903,15 +935,15 @@
       this.challenge = challenge ? { title: challenge[0], subtitle: challenge[1], target: challenge[2], progress: 0, complete: false } : null;
     }
     gameOver(reason) {
-      var _a2, _b;
+      var _a6, _b;
       if (this.state === "over" || this.state === "idle") return;
       this.state = "over";
       this.message = reason;
       this.messageTime = 4;
-      (_b = (_a2 = this.hooks).onGameOver) == null ? void 0 : _b.call(_a2, { ...this.snapshot(), reason, canContinue: !this.usedContinue });
+      (_b = (_a6 = this.hooks).onGameOver) == null ? void 0 : _b.call(_a6, { ...this.snapshot(), reason, canContinue: !this.usedContinue });
     }
     continueGame() {
-      var _a2, _b;
+      var _a6, _b;
       if (this.state !== "over" || this.usedContinue) return;
       this.assisted = true;
       this.usedContinue = true;
@@ -923,7 +955,7 @@
       this.state = "swing";
       this.message = "\u7EE7\u7EED\u722C\uFF0C\u597D\u53CB\u699C\u5DF2\u5B9A\u683C";
       this.messageTime = 2.2;
-      (_b = (_a2 = this.hooks).onContinue) == null ? void 0 : _b.call(_a2, this.snapshot());
+      (_b = (_a6 = this.hooks).onContinue) == null ? void 0 : _b.call(_a6, this.snapshot());
     }
     snapshot() {
       return {
@@ -935,9 +967,10 @@
         demoMode: this.demoMode
       };
     }
-    frame(now, token = this.loopToken) {
+    frame(_now, token = this.loopToken) {
       if (!this.running || token !== this.loopToken) return;
-      const dt = Math.min((now - this.lastTime) / 1e3, 0.033);
+      const now = this.nowMs();
+      const dt = Math.min(Math.max(0, (now - this.lastTime) / 1e3), 0.033);
       this.lastTime = now;
       this.update(dt);
       try {
@@ -946,16 +979,18 @@
         console.error(error);
       }
       if (this.running && token === this.loopToken) {
-        requestAnimationFrame((next) => _StackGame.prototype.frame.call(this, next, token));
+        this.scheduleFrame(() => this.frame(this.nowMs(), token));
       }
     }
     render() {
       const ctx = this.ctx;
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = "#10181d";
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      this.paintScreenBackdrop(ctx);
       this.applyTransform();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.clip();
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
       ctx.shadowColor = "transparent";
@@ -963,7 +998,6 @@
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 0;
       if ("filter" in ctx) ctx.filter = "none";
-      ctx.clearRect(0, 0, W, H);
       this.drawSky(ctx);
       this.drawScenery(ctx);
       this.drawCrane(ctx);
@@ -974,7 +1008,38 @@
       this.drawArrival(ctx);
       this.drawZoneBanner(ctx);
       this.drawLandingFeedback(ctx);
+      if (this.hooks.onPaint) {
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        try {
+          this.hooks.onPaint(ctx);
+        } catch (error) {
+          console.error(error);
+        }
+        ctx.restore();
+      }
       ctx.restore();
+    }
+    paintScreenBackdrop(ctx) {
+      var _a6;
+      const artwork = this.assets[`background${this.backgroundStyle.spriteIndex}`];
+      const dpr = this.pixelRatio || 1;
+      const destX = Math.round((this.viewOffsetX || 0) * dpr);
+      const destW = Math.max(1, Math.round(W * (this.viewScale || 1) * dpr));
+      const destH = Math.max(1, Math.round(((this.viewOffsetY || 0) + H * (this.viewScale || 1)) * dpr));
+      if ((artwork == null ? void 0 : artwork.width) && (artwork == null ? void 0 : artwork.height) && this.height < ALTITUDE.clouds) {
+        ctx.fillStyle = "#94b6db";
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        ctx.drawImage(artwork, 0, 0, artwork.width, artwork.height, destX, 0, destW, destH);
+        ctx.fillStyle = "rgba(7,16,24,.14)";
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        return;
+      }
+      ctx.fillStyle = ((_a6 = this.backgroundStyle) == null ? void 0 : _a6.top) || "#8ec8ee";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
     drawSky(ctx) {
       const zone = getZone(this.height);
@@ -987,14 +1052,13 @@
         else if (this.height < fadeEnd) photoAlpha = 1 - (this.height - fadeStart) / (fadeEnd - fadeStart);
       }
       if (photoAlpha < 0.98) this.drawAltitudeSky(ctx, zone);
-      if (purchasedArtwork && photoAlpha > 0.02) {
+      if (purchasedArtwork && photoAlpha > 0.02 && photoAlpha < 0.98) {
         ctx.save();
         ctx.globalAlpha = photoAlpha;
-        ctx.drawImage(purchasedArtwork, 0, 0, W, H);
-        if (photoAlpha > 0.72) {
-          ctx.fillStyle = "rgba(7,16,24,.14)";
-          ctx.fillRect(0, 0, W, H);
-        }
+        const scale = this.viewScale || 1;
+        const top = -((this.viewOffsetY || 0) / scale);
+        const height = H + (this.viewOffsetY || 0) / scale;
+        ctx.drawImage(purchasedArtwork, 0, 0, purchasedArtwork.width, purchasedArtwork.height, 0, top, W, height);
         ctx.restore();
       }
     }
@@ -2430,15 +2494,15 @@
       forgedHook(5.4, edge, 2.8, "#ffc857");
     }
     sheavePoint(layout) {
-      var _a2;
-      const boomBottom = (_a2 = layout == null ? void 0 : layout.jibScreenBottom) != null ? _a2 : ROPE_ANCHOR_Y;
+      var _a6;
+      const boomBottom = (_a6 = layout == null ? void 0 : layout.jibScreenBottom) != null ? _a6 : ROPE_ANCHOR_Y;
       return { x: ROPE_ANCHOR_X, y: boomBottom + 7 };
     }
     drawTrolley(ctx, layout) {
-      var _a2;
+      var _a6;
       const { edge, fill } = this.craneStyle;
       const sheave = this.sheavePoint(layout);
-      const boomBottom = (_a2 = layout == null ? void 0 : layout.jibScreenBottom) != null ? _a2 : ROPE_ANCHOR_Y;
+      const boomBottom = (_a6 = layout == null ? void 0 : layout.jibScreenBottom) != null ? _a6 : ROPE_ANCHOR_Y;
       const x = sheave.x;
       const railY = sheave.y - 11;
       ctx.save();
@@ -2464,25 +2528,117 @@
       ctx.restore();
     }
     drawSafetyOfficer(ctx, x, y) {
+      const pull = Math.sin((this.worldTime || 0) * 2.6);
+      const lean = pull * 1.05;
       ctx.save();
-      ctx.translate(x, y);
-      ctx.fillStyle = "rgba(18,28,34,.88)";
-      ctx.beginPath();
-      ctx.ellipse(0, 8, 6, 7, 0, 0, Math.PI * 2);
+      ctx.translate(x - 1, y + 2);
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      const skin = "#f3c3a2";
+      const vest = "#f0b429";
+      const ink = "#1c282e";
+      ctx.fillStyle = "#243036";
+      this.roundRect(ctx, -8.2, -2.4, 3.6, 11.2, 1.2);
       ctx.fill();
-      ctx.fillStyle = "#f0b429";
-      ctx.beginPath();
-      ctx.arc(0, -2, 5.5, Math.PI, 0);
-      ctx.lineTo(5.5, 1);
-      ctx.lineTo(-5.5, 1);
+      this.roundRect(ctx, -8.2, 6.4, 13.4, 3, 1.1);
       ctx.fill();
-      ctx.fillStyle = "#efc49a";
+      ctx.strokeStyle = "#314556";
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.arc(0, 1, 4, 0, Math.PI * 2);
+      ctx.moveTo(3.8, 7.4);
+      ctx.lineTo(4, 12);
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      this.roundRect(ctx, 1.8, 11.2, 6, 2.1, 1);
       ctx.fill();
-      ctx.fillStyle = "#26343a";
-      ctx.fillRect(-2.2, 0.2, 1.3, 1.3);
-      ctx.fillRect(1, 0.2, 1.3, 1.3);
+      ctx.strokeStyle = "#3c5160";
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(-1.4, 6.6);
+      ctx.lineTo(4.4, 6.8);
+      ctx.stroke();
+      ctx.fillStyle = "#3c5160";
+      ctx.beginPath();
+      ctx.arc(4.4, 7.3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      const pivotX = 8.6;
+      const pivotY = 8.4;
+      const angle = -pull * 0.58;
+      const length = 12.5;
+      const knobX = pivotX + Math.sin(angle) * length;
+      const knobY = pivotY - Math.cos(angle) * length;
+      ctx.save();
+      ctx.translate(-lean, 0);
+      ctx.fillStyle = vest;
+      this.roundRect(ctx, -5.4, -6.2, 9.2, 12, 2.6);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.fillStyle = "#fff4c8";
+      ctx.fillRect(-5.2, -1.5, 8.8, 1.4);
+      const handX = knobX + lean;
+      const handY = knobY;
+      ctx.strokeStyle = skin;
+      ctx.lineWidth = 2.25;
+      ctx.beginPath();
+      ctx.moveTo(1.6, -1.4);
+      ctx.quadraticCurveTo(handX - 1.6, (handY - 1.4) * 0.45, handX, handY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0.2, -10, 4.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.fillStyle = vest;
+      ctx.beginPath();
+      ctx.arc(0, -11, 4.45, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.lineTo(4.5, -8.8);
+      ctx.lineTo(-4.3, -9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+      ctx.fillStyle = "#d89a14";
+      ctx.beginPath();
+      ctx.ellipse(2.4, -8.5, 4.3, 1.15, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(1.7, -9.8, 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#c47a62";
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.arc(1.5, -8.8, 1.15, 0.25, Math.PI - 0.35);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#1b2428";
+      this.roundRect(ctx, pivotX - 3.4, pivotY - 1.5, 6.8, 3.4, 1);
+      ctx.fill();
+      ctx.strokeStyle = "#f4f7f8";
+      ctx.lineWidth = 4.4;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(knobX, knobY);
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.arc(knobX, knobY, 3.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff3b30";
+      ctx.beginPath();
+      ctx.arc(knobX, knobY, 2.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(knobX - 0.7, knobY - 0.7, 0.7, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
     drawCrane(ctx) {
@@ -2651,21 +2807,23 @@
       ctx.restore();
     }
     drawTower(ctx) {
+      const presentLift = this.state === "idle" ? IDLE_STACK_LIFT : 0;
+      const groundY = GROUND + this.camera - presentLift;
       ctx.save();
-      ctx.translate(W / 2 - this.cameraX, GROUND + this.camera);
+      ctx.translate(W / 2 - this.cameraX, groundY);
       ctx.rotate(this.angle);
       for (let i = 0; i < this.blocks.length; i += 1) {
         const block = this.blocks[i];
         this.drawBox(ctx, block.x, -(i + 0.5) * BOX_H, block.material);
       }
       ctx.restore();
-      const ground = ctx.createLinearGradient(0, GROUND + this.camera, 0, H);
+      const ground = ctx.createLinearGradient(0, groundY, 0, H);
       ground.addColorStop(0, "#6f5944");
       ground.addColorStop(1, "#382f29");
       ctx.fillStyle = ground;
-      ctx.fillRect(56, GROUND + this.camera, W - 56, H - GROUND);
+      ctx.fillRect(56, groundY, W - 56, H - groundY);
       ctx.fillStyle = "rgba(255,255,255,.08)";
-      ctx.fillRect(56, GROUND + this.camera, W - 56, 3);
+      ctx.fillRect(56, groundY, W - 56, 3);
     }
     drawLandingFeedback(ctx) {
       if (!this.feedback || this.zoneBanner) return;
@@ -3072,19 +3230,18 @@
   var isWeChat = typeof wx !== "undefined";
   var loginPromise;
   var wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-  function callFunction(name, data = {}) {
-    var _a2;
-    if (!isWeChat || !((_a2 = wx.cloud) == null ? void 0 : _a2.callFunction)) {
-      return Promise.reject(new Error("\u5FAE\u4FE1\u4E91\u5F00\u53D1\u5C1A\u672A\u914D\u7F6E"));
-    }
-    return wx.cloud.callFunction({ name, data }).then((result) => result.result || {});
+  function callFunction() {
+    return Promise.reject(new Error("\u5FAE\u4FE1\u4E91\u5F00\u53D1\u5C1A\u672A\u914D\u7F6E"));
   }
   var platform = {
     isWeChat,
     load(key, fallback = 0) {
-      var _a2;
       try {
-        if (isWeChat) return (_a2 = wx.getStorageSync(key)) != null ? _a2 : fallback;
+        if (isWeChat) {
+          const value2 = wx.getStorageSync(key);
+          if (value2 === "" || value2 === void 0 || value2 === null) return fallback;
+          return value2;
+        }
         const value = localStorage.getItem(key);
         return value === null ? fallback : JSON.parse(value);
       } catch (e) {
@@ -3122,6 +3279,15 @@
         query: `h=${height}&z=${encodeURIComponent(zone)}`
       });
     },
+    hideSharedCanvas() {
+      if (!isWeChat || !wx.getOpenDataContext) return;
+      try {
+        const shared = wx.getOpenDataContext().canvas;
+        shared.width = 1;
+        shared.height = 1;
+      } catch (e) {
+      }
+    },
     openFriendRank() {
       if (!isWeChat || !wx.getOpenDataContext) return null;
       const context = wx.getOpenDataContext();
@@ -3144,7 +3310,7 @@
       });
     },
     async purchaseCoins(pack) {
-      var _a2, _b;
+      var _a6, _b;
       if (!isWeChat) {
         await wait(450);
         return { success: true, simulated: true, coins: pack.coins };
@@ -3156,8 +3322,8 @@
         const supported = await new Promise((resolve) => {
           wx.checkIsSupportMidasPayment({
             success: (result) => {
-              var _a3;
-              return resolve(Boolean((_a3 = result.data) == null ? void 0 : _a3.allow_pay));
+              var _a7;
+              return resolve(Boolean((_a7 = result.data) == null ? void 0 : _a7.allow_pay));
             },
             fail: () => resolve(false)
           });
@@ -3168,7 +3334,7 @@
         const login = await this.login();
         if (!login.success) return login;
         const before = await this.getWallet();
-        const system = ((_a2 = wx.getDeviceInfo) == null ? void 0 : _a2.call(wx)) || ((_b = wx.getSystemInfoSync) == null ? void 0 : _b.call(wx)) || {};
+        const system = ((_a6 = wx.getDeviceInfo) == null ? void 0 : _a6.call(wx)) || ((_b = wx.getSystemInfoSync) == null ? void 0 : _b.call(wx)) || {};
         const order = await callFunction("commerce", {
           action: "createOrder",
           productId: pack.id,
@@ -3279,14 +3445,14 @@
         platform2.save("economy", "nuts-v2");
         this.save();
       }
+      if (this.bolts <= 0 && this.bestClean <= 0 && this.bestExplore <= 0) {
+        this.bolts = 100;
+        this.save();
+      }
+      this.game.hooks.onPaint = (ctx) => this.draw(ctx);
       this.game.setSkin(this.equippedSkin);
       this.game.setCrane(this.equippedCrane);
       this.game.setBackground(this.equippedBackground);
-      this.baseRender = this.game.render.bind(this.game);
-      this.game.render = () => {
-        this.baseRender();
-        this.draw();
-      };
       this.refreshWallet();
     }
     validOwned(value, catalog, fallback) {
@@ -3344,7 +3510,9 @@
       this.save();
     }
     openHome() {
+      var _a6, _b;
       this.stopRankRefresh();
+      (_b = (_a6 = this.platform).hideSharedCanvas) == null ? void 0 : _b.call(_a6);
       this.game.reset();
       this.game.state = "idle";
       this.screen = "home";
@@ -3403,20 +3571,22 @@
       ctx.fill();
     }
     button(ctx, x, y, width, height, text, primary = false) {
-      this.panel(ctx, x, y, width, height, 14, primary ? "#ffc857" : "rgba(22,44,54,.94)");
-      ctx.strokeStyle = primary ? "#ffc857" : "rgba(255,255,255,.28)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = primary ? "#15262d" : "#f5f7f7";
-      ctx.font = "800 16px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, x + width / 2, y + height / 2 + 1);
+      ctx.fillStyle = primary ? "#ffc857" : "#163038";
+      ctx.fillRect(x, y, width, height);
+      try {
+        ctx.strokeStyle = primary ? "#ffc857" : "rgba(255,255,255,.28)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, width, height);
+        ctx.fillStyle = primary ? "#15262d" : "#f5f7f7";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, x + width / 2, y + height / 2 + 1);
+      } catch (error) {
+        console.error(error);
+      }
     }
-    draw() {
-      const ctx = this.game.ctx;
-      ctx.save();
-      this.game.applyTransform();
+    draw(ctx = this.game.ctx) {
       if (this.screen === "home") this.drawHome(ctx);
       else if (this.screen === "shop") this.drawShop(ctx);
       else if (this.screen === "result") this.drawResult(ctx);
@@ -3425,40 +3595,65 @@
       if (this.toast && Date.now() < this.toastUntil) {
         this.panel(ctx, 68, 620, 254, 38, 19, "rgba(5,17,24,.92)");
         ctx.fillStyle = "#fff";
-        ctx.font = "700 12px sans-serif";
+        ctx.font = "bold 12px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(this.toast, W2 / 2, 639);
       }
-      ctx.restore();
     }
     drawHome(ctx) {
-      const shade = ctx.createLinearGradient(0, 330, 0, H2);
-      shade.addColorStop(0, "rgba(6,20,29,0)");
-      shade.addColorStop(1, "rgba(6,20,29,.93)");
-      ctx.fillStyle = shade;
-      ctx.fillRect(0, 0, W2, H2);
-      this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
-      ctx.fillStyle = "#fff";
-      ctx.font = "900 21px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("\u53E0", 41, 45);
-      this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
-      ctx.font = "700 12px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 309, 43);
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#fff";
-      ctx.font = "900 36px sans-serif";
-      ctx.fillText("\u5854\u540A\u53E0\u53E0\u4E50", 24, 456);
-      ctx.font = "600 14px sans-serif";
-      ctx.fillText("\u6293\u4F4F\u6446\u9524\u6700\u4F4E\u70B9\uFF0C\u628A\u57CE\u5E02\u4E00\u5C42\u5C42\u7559\u5728\u811A\u4E0B\u3002", 25, 484);
-      ctx.fillStyle = "rgba(255,255,255,.62)";
-      ctx.font = "700 11px sans-serif";
-      ctx.fillText(`\u5386\u53F2\u6700\u9AD8 ${this.bestClean} \u5C42`, 25, 520);
-      ctx.fillText(`\u5F53\u524D\u5854\u540A ${craneById(this.equippedCrane).name}`, 217, 520);
+      try {
+        const shade = ctx.createLinearGradient(0, 330, 0, H2);
+        shade.addColorStop(0, "rgba(6,20,29,0)");
+        shade.addColorStop(1, "rgba(6,20,29,.93)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(0, 0, W2, H2);
+      } catch (error) {
+        console.error(error);
+      }
       this.button(ctx, 20, 548, 270, 52, "\u5F00\u59CB\u540A\u88C5", true);
       this.button(ctx, 299, 548, 71, 52, "\u5DE5\u574A");
       this.button(ctx, 20, 612, 350, 44, "\u597D\u53CB\u699C");
+      this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 21px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText("\u53E0", 41, 45);
+      this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 309, 43);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "rgba(255,255,255,.62)";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText("TOWER CRANE", 24, 340);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 36px sans-serif";
+      ctx.fillText("\u5854\u540A\u53E0\u53E0\u4E50", 24, 380);
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("\u6293\u4F4F\u6446\u9524\u6700\u4F4E\u70B9\uFF0C\u628A\u57CE\u5E02\u4E00\u5C42\u5C42\u7559\u5728\u811A\u4E0B\u3002", 24, 406);
+      ctx.strokeStyle = "rgba(255,255,255,.28)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(24, 420);
+      ctx.lineTo(366, 420);
+      ctx.moveTo(190, 430);
+      ctx.lineTo(190, 470);
+      ctx.moveTo(24, 478);
+      ctx.lineTo(366, 478);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,.62)";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("\u5386\u53F2\u6700\u9AD8", 25, 440);
+      ctx.fillText("\u5F53\u524D\u88C5\u626E", 206, 440);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(`${this.bestClean} \u5C42`, 25, 462);
+      ctx.fillText(skinById(this.equippedSkin).name, 206, 460);
+      ctx.fillStyle = "rgba(255,255,255,.78)";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(craneById(this.equippedCrane).name, 206, 474);
     }
     drawRank(ctx) {
       ctx.fillStyle = "#14262f";
@@ -3466,10 +3661,10 @@
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
-      ctx.font = "900 22px sans-serif";
+      ctx.font = "bold 22px sans-serif";
       ctx.fillText("\u2039  \u597D\u53CB\u699C", 18, 42);
       ctx.fillStyle = "#8ea1a9";
-      ctx.font = "600 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.fillText("\u6309\u5386\u53F2\u6700\u9AD8\u5C42\u6570\uFF0C\u53EA\u663E\u793A\u73A9\u8FC7\u7684\u5FAE\u4FE1\u597D\u53CB", 18, 68);
       if (this.sharedCanvas) {
         ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
@@ -3477,7 +3672,7 @@
       }
       this.panel(ctx, 24, 104, 342, 72, 16, "#eef7f9");
       ctx.fillStyle = "#ef713f";
-      ctx.font = "800 16px sans-serif";
+      ctx.font = "bold 16px sans-serif";
       ctx.fillText("1", 40, 146);
       ctx.fillStyle = "#17313e";
       ctx.fillText("\u6211", 74, 146);
@@ -3485,7 +3680,7 @@
       ctx.fillText(`${this.bestClean} \u5C42`, 346, 146);
       ctx.textAlign = "left";
       ctx.fillStyle = "#8ea1a9";
-      ctx.font = "600 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.fillText("\u597D\u53CB\u540D\u5B57\u8981\u5728\u5FAE\u4FE1\u91CC\u624D\u80FD\u770B\u5230\u3002", 24, 210);
     }
     drawShop(ctx) {
@@ -3493,17 +3688,17 @@
       ctx.fillRect(0, 0, W2, H2);
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left";
-      ctx.font = "900 22px sans-serif";
+      ctx.font = "bold 22px sans-serif";
       ctx.fillText("\u2039  \u540A\u88C5\u5DE5\u574A", 18, 38);
       ctx.textAlign = "right";
-      ctx.font = "700 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 370, 37);
       TABS.forEach(([id, label], index) => {
         const x = 16 + index * 91;
         this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
         ctx.fillStyle = this.tab === id ? "#15262d" : "#8ea1a9";
         ctx.textAlign = "center";
-        ctx.font = "800 12px sans-serif";
+        ctx.font = "bold 12px sans-serif";
         ctx.fillText(label, x + 42, 80);
       });
       const items = this.items();
@@ -3516,7 +3711,7 @@
       if (pages > 1) {
         this.button(ctx, 92, 648, 70, 30, "\u4E0A\u4E00\u9875");
         ctx.fillStyle = "#91a5ad";
-        ctx.font = "700 11px sans-serif";
+        ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(`${this.page + 1} / ${pages}`, 195, 668);
         this.button(ctx, 228, 648, 70, 30, "\u4E0B\u4E00\u9875");
@@ -3536,13 +3731,13 @@
       this.drawProductArt(ctx, item, x + 8, y + 8, 156, 82);
       ctx.textAlign = "left";
       ctx.fillStyle = item.rank === "\u9876\u7EA7" ? "#ffc857" : item.rank === "\u9AD8\u7EA7" ? "#7eb6ff" : "#8cd6ad";
-      ctx.font = "800 9px sans-serif";
+      ctx.font = "bold 9px sans-serif";
       ctx.fillText(item.rank || item.label || "\u540A\u94A9\u5E01", x + 10, y + 104);
       ctx.fillStyle = "#fff";
-      ctx.font = "800 14px sans-serif";
+      ctx.font = "bold 14px sans-serif";
       ctx.fillText(item.name || `${item.coins} \u540A\u94A9\u5E01`, x + 10, y + 122);
       ctx.fillStyle = "#94a9b1";
-      ctx.font = "600 9px sans-serif";
+      ctx.font = "bold 9px sans-serif";
       const owned = this.ownedFor(item);
       const status = this.tab === "coins" ? this.paymentEnabled ? `\xA5${item.price}` : "\u5C1A\u672A\u5F00\u901A" : selected ? "\u4F7F\u7528\u4E2D" : owned ? "\u5DF2\u62E5\u6709" : this.price(item);
       ctx.fillText(status, x + 10, y + 145);
@@ -3566,7 +3761,11 @@
         }
       } else if (this.tab === "cranes") {
         const art = this.game.assets[`crane${item.spriteIndex}`];
-        if (art == null ? void 0 : art.width) ctx.drawImage(art, 0, 90, 720, 360, x, y, width * 1.75, height * 1.75);
+        if ((art == null ? void 0 : art.width) && (art == null ? void 0 : art.height)) {
+          const sy = art.height * (90 / 1280);
+          const sh = art.height * (360 / 1280);
+          ctx.drawImage(art, 0, sy, art.width, sh, x, y, width * 1.75, height * 1.75);
+        }
       } else if (this.tab === "backgrounds") {
         const art = this.game.assets[`background${item.spriteIndex}`];
         if (art == null ? void 0 : art.width) ctx.drawImage(art, x, y, width, height);
@@ -3579,27 +3778,27 @@
         }
       } else {
         ctx.fillStyle = "#ffc857";
-        ctx.font = "900 24px sans-serif";
+        ctx.font = "bold 24px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("\u25C6", x + width / 2, y + 42);
-        ctx.font = "800 12px sans-serif";
+        ctx.font = "bold 12px sans-serif";
         ctx.fillText(`${item.coins} \u540A\u94A9\u5E01`, x + width / 2, y + 64);
       }
       ctx.restore();
     }
     drawResult(ctx) {
-      var _a2, _b, _c, _d, _e;
+      var _a6, _b, _c, _d, _e;
       ctx.fillStyle = "rgba(4,14,20,.76)";
       ctx.fillRect(0, 0, W2, H2);
       this.panel(ctx, 34, 116, 322, 448, 24, "#eff3f3");
       ctx.textAlign = "center";
       ctx.fillStyle = "#15262d";
-      ctx.font = "900 20px sans-serif";
-      ctx.fillText(((_a2 = this.result) == null ? void 0 : _a2.reason) || "\u5854\u5012\u4E86", W2 / 2, 163);
-      ctx.font = "900 48px sans-serif";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText(((_a6 = this.result) == null ? void 0 : _a6.reason) || "\u5854\u5012\u4E86", W2 / 2, 163);
+      ctx.font = "bold 48px sans-serif";
       ctx.fillText(`${((_b = this.result) == null ? void 0 : _b.height) || 0} \u5C42`, W2 / 2, 225);
       ctx.fillStyle = "#667b84";
-      ctx.font = "700 13px sans-serif";
+      ctx.font = "bold 13px sans-serif";
       ctx.fillText(`\u5230\u8FBE${((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730"} \xB7 ${((_d = this.result) == null ? void 0 : _d.score) || 0} \u5206`, W2 / 2, 255);
       if ((_e = this.result) == null ? void 0 : _e.canContinue) {
         this.button(ctx, 72, 304, 246, 52, "\u514D\u8D39\u7EED\u540A\u4E00\u6B21", true);
@@ -3607,11 +3806,11 @@
       this.button(ctx, 72, 372, 246, 48, "\u91CD\u65B0\u5F00\u59CB");
       this.button(ctx, 72, 435, 246, 48, "\u8FD4\u56DE\u9996\u9875");
       ctx.fillStyle = "#87979e";
-      ctx.font = "600 10px sans-serif";
+      ctx.font = "bold 10px sans-serif";
       ctx.fillText("\u5206\u4EAB\u53EA\u7528\u4E8E\u9080\u8BF7\u597D\u53CB\u6765\u73A9\uFF0C\u4E0D\u63D0\u4F9B\u7EED\u540A\u5956\u52B1", W2 / 2, 522);
     }
     async activateItem(item) {
-      var _a2;
+      var _a6;
       if (this.tab === "coins") {
         if (this.loading) return;
         if (!this.paymentEnabled) {
@@ -3623,7 +3822,7 @@
         this.loading = false;
         if (!result.success) this.showToast(result.reason);
         else {
-          this.coins = Number((_a2 = result.balance) != null ? _a2 : this.coins);
+          this.coins = Number((_a6 = result.balance) != null ? _a6 : this.coins);
           this.save();
           this.showToast(result.pending ? result.reason : result.simulated ? "\u6D4F\u89C8\u5668\u6D4B\u8BD5\u5230\u8D26" : "\u540A\u94A9\u5E01\u5DF2\u5230\u8D26");
         }
@@ -3678,20 +3877,20 @@
       this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
       ctx.textAlign = "center";
       ctx.fillStyle = "#7d9098";
-      ctx.font = "800 11px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.fillText("\u786E\u8BA4\u5151\u6362", W2 / 2, 224);
       ctx.fillStyle = "#15262d";
-      ctx.font = "900 22px sans-serif";
+      ctx.font = "bold 22px sans-serif";
       ctx.fillText(item.name, W2 / 2, 262);
       ctx.fillStyle = "#5d717a";
-      ctx.font = "600 13px sans-serif";
+      ctx.font = "bold 13px sans-serif";
       ctx.fillText(`\u82B1\u8D39 ${item.price} \u87BA\u6BCD`, W2 / 2, 300);
       ctx.fillText(`\u5151\u6362\u540E\u8FD8\u5269 ${this.bolts - item.price} \u87BA\u6BCD`, W2 / 2, 324);
       this.button(ctx, 58, 372, 120, 48, "\u518D\u60F3\u60F3");
       this.button(ctx, 196, 372, 136, 48, "\u786E\u8BA4\u5151\u6362", true);
     }
     async touch(x, y) {
-      var _a2;
+      var _a6;
       if (this.screen === "play") {
         if (this.game.state === "swing") this.game.drop();
         return;
@@ -3709,7 +3908,7 @@
         return;
       }
       if (this.screen === "result") {
-        if (y >= 290 && y < 365 && ((_a2 = this.result) == null ? void 0 : _a2.canContinue)) {
+        if (y >= 290 && y < 365 && ((_a6 = this.result) == null ? void 0 : _a6.canContinue)) {
           this.game.continueGame();
           this.screen = "play";
         } else if (y >= 365 && y < 430) this.game.start();
@@ -3747,25 +3946,34 @@
       this.game.render();
     }
   };
-  function touchPoint(event, game2) {
-    var _a2, _b;
-    const touch = ((_a2 = event.touches) == null ? void 0 : _a2[0]) || ((_b = event.changedTouches) == null ? void 0 : _b[0]);
-    if (!touch) return null;
+  function designPoint(rawX, rawY, divisor, game2) {
     const scale = game2.viewScale || 1;
     return {
-      x: (touch.clientX - (game2.viewOffsetX || 0)) / scale,
-      y: (touch.clientY - (game2.viewOffsetY || 0)) / scale
+      x: (rawX / divisor - (game2.viewOffsetX || 0)) / scale,
+      y: (rawY / divisor - (game2.viewOffsetY || 0)) / scale
     };
+  }
+  function touchPoint(event, game2) {
+    var _a6, _b;
+    const touch = ((_a6 = event.touches) == null ? void 0 : _a6[0]) || ((_b = event.changedTouches) == null ? void 0 : _b[0]);
+    if (!touch) return null;
+    const rawX = [touch.clientX, touch.pageX, touch.x].find((value) => Number.isFinite(value));
+    const rawY = [touch.clientY, touch.pageY, touch.y].find((value) => Number.isFinite(value));
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return null;
+    const dpr = game2.pixelRatio || 1;
+    const backing = game2.screenWidth ? game2.canvas.width / game2.screenWidth : dpr;
+    const divisors = [1];
+    if (dpr > 1.05) divisors.push(dpr);
+    if (backing > 1.05 && Math.abs(backing - dpr) > 0.08) divisors.push(backing);
+    const points = divisors.map((divisor) => designPoint(rawX, rawY, divisor, game2));
+    const inside = (point) => point.x >= -12 && point.y >= -12 && point.x <= W2 + 12 && point.y <= H2 + 12;
+    return points.find(inside) || points[0];
   }
 
   // src/wechat-entry.js
   var canvas = globalThis.canvas || wx.createCanvas();
   var ui;
-  try {
-    if (wx.cloud) wx.cloud.init({ traceUser: true });
-  } catch (e) {
-  }
-  platform.login();
+  platform.hideSharedCanvas();
   try {
     wx.showShareMenu({ withShareTicket: true });
   } catch (e) {
@@ -3787,14 +3995,31 @@
     }
   });
   ui = new WechatUI(game, platform);
-  wx.onTouchStart((event) => {
+  var lastTouchAt = 0;
+  var onTouch = (event) => {
+    const now = Date.now();
+    if (now - lastTouchAt < 280) return;
     const point = touchPoint(event, game);
-    if (point) ui.touch(point.x, point.y);
-  });
+    if (!point) return;
+    lastTouchAt = now;
+    ui.touch(point.x, point.y);
+  };
+  wx.onTouchStart(onTouch);
   var _a;
-  (_a = wx.onWindowResize) == null ? void 0 : _a.call(wx, () => {
+  (_a = wx.onTouchEnd) == null ? void 0 : _a.call(wx, onTouch);
+  var _a2;
+  (_a2 = canvas.addEventListener) == null ? void 0 : _a2.call(canvas, "touchstart", onTouch);
+  var _a3;
+  (_a3 = canvas.addEventListener) == null ? void 0 : _a3.call(canvas, "touchend", onTouch);
+  var _a4;
+  (_a4 = wx.onWindowResize) == null ? void 0 : _a4.call(wx, () => {
     game.resize();
     game.render();
+  });
+  var _a5;
+  (_a5 = wx.onShow) == null ? void 0 : _a5.call(wx, () => {
+    game.resize();
+    game.beginLoop();
   });
   game.render();
 })();

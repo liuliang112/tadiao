@@ -5,6 +5,7 @@ const H = 693;
 const BOX = 64;
 const BOX_H = 48;
 const GROUND = 590;
+const IDLE_STACK_LIFT = 56;
 const HEADER_H = 64;
 const BOOM_Y = 108;
 const ROPE_LENGTH = 168;
@@ -80,9 +81,12 @@ export class StackGame {
     this.ctx = canvas.getContext("2d");
     this.hooks = hooks;
     this.pixelRatio = 1;
+    this.screenWidth = W;
+    this.screenHeight = H;
     this.viewScale = 1;
     this.viewOffsetX = 0;
     this.viewOffsetY = 0;
+    this.touchUsesDevicePixels = false;
     this.resize();
     this.lastTime = 0;
     this.running = false;
@@ -95,14 +99,17 @@ export class StackGame {
     this.bindInput();
     this.reset();
     this.loadArtwork();
+    this.beginLoop();
   }
 
   loadArtwork() {
-    const makeImage = typeof Image !== "undefined"
-      ? () => new Image()
+    const makeImage = globalThis.wx?.createImage
+      ? () => wx.createImage()
       : this.canvas.createImage
         ? () => this.canvas.createImage()
-        : null;
+        : typeof Image !== "undefined"
+          ? () => new Image()
+          : null;
     if (!makeImage) return;
     const artwork = [
       ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png`]),
@@ -123,7 +130,7 @@ export class StackGame {
         resolve();
       };
       image.onerror = resolve;
-      image.src = src;
+      image.src = globalThis.wx ? src.split("?")[0] : src;
     }))).then(() => {
       this.render();
       this.hooks.onAssetsLoaded?.();
@@ -170,9 +177,11 @@ export class StackGame {
   resize() {
     const { dpr, width, height } = this.displayMetrics();
     this.pixelRatio = Math.min(Math.max(dpr, 1), 3);
+    this.screenWidth = width;
+    this.screenHeight = height;
     this.viewScale = Math.min(width / W, height / H);
     this.viewOffsetX = (width - W * this.viewScale) / 2;
-    this.viewOffsetY = (height - H * this.viewScale) / 2;
+    this.viewOffsetY = Math.max(0, height - H * this.viewScale);
     this.canvas.width = Math.max(1, Math.round(width * this.pixelRatio));
     this.canvas.height = Math.max(1, Math.round(height * this.pixelRatio));
     this.applyTransform();
@@ -193,6 +202,7 @@ export class StackGame {
   }
 
   bindInput() {
+    if (globalThis.wx) return;
     if (this.canvas.addEventListener) {
       this.canvas.addEventListener("pointerdown", this.pointer);
     }
@@ -285,17 +295,44 @@ export class StackGame {
     this.galaxyStars = galaxy;
   }
 
+  nowMs() {
+    return globalThis.performance?.now?.() ?? Date.now();
+  }
+
+  scheduleFrame(callback) {
+    let fired = false;
+    const run = (now) => {
+      if (fired) return;
+      fired = true;
+      clearTimeout(timer);
+      callback(typeof now === "number" ? now : this.nowMs());
+    };
+    const timer = setTimeout(() => run(this.nowMs()), 32);
+    try {
+      const raf = this.canvas?.requestAnimationFrame
+        ? this.canvas.requestAnimationFrame.bind(this.canvas)
+        : globalThis.requestAnimationFrame;
+      if (typeof raf === "function") raf(run);
+    } catch {
+      // 真机没有可用的刷新回调时，上面的定时器会继续画。
+    }
+  }
+
+  beginLoop() {
+    this.running = true;
+    this.lastTime = this.nowMs();
+    this.loopToken = (this.loopToken || 0) + 1;
+    const token = this.loopToken;
+    this.scheduleFrame(() => this.frame(this.nowMs(), token));
+  }
+
   start() {
     this.reset();
     this.state = "swing";
     this.message = "点一下，把箱子放正";
     this.messageTime = 2.8;
     this.hooks.onStart?.();
-    this.running = true;
-    this.lastTime = performance.now();
-    this.loopToken = (this.loopToken || 0) + 1;
-    const token = this.loopToken;
-    requestAnimationFrame((now) => StackGame.prototype.frame.call(this, now, token));
+    this.beginLoop();
   }
 
   startDemo() {
@@ -610,9 +647,10 @@ export class StackGame {
     };
   }
 
-  frame(now, token = this.loopToken) {
+  frame(_now, token = this.loopToken) {
     if (!this.running || token !== this.loopToken) return;
-    const dt = Math.min((now - this.lastTime) / 1000, 0.033);
+    const now = this.nowMs();
+    const dt = Math.min(Math.max(0, (now - this.lastTime) / 1000), 0.033);
     this.lastTime = now;
     this.update(dt);
     try {
@@ -621,7 +659,7 @@ export class StackGame {
       console.error(error);
     }
     if (this.running && token === this.loopToken) {
-      requestAnimationFrame((next) => StackGame.prototype.frame.call(this, next, token));
+      this.scheduleFrame(() => this.frame(this.nowMs(), token));
     }
   }
 
@@ -629,9 +667,11 @@ export class StackGame {
     const ctx = this.ctx;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#10181d";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.paintScreenBackdrop(ctx);
     this.applyTransform();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.clip();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.shadowColor = "transparent";
@@ -639,7 +679,6 @@ export class StackGame {
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
     if ("filter" in ctx) ctx.filter = "none";
-    ctx.clearRect(0, 0, W, H);
     this.drawSky(ctx);
     this.drawScenery(ctx);
     this.drawCrane(ctx);
@@ -650,7 +689,38 @@ export class StackGame {
     this.drawArrival(ctx);
     this.drawZoneBanner(ctx);
     this.drawLandingFeedback(ctx);
+    if (this.hooks.onPaint) {
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      try {
+        this.hooks.onPaint(ctx);
+      } catch (error) {
+        console.error(error);
+      }
+      ctx.restore();
+    }
     ctx.restore();
+  }
+
+  paintScreenBackdrop(ctx) {
+    const artwork = this.assets[`background${this.backgroundStyle.spriteIndex}`];
+    const dpr = this.pixelRatio || 1;
+    const destX = Math.round((this.viewOffsetX || 0) * dpr);
+    const destW = Math.max(1, Math.round(W * (this.viewScale || 1) * dpr));
+    const destH = Math.max(1, Math.round(((this.viewOffsetY || 0) + H * (this.viewScale || 1)) * dpr));
+    if (artwork?.width && artwork?.height && this.height < ALTITUDE.clouds) {
+      ctx.fillStyle = "#94b6db";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.drawImage(artwork, 0, 0, artwork.width, artwork.height, destX, 0, destW, destH);
+      ctx.fillStyle = "rgba(7,16,24,.14)";
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
+    ctx.fillStyle = this.backgroundStyle?.top || "#8ec8ee";
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
   drawSky(ctx) {
@@ -664,14 +734,13 @@ export class StackGame {
       else if (this.height < fadeEnd) photoAlpha = 1 - (this.height - fadeStart) / (fadeEnd - fadeStart);
     }
     if (photoAlpha < 0.98) this.drawAltitudeSky(ctx, zone);
-    if (purchasedArtwork && photoAlpha > 0.02) {
+    if (purchasedArtwork && photoAlpha > 0.02 && photoAlpha < 0.98) {
       ctx.save();
       ctx.globalAlpha = photoAlpha;
-      ctx.drawImage(purchasedArtwork, 0, 0, W, H);
-      if (photoAlpha > 0.72) {
-        ctx.fillStyle = "rgba(7,16,24,.14)";
-        ctx.fillRect(0, 0, W, H);
-      }
+      const scale = this.viewScale || 1;
+      const top = -((this.viewOffsetY || 0) / scale);
+      const height = H + (this.viewOffsetY || 0) / scale;
+      ctx.drawImage(purchasedArtwork, 0, 0, purchasedArtwork.width, purchasedArtwork.height, 0, top, W, height);
       ctx.restore();
     }
   }
@@ -2199,25 +2268,122 @@ export class StackGame {
   }
 
   drawSafetyOfficer(ctx, x, y) {
+    const pull = Math.sin((this.worldTime || 0) * 2.6);
+    const lean = pull * 1.05;
     ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = "rgba(18,28,34,.88)";
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 6, 7, 0, 0, Math.PI * 2);
+    ctx.translate(x - 1, y + 2);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    const skin = "#f3c3a2";
+    const vest = "#f0b429";
+    const ink = "#1c282e";
+
+    ctx.fillStyle = "#243036";
+    this.roundRect(ctx, -8.2, -2.4, 3.6, 11.2, 1.2);
     ctx.fill();
-    ctx.fillStyle = "#f0b429";
-    ctx.beginPath();
-    ctx.arc(0, -2, 5.5, Math.PI, 0);
-    ctx.lineTo(5.5, 1);
-    ctx.lineTo(-5.5, 1);
+    this.roundRect(ctx, -8.2, 6.4, 13.4, 3, 1.1);
     ctx.fill();
-    ctx.fillStyle = "#efc49a";
+
+    ctx.strokeStyle = "#314556";
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.arc(0, 1, 4, 0, Math.PI * 2);
+    ctx.moveTo(3.8, 7.4);
+    ctx.lineTo(4, 12);
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    this.roundRect(ctx, 1.8, 11.2, 6, 2.1, 1);
     ctx.fill();
-    ctx.fillStyle = "#26343a";
-    ctx.fillRect(-2.2, 0.2, 1.3, 1.3);
-    ctx.fillRect(1, 0.2, 1.3, 1.3);
+    ctx.strokeStyle = "#3c5160";
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(-1.4, 6.6);
+    ctx.lineTo(4.4, 6.8);
+    ctx.stroke();
+    ctx.fillStyle = "#3c5160";
+    ctx.beginPath();
+    ctx.arc(4.4, 7.3, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    const pivotX = 8.6;
+    const pivotY = 8.4;
+    const angle = -pull * 0.58;
+    const length = 12.5;
+    const knobX = pivotX + Math.sin(angle) * length;
+    const knobY = pivotY - Math.cos(angle) * length;
+    ctx.save();
+    ctx.translate(-lean, 0);
+    ctx.fillStyle = vest;
+    this.roundRect(ctx, -5.4, -6.2, 9.2, 12, 2.6);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.fillStyle = "#fff4c8";
+    ctx.fillRect(-5.2, -1.5, 8.8, 1.4);
+
+    const handX = knobX + lean;
+    const handY = knobY;
+    ctx.strokeStyle = skin;
+    ctx.lineWidth = 2.25;
+    ctx.beginPath();
+    ctx.moveTo(1.6, -1.4);
+    ctx.quadraticCurveTo(handX - 1.6, (handY - 1.4) * 0.45, handX, handY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0.2, -10, 4.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    ctx.fillStyle = vest;
+    ctx.beginPath();
+    ctx.arc(0, -11, 4.45, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.lineTo(4.5, -8.8);
+    ctx.lineTo(-4.3, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 0.65;
+    ctx.stroke();
+    ctx.fillStyle = "#d89a14";
+    ctx.beginPath();
+    ctx.ellipse(2.4, -8.5, 4.3, 1.15, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.beginPath();
+    ctx.arc(1.7, -9.8, 0.65, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#c47a62";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.arc(1.5, -8.8, 1.15, 0.25, Math.PI - 0.35);
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#1b2428";
+    this.roundRect(ctx, pivotX - 3.4, pivotY - 1.5, 6.8, 3.4, 1);
+    ctx.fill();
+    ctx.strokeStyle = "#f4f7f8";
+    ctx.lineWidth = 4.4;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(knobX, knobY);
+    ctx.stroke();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(knobX, knobY, 3.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff3b30";
+    ctx.beginPath();
+    ctx.arc(knobX, knobY, 2.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(knobX - 0.7, knobY - 0.7, 0.7, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -2397,8 +2563,10 @@ export class StackGame {
   }
 
   drawTower(ctx) {
+    const presentLift = this.state === "idle" ? IDLE_STACK_LIFT : 0;
+    const groundY = GROUND + this.camera - presentLift;
     ctx.save();
-    ctx.translate(W / 2 - this.cameraX, GROUND + this.camera);
+    ctx.translate(W / 2 - this.cameraX, groundY);
     ctx.rotate(this.angle);
     for (let i = 0; i < this.blocks.length; i += 1) {
       const block = this.blocks[i];
@@ -2406,13 +2574,13 @@ export class StackGame {
     }
     ctx.restore();
 
-    const ground = ctx.createLinearGradient(0, GROUND + this.camera, 0, H);
+    const ground = ctx.createLinearGradient(0, groundY, 0, H);
     ground.addColorStop(0, "#6f5944");
     ground.addColorStop(1, "#382f29");
     ctx.fillStyle = ground;
-    ctx.fillRect(56, GROUND + this.camera, W - 56, H - GROUND);
+    ctx.fillRect(56, groundY, W - 56, H - groundY);
     ctx.fillStyle = "rgba(255,255,255,.08)";
-    ctx.fillRect(56, GROUND + this.camera, W - 56, 3);
+    ctx.fillRect(56, groundY, W - 56, 3);
   }
 
   drawLandingFeedback(ctx) {

@@ -58,14 +58,14 @@ export class WechatUI {
       platform.save("economy", "nuts-v2");
       this.save();
     }
+    if (this.bolts <= 0 && this.bestClean <= 0 && this.bestExplore <= 0) {
+      this.bolts = 100;
+      this.save();
+    }
+    this.game.hooks.onPaint = (ctx) => this.draw(ctx);
     this.game.setSkin(this.equippedSkin);
     this.game.setCrane(this.equippedCrane);
     this.game.setBackground(this.equippedBackground);
-    this.baseRender = this.game.render.bind(this.game);
-    this.game.render = () => {
-      this.baseRender();
-      this.draw();
-    };
     this.refreshWallet();
   }
 
@@ -133,6 +133,7 @@ export class WechatUI {
 
   openHome() {
     this.stopRankRefresh();
+    this.platform.hideSharedCanvas?.();
     this.game.reset();
     this.game.state = "idle";
     this.screen = "home";
@@ -200,21 +201,23 @@ export class WechatUI {
   }
 
   button(ctx, x, y, width, height, text, primary = false) {
-    this.panel(ctx, x, y, width, height, 14, primary ? "#ffc857" : "rgba(22,44,54,.94)");
-    ctx.strokeStyle = primary ? "#ffc857" : "rgba(255,255,255,.28)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = primary ? "#15262d" : "#f5f7f7";
-    ctx.font = "800 16px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, x + width / 2, y + height / 2 + 1);
+    ctx.fillStyle = primary ? "#ffc857" : "#163038";
+    ctx.fillRect(x, y, width, height);
+    try {
+      ctx.strokeStyle = primary ? "#ffc857" : "rgba(255,255,255,.28)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x, y, width, height);
+      ctx.fillStyle = primary ? "#15262d" : "#f5f7f7";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, x + width / 2, y + height / 2 + 1);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
-  draw() {
-    const ctx = this.game.ctx;
-    ctx.save();
-    this.game.applyTransform();
+  draw(ctx = this.game.ctx) {
     if (this.screen === "home") this.drawHome(ctx);
     else if (this.screen === "shop") this.drawShop(ctx);
     else if (this.screen === "result") this.drawResult(ctx);
@@ -223,41 +226,66 @@ export class WechatUI {
     if (this.toast && Date.now() < this.toastUntil) {
       this.panel(ctx, 68, 620, 254, 38, 19, "rgba(5,17,24,.92)");
       ctx.fillStyle = "#fff";
-      ctx.font = "700 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(this.toast, W / 2, 639);
     }
-    ctx.restore();
   }
 
   drawHome(ctx) {
-    const shade = ctx.createLinearGradient(0, 330, 0, H);
-    shade.addColorStop(0, "rgba(6,20,29,0)");
-    shade.addColorStop(1, "rgba(6,20,29,.93)");
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, W, H);
-    this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
-    ctx.fillStyle = "#fff";
-    ctx.font = "900 21px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("叠", 41, 45);
-    this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
-    ctx.font = "700 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}`, 309, 43);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#fff";
-    ctx.font = "900 36px sans-serif";
-    ctx.fillText("塔吊叠叠乐", 24, 456);
-    ctx.font = "600 14px sans-serif";
-    ctx.fillText("抓住摆锤最低点，把城市一层层留在脚下。", 25, 484);
-    ctx.fillStyle = "rgba(255,255,255,.62)";
-    ctx.font = "700 11px sans-serif";
-    ctx.fillText(`历史最高 ${this.bestClean} 层`, 25, 520);
-    ctx.fillText(`当前塔吊 ${craneById(this.equippedCrane).name}`, 217, 520);
+    try {
+      const shade = ctx.createLinearGradient(0, 330, 0, H);
+      shade.addColorStop(0, "rgba(6,20,29,0)");
+      shade.addColorStop(1, "rgba(6,20,29,.93)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, W, H);
+    } catch (error) {
+      console.error(error);
+    }
     this.button(ctx, 20, 548, 270, 52, "开始吊装", true);
     this.button(ctx, 299, 548, 71, 52, "工坊");
     this.button(ctx, 20, 612, 350, 44, "好友榜");
+    this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 21px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("叠", 41, 45);
+    this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
+    ctx.font = "bold 12px sans-serif";
+    ctx.fillText(`螺母 ${this.bolts}`, 309, 43);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "rgba(255,255,255,.62)";
+    ctx.font = "bold 10px sans-serif";
+    ctx.fillText("TOWER CRANE", 24, 340);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText("塔吊叠叠乐", 24, 380);
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText("抓住摆锤最低点，把城市一层层留在脚下。", 24, 406);
+    ctx.strokeStyle = "rgba(255,255,255,.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(24, 420);
+    ctx.lineTo(366, 420);
+    ctx.moveTo(190, 430);
+    ctx.lineTo(190, 470);
+    ctx.moveTo(24, 478);
+    ctx.lineTo(366, 478);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.62)";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText("历史最高", 25, 440);
+    ctx.fillText("当前装扮", 206, 440);
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText(`${this.bestClean} 层`, 25, 462);
+    ctx.fillText(skinById(this.equippedSkin).name, 206, 460);
+    ctx.fillStyle = "rgba(255,255,255,.78)";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText(craneById(this.equippedCrane).name, 206, 474);
   }
 
   drawRank(ctx) {
@@ -266,10 +294,10 @@ export class WechatUI {
     ctx.fillStyle = "#fff";
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.font = "900 22px sans-serif";
+    ctx.font = "bold 22px sans-serif";
     ctx.fillText("‹  好友榜", 18, 42);
     ctx.fillStyle = "#8ea1a9";
-    ctx.font = "600 12px sans-serif";
+    ctx.font = "bold 12px sans-serif";
     ctx.fillText("按历史最高层数，只显示玩过的微信好友", 18, 68);
     if (this.sharedCanvas) {
       ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
@@ -277,7 +305,7 @@ export class WechatUI {
     }
     this.panel(ctx, 24, 104, 342, 72, 16, "#eef7f9");
     ctx.fillStyle = "#ef713f";
-    ctx.font = "800 16px sans-serif";
+    ctx.font = "bold 16px sans-serif";
     ctx.fillText("1", 40, 146);
     ctx.fillStyle = "#17313e";
     ctx.fillText("我", 74, 146);
@@ -285,7 +313,7 @@ export class WechatUI {
     ctx.fillText(`${this.bestClean} 层`, 346, 146);
     ctx.textAlign = "left";
     ctx.fillStyle = "#8ea1a9";
-    ctx.font = "600 12px sans-serif";
+    ctx.font = "bold 12px sans-serif";
     ctx.fillText("好友名字要在微信里才能看到。", 24, 210);
   }
 
@@ -294,17 +322,17 @@ export class WechatUI {
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "left";
-    ctx.font = "900 22px sans-serif";
+    ctx.font = "bold 22px sans-serif";
     ctx.fillText("‹  吊装工坊", 18, 38);
     ctx.textAlign = "right";
-    ctx.font = "700 12px sans-serif";
+    ctx.font = "bold 12px sans-serif";
     ctx.fillText(`螺母 ${this.bolts}`, 370, 37);
     TABS.forEach(([id, label], index) => {
       const x = 16 + index * 91;
       this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
       ctx.fillStyle = this.tab === id ? "#15262d" : "#8ea1a9";
       ctx.textAlign = "center";
-      ctx.font = "800 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.fillText(label, x + 42, 80);
     });
     const items = this.items();
@@ -317,7 +345,7 @@ export class WechatUI {
     if (pages > 1) {
       this.button(ctx, 92, 648, 70, 30, "上一页");
       ctx.fillStyle = "#91a5ad";
-      ctx.font = "700 11px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(`${this.page + 1} / ${pages}`, 195, 668);
       this.button(ctx, 228, 648, 70, 30, "下一页");
@@ -338,13 +366,13 @@ export class WechatUI {
     this.drawProductArt(ctx, item, x + 8, y + 8, 156, 82);
     ctx.textAlign = "left";
     ctx.fillStyle = item.rank === "顶级" ? "#ffc857" : item.rank === "高级" ? "#7eb6ff" : "#8cd6ad";
-    ctx.font = "800 9px sans-serif";
+    ctx.font = "bold 9px sans-serif";
     ctx.fillText(item.rank || item.label || "吊钩币", x + 10, y + 104);
     ctx.fillStyle = "#fff";
-    ctx.font = "800 14px sans-serif";
+    ctx.font = "bold 14px sans-serif";
     ctx.fillText(item.name || `${item.coins} 吊钩币`, x + 10, y + 122);
     ctx.fillStyle = "#94a9b1";
-    ctx.font = "600 9px sans-serif";
+    ctx.font = "bold 9px sans-serif";
     const owned = this.ownedFor(item);
     const status = this.tab === "coins"
       ? this.paymentEnabled ? `¥${item.price}` : "尚未开通"
@@ -371,7 +399,11 @@ export class WechatUI {
       }
     } else if (this.tab === "cranes") {
       const art = this.game.assets[`crane${item.spriteIndex}`];
-      if (art?.width) ctx.drawImage(art, 0, 90, 720, 360, x, y, width * 1.75, height * 1.75);
+      if (art?.width && art?.height) {
+        const sy = art.height * (90 / 1280);
+        const sh = art.height * (360 / 1280);
+        ctx.drawImage(art, 0, sy, art.width, sh, x, y, width * 1.75, height * 1.75);
+      }
     } else if (this.tab === "backgrounds") {
       const art = this.game.assets[`background${item.spriteIndex}`];
       if (art?.width) ctx.drawImage(art, x, y, width, height);
@@ -384,10 +416,10 @@ export class WechatUI {
       }
     } else {
       ctx.fillStyle = "#ffc857";
-      ctx.font = "900 24px sans-serif";
+      ctx.font = "bold 24px sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("◆", x + width / 2, y + 42);
-      ctx.font = "800 12px sans-serif";
+      ctx.font = "bold 12px sans-serif";
       ctx.fillText(`${item.coins} 吊钩币`, x + width / 2, y + 64);
     }
     ctx.restore();
@@ -399,12 +431,12 @@ export class WechatUI {
     this.panel(ctx, 34, 116, 322, 448, 24, "#eff3f3");
     ctx.textAlign = "center";
     ctx.fillStyle = "#15262d";
-    ctx.font = "900 20px sans-serif";
+    ctx.font = "bold 20px sans-serif";
     ctx.fillText(this.result?.reason || "塔倒了", W / 2, 163);
-    ctx.font = "900 48px sans-serif";
+    ctx.font = "bold 48px sans-serif";
     ctx.fillText(`${this.result?.height || 0} 层`, W / 2, 225);
     ctx.fillStyle = "#667b84";
-    ctx.font = "700 13px sans-serif";
+    ctx.font = "bold 13px sans-serif";
     ctx.fillText(`到达${this.result?.zone || "工地"} · ${this.result?.score || 0} 分`, W / 2, 255);
     if (this.result?.canContinue) {
       this.button(ctx, 72, 304, 246, 52, "免费续吊一次", true);
@@ -412,7 +444,7 @@ export class WechatUI {
     this.button(ctx, 72, 372, 246, 48, "重新开始");
     this.button(ctx, 72, 435, 246, 48, "返回首页");
     ctx.fillStyle = "#87979e";
-    ctx.font = "600 10px sans-serif";
+    ctx.font = "bold 10px sans-serif";
     ctx.fillText("分享只用于邀请好友来玩，不提供续吊奖励", W / 2, 522);
   }
 
@@ -487,13 +519,13 @@ export class WechatUI {
     this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
     ctx.textAlign = "center";
     ctx.fillStyle = "#7d9098";
-    ctx.font = "800 11px sans-serif";
+    ctx.font = "bold 11px sans-serif";
     ctx.fillText("确认兑换", W / 2, 224);
     ctx.fillStyle = "#15262d";
-    ctx.font = "900 22px sans-serif";
+    ctx.font = "bold 22px sans-serif";
     ctx.fillText(item.name, W / 2, 262);
     ctx.fillStyle = "#5d717a";
-    ctx.font = "600 13px sans-serif";
+    ctx.font = "bold 13px sans-serif";
     ctx.fillText(`花费 ${item.price} 螺母`, W / 2, 300);
     ctx.fillText(`兑换后还剩 ${this.bolts - item.price} 螺母`, W / 2, 324);
     this.button(ctx, 58, 372, 120, 48, "再想想");
@@ -557,14 +589,28 @@ export class WechatUI {
   }
 }
 
+function designPoint(rawX, rawY, divisor, game) {
+  const scale = game.viewScale || 1;
+  return {
+    x: (rawX / divisor - (game.viewOffsetX || 0)) / scale,
+    y: (rawY / divisor - (game.viewOffsetY || 0)) / scale,
+  };
+}
+
 export function touchPoint(event, game) {
   const touch = event.touches?.[0] || event.changedTouches?.[0];
   if (!touch) return null;
-  const scale = game.viewScale || 1;
-  return {
-    x: (touch.clientX - (game.viewOffsetX || 0)) / scale,
-    y: (touch.clientY - (game.viewOffsetY || 0)) / scale,
-  };
+  const rawX = [touch.clientX, touch.pageX, touch.x].find((value) => Number.isFinite(value));
+  const rawY = [touch.clientY, touch.pageY, touch.y].find((value) => Number.isFinite(value));
+  if (!Number.isFinite(rawX) || !Number.isFinite(rawY)) return null;
+  const dpr = game.pixelRatio || 1;
+  const backing = game.screenWidth ? game.canvas.width / game.screenWidth : dpr;
+  const divisors = [1];
+  if (dpr > 1.05) divisors.push(dpr);
+  if (backing > 1.05 && Math.abs(backing - dpr) > 0.08) divisors.push(backing);
+  const points = divisors.map((divisor) => designPoint(rawX, rawY, divisor, game));
+  const inside = (point) => point.x >= -12 && point.y >= -12 && point.x <= W + 12 && point.y <= H + 12;
+  return points.find(inside) || points[0];
 }
 
 export { backgroundById, craneById, skinById };

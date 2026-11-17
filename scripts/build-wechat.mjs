@@ -73,11 +73,11 @@ async function packArtwork(root) {
   await Promise.all([
     ...CARGO.map((name) => sharp(`public/art/cargo-${name}.png`)
       .resize({ width: 256, height: 192, fit: "inside" })
-      .png({ compressionLevel: 9, palette: true, quality: 75, effort: 10 })
+      .png({ compressionLevel: 9, palette: false })
       .toFile(`${art}/cargo-${name}.png`)),
     ...CRANES.map((name) => sharp(`public/art/crane-${name}.png`)
       .resize({ width: 540, withoutEnlargement: true })
-      .png({ compressionLevel: 9, effort: 10 })
+      .png({ compressionLevel: 9, palette: false })
       .toFile(`${art}/crane-${name}.png`)),
     ...BACKGROUNDS.map((name) => sharp(`public/art/background-${name}.jpg`)
       .resize({ width: 540, withoutEnlargement: true })
@@ -89,7 +89,7 @@ async function packArtwork(root) {
       .toFile(`${art}/planet-${name}.jpg`)),
     ...TRAFFIC.map((name) => sharp(`public/art/traffic-${name}.png`)
       .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
-      .png({ compressionLevel: 9, effort: 10 })
+      .png({ compressionLevel: 9, palette: false })
       .toFile(`${art}/traffic-${name}.png`)),
   ]);
 }

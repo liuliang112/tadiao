@@ -3,11 +3,9 @@ let loginPromise;
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-function callFunction(name, data = {}) {
-  if (!isWeChat || !wx.cloud?.callFunction) {
-    return Promise.reject(new Error("微信云开发尚未配置"));
-  }
-  return wx.cloud.callFunction({ name, data }).then((result) => result.result || {});
+function callFunction() {
+  // 云环境未开通。不要调用 wx.cloud，否则 iOS 预览会报错并吃掉触摸。
+  return Promise.reject(new Error("微信云开发尚未配置"));
 }
 
 export const platform = {
@@ -15,7 +13,11 @@ export const platform = {
 
   load(key, fallback = 0) {
     try {
-      if (isWeChat) return wx.getStorageSync(key) ?? fallback;
+      if (isWeChat) {
+        const value = wx.getStorageSync(key);
+        if (value === "" || value === undefined || value === null) return fallback;
+        return value;
+      }
       const value = localStorage.getItem(key);
       return value === null ? fallback : JSON.parse(value);
     } catch {
@@ -56,6 +58,17 @@ export const platform = {
       title: `我把箱子叠到了${height}层，已经到${zone}了`,
       query: `h=${height}&z=${encodeURIComponent(zone)}`,
     });
+  },
+
+  hideSharedCanvas() {
+    if (!isWeChat || !wx.getOpenDataContext) return;
+    try {
+      const shared = wx.getOpenDataContext().canvas;
+      shared.width = 1;
+      shared.height = 1;
+    } catch {
+      // 没有开放数据域时不影响点击。
+    }
   },
 
   openFriendRank() {
