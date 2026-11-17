@@ -123,6 +123,7 @@ export class WechatUI {
     const earned = result.assisted || result.demoMode
       ? 0
       : Math.min(120, 12 + result.cleanHeight * 3 + Math.floor(result.score / 300) * 2);
+    this.result.earnedBolts = earned;
     this.bolts += earned;
     this.bestClean = Math.max(this.bestClean, result.cleanHeight);
     this.bestExplore = Math.max(this.bestExplore, result.height);
@@ -246,15 +247,16 @@ export class WechatUI {
     this.button(ctx, 20, 548, 270, 52, "开始吊装", true);
     this.button(ctx, 299, 548, 71, 52, "工坊");
     this.button(ctx, 20, 612, 350, 44, "好友榜");
-    this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
+    const top = this.game.chromeShift();
+    this.panel(ctx, 18, 18 + top, 46, 40, 13, "rgba(16,39,50,.72)");
     ctx.fillStyle = "#fff";
     ctx.font = "bold 21px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("叠", 41, 45);
-    this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
+    ctx.fillText("叠", 41, 45 + top);
+    this.panel(ctx, 246, 18 + top, 126, 40, 18, "rgba(16,39,50,.72)");
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}`, 309, 43);
+    ctx.fillText(`螺母 ${this.bolts}`, 309, 43 + top);
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "rgba(255,255,255,.62)";
@@ -289,16 +291,17 @@ export class WechatUI {
   }
 
   drawRank(ctx) {
+    const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, top, W, H - top);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText("‹  好友榜", 18, 42);
+    ctx.fillText("‹  好友榜", 18, 42 + top);
     ctx.fillStyle = "#8ea1a9";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText("按历史最高层数，只显示玩过的微信好友", 18, 68);
+    ctx.fillText("按历史最高层数，只显示玩过的微信好友", 18, 68 + top);
     if (this.sharedCanvas) {
       ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
       return;
@@ -318,22 +321,23 @@ export class WechatUI {
   }
 
   drawShop(ctx) {
+    const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, top, W, H - top);
     ctx.fillStyle = "#fff";
     ctx.textAlign = "left";
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText("‹  吊装工坊", 18, 38);
+    ctx.fillText("‹  吊装工坊", 18, 38 + top);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}`, 370, 37);
+    ctx.fillText(`螺母 ${this.bolts}`, 370, 37 + top);
     TABS.forEach(([id, label], index) => {
       const x = 16 + index * 91;
-      this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
+      this.panel(ctx, x, 58 + top, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
       ctx.fillStyle = this.tab === id ? "#15262d" : "#8ea1a9";
       ctx.textAlign = "center";
       ctx.font = "bold 12px sans-serif";
-      ctx.fillText(label, x + 42, 80);
+      ctx.fillText(label, x + 42, 80 + top);
     });
     const items = this.items();
     const pageSize = 6;
@@ -356,7 +360,7 @@ export class WechatUI {
     const col = index % 2;
     const row = Math.floor(index / 2);
     const x = 16 + col * 181;
-    const y = 105 + row * 177;
+    const y = 105 + row * 177 + this.game.chromeShift();
     const selected = this.equippedFor(item);
     this.panel(ctx, x, y, 172, 166, 14, "#1c3540");
     ctx.strokeStyle = selected ? "#ffc857" : "rgba(255,255,255,.1)";
@@ -426,26 +430,43 @@ export class WechatUI {
   }
 
   drawResult(ctx) {
+    const top = this.game.chromeShift();
     ctx.fillStyle = "rgba(4,14,20,.76)";
-    ctx.fillRect(0, 0, W, H);
-    this.panel(ctx, 34, 116, 322, 448, 24, "#eff3f3");
+    ctx.fillRect(0, top, W, H - top);
+    this.panel(ctx, 28, 88 + top, 334, 520, 24, "#eff3f3");
     ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#15262d";
     ctx.font = "bold 20px sans-serif";
-    ctx.fillText(this.result?.reason || "塔倒了", W / 2, 163);
+    ctx.fillText(this.result?.reason || "塔倒了", W / 2, 132 + top);
     ctx.font = "bold 48px sans-serif";
-    ctx.fillText(`${this.result?.height || 0} 层`, W / 2, 225);
+    ctx.fillText(`${this.result?.height || 0} 层`, W / 2, 190 + top);
     ctx.fillStyle = "#667b84";
     ctx.font = "bold 13px sans-serif";
-    ctx.fillText(`到达${this.result?.zone || "工地"} · ${this.result?.score || 0} 分`, W / 2, 255);
-    if (this.result?.canContinue) {
-      this.button(ctx, 72, 304, 246, 52, "免费续吊一次", true);
-    }
-    this.button(ctx, 72, 372, 246, 48, "重新开始");
-    this.button(ctx, 72, 435, 246, 48, "返回首页");
+    ctx.fillText(`到达${this.result?.zone || "工地"}`, W / 2, 218 + top);
+    const earned = this.result?.earnedBolts || 0;
+    ctx.fillStyle = "#15262d";
+    ctx.font = "bold 18px sans-serif";
+    ctx.fillText(earned > 0 ? `本局螺母 +${earned}` : "本局没有新螺母", W / 2, 250 + top);
     ctx.fillStyle = "#87979e";
-    ctx.font = "bold 10px sans-serif";
-    ctx.fillText("分享只用于邀请好友来玩，不提供续吊奖励", W / 2, 522);
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText("好友榜按层数比。落得越准，螺母略多一点", W / 2, 274 + top);
+    const buttons = [];
+    let y = 296 + top;
+    if (this.result?.canContinue) {
+      buttons.push({ id: "continue", y, h: 46 });
+      this.button(ctx, 58, y, 274, 46, "免费续吊一次", true);
+      y += 56;
+    }
+    buttons.push({ id: "share", y, h: 44 });
+    this.button(ctx, 58, y, 274, 44, "发给好友比一层");
+    y += 54;
+    buttons.push({ id: "retry", y, h: 44 });
+    this.button(ctx, 58, y, 274, 44, "重新开始");
+    y += 54;
+    buttons.push({ id: "home", y, h: 44 });
+    this.button(ctx, 58, y, 274, 44, "返回首页");
+    this.resultButtons = buttons;
   }
 
   async activateItem(item) {
@@ -514,8 +535,9 @@ export class WechatUI {
 
   drawExchange(ctx) {
     const item = this.pendingExchange;
+    const top = this.game.chromeShift();
     ctx.fillStyle = "rgba(4,14,20,.72)";
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, top, W, H - top);
     this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
     ctx.textAlign = "center";
     ctx.fillStyle = "#7d9098";
@@ -550,11 +572,15 @@ export class WechatUI {
       return;
     }
     if (this.screen === "result") {
-      if (y >= 290 && y < 365 && this.result?.canContinue) {
+      const hit = this.resultButtons?.find((button) => y >= button.y && y < button.y + button.h && x >= 58 && x <= 332);
+      if (hit?.id === "continue") {
         this.game.continueGame();
         this.screen = "play";
-      } else if (y >= 365 && y < 430) this.game.start();
-      else if (y >= 430 && y < 500) this.openHome();
+      } else if (hit?.id === "share") {
+        this.platform.share(this.result?.height || 0, this.result?.zone || "工地");
+        this.showToast("已打开分享，好友比的是层数");
+      } else if (hit?.id === "retry") this.game.start();
+      else if (hit?.id === "home") this.openHome();
       return;
     }
     if (this.screen !== "shop") return;
@@ -564,20 +590,21 @@ export class WechatUI {
       this.game.render();
       return;
     }
-    if (y < 52) {
+    const shift = this.game.chromeShift();
+    if (y < 52 + shift) {
       this.openHome();
       return;
     }
-    if (y >= 54 && y <= 98) {
+    if (y >= 54 + shift && y <= 98 + shift) {
       const index = clamp(Math.floor((x - 12) / 91), 0, TABS.length - 1);
       this.tab = TABS[index][0];
       this.page = 0;
       this.game.render();
       return;
     }
-    if (y >= 105 && y < 636) {
+    if (y >= 105 + shift && y < 636 + shift) {
       const col = x < 195 ? 0 : 1;
-      const row = clamp(Math.floor((y - 105) / 177), 0, 2);
+      const row = clamp(Math.floor((y - 105 - shift) / 177), 0, 2);
       const item = this.items()[this.page * 6 + row * 2 + col];
       if (item) await this.activateItem(item);
       return;
@@ -609,7 +636,8 @@ export function touchPoint(event, game) {
   if (dpr > 1.05) divisors.push(dpr);
   if (backing > 1.05 && Math.abs(backing - dpr) > 0.08) divisors.push(backing);
   const points = divisors.map((divisor) => designPoint(rawX, rawY, divisor, game));
-  const inside = (point) => point.x >= -12 && point.y >= -12 && point.x <= W + 12 && point.y <= H + 12;
+  const minY = Math.min(-12, (game.chromeShift?.() || 0) - 24);
+  const inside = (point) => point.x >= -12 && point.y >= minY && point.x <= W + 12 && point.y <= H + 12;
   return points.find(inside) || points[0];
 }
 

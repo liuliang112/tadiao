@@ -1,3 +1,4 @@
+import { playDrop, playGameOver, playLandingFeedback, primeAudio, startMusic } from "./audio.js";
 import { StackGame } from "./game.js";
 import { platform } from "./platform.js";
 import { WechatUI, touchPoint } from "./wechat-ui.js";
@@ -20,13 +21,20 @@ wx.onShareAppMessage(() => ({
 
 const game = new StackGame(canvas, {
   onStart() {
+    startMusic();
     ui?.onStart();
   },
+  onDrop() {
+    playDrop();
+  },
   onGameOver(result) {
+    playGameOver();
     ui?.onGameOver(result);
     platform.uploadScore(ui?.bestClean || 0, ui?.bestExplore || 0);
   },
   onFeedback(feedback) {
+    startMusic();
+    playLandingFeedback(feedback);
     platform.vibrateFeedback(feedback.rating);
   },
 });
@@ -39,6 +47,7 @@ const onTouch = (event) => {
   const point = touchPoint(event, game);
   if (!point) return;
   lastTouchAt = now;
+  startMusic();
   ui.touch(point.x, point.y);
 };
 wx.onTouchStart(onTouch);
@@ -54,4 +63,5 @@ wx.onShow?.(() => {
   game.beginLoop();
 });
 
+primeAudio();
 game.render();

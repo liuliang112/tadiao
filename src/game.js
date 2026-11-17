@@ -69,6 +69,12 @@ const BOX_COLORS = {
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const lerp = (a, b, t) => a + (b - a) * t;
 
+export function topChromeShift(gap, occupied) {
+  if (!(gap > 12)) return 0;
+  const safe = Math.min(Math.max(occupied, 0), gap);
+  return safe - gap;
+}
+
 export function getZone(height) {
   let zone = ZONES[0];
   for (const candidate of ZONES) if (height >= candidate.from) zone = candidate;
@@ -133,7 +139,7 @@ export class StackGame {
       image.src = globalThis.wx ? src.split("?")[0] : src;
     }))).then(() => {
       this.render();
-      this.hooks.onAssetsLoaded?.();
+      this.emit("onAssetsLoaded");
     });
   }
 
@@ -299,20 +305,54 @@ export class StackGame {
     return globalThis.performance?.now?.() ?? Date.now();
   }
 
+  emit(name, payload) {
+    const hook = this.hooks?.[name];
+    if (!hook) return;
+    try {
+      hook(payload);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  chromeShift() {
+    const scale = this.viewScale || 1;
+    const gap = (this.viewOffsetY || 0) / scale;
+    let occupied = 28 / scale;
+    try {
+      const info = globalThis.wx?.getWindowInfo?.() || globalThis.wx?.getSystemInfoSync?.() || null;
+      const screenH = info?.windowHeight || this.screenHeight || 0;
+      if (info?.statusBarHeight) occupied = (info.statusBarHeight + 8) / scale;
+      const rect = globalThis.wx?.getMenuButtonBoundingClientRect?.();
+      if (rect && Number.isFinite(rect.bottom) && rect.bottom > 0 && (!screenH || rect.bottom < screenH * 0.25)) {
+        occupied = (rect.bottom + 6) / scale;
+      }
+    } catch {
+      // 读不到胶囊时按状态栏留空。
+    }
+    return topChromeShift(gap, occupied);
+  }
+
   scheduleFrame(callback) {
     let fired = false;
-    const run = (now) => {
+    let timer = 0;
+    const run = () => {
       if (fired) return;
       fired = true;
       clearTimeout(timer);
-      callback(typeof now === "number" ? now : this.nowMs());
+      callback();
     };
-    const timer = setTimeout(() => run(this.nowMs()), 32);
+    timer = setTimeout(run, 32);
     try {
       const raf = this.canvas?.requestAnimationFrame
         ? this.canvas.requestAnimationFrame.bind(this.canvas)
         : globalThis.requestAnimationFrame;
-      if (typeof raf === "function") raf(run);
+      if (typeof raf === "function") {
+        // 真机若同步调用刷新回调，先让出主线程，避免落箱时递归把循环撑死。
+        raf(() => {
+          if (!fired) setTimeout(run, 0);
+        });
+      }
     } catch {
       // 真机没有可用的刷新回调时，上面的定时器会继续画。
     }
@@ -331,7 +371,7 @@ export class StackGame {
     this.state = "swing";
     this.message = "点一下，把箱子放正";
     this.messageTime = 2.8;
-    this.hooks.onStart?.();
+    this.emit("onStart");
     this.beginLoop();
   }
 
@@ -385,7 +425,7 @@ export class StackGame {
       || (Math.cos(this.swingTime) >= -0.02 && Math.sin(this.swingTime) > 0);
     this.pendingSwingTime = movingRight ? Math.PI / 2 : -Math.PI / 2;
     this.state = "falling";
-    this.hooks.onDrop?.();
+    this.emit("onDrop");
   }
 
   period() {
@@ -555,7 +595,7 @@ export class StackGame {
         this.challenge.complete = true;
         this.score += 220 + this.challenge.target * 80;
         this.message = "高度目标完成";
-        this.hooks.onChallenge?.({ ...this.challenge, score: this.score });
+        this.emit("onChallenge", { ...this.challenge, score: this.score });
       }
     }
     this.showLandingFeedback(ratio);
@@ -573,7 +613,7 @@ export class StackGame {
         this.demoTimer = this.demoMode ? 0.2 : 0.5;
       }
     }, this.demoMode ? 130 : 360);
-    this.hooks.onScore?.(this.snapshot());
+    this.emit("onScore", this.snapshot());
   }
 
   showLandingFeedback(ratio) {
@@ -598,7 +638,7 @@ export class StackGame {
     else if (rating.key === "good" && this.height % 4 === 0) this.mascotText = "稳住节奏";
     else if (rating.key === "risky") this.mascotText = "下一箱把重心拉回来";
 
-    this.hooks.onFeedback?.({ rating: rating.key, combo: this.combo, stability: this.stability });
+    this.emit("onFeedback", { rating: rating.key, combo: this.combo, stability: this.stability });
   }
 
   checkZoneChange() {
@@ -618,7 +658,7 @@ export class StackGame {
     this.state = "over";
     this.message = reason;
     this.messageTime = 4;
-    this.hooks.onGameOver?.({ ...this.snapshot(), reason, canContinue: !this.usedContinue });
+    this.emit("onGameOver", { ...this.snapshot(), reason, canContinue: !this.usedContinue });
   }
 
   continueGame() {
@@ -633,7 +673,7 @@ export class StackGame {
     this.state = "swing";
     this.message = "继续爬，好友榜已定格";
     this.messageTime = 2.2;
-    this.hooks.onContinue?.(this.snapshot());
+    this.emit("onContinue", this.snapshot());
   }
 
   snapshot() {
@@ -649,11 +689,11 @@ export class StackGame {
 
   frame(_now, token = this.loopToken) {
     if (!this.running || token !== this.loopToken) return;
-    const now = this.nowMs();
-    const dt = Math.min(Math.max(0, (now - this.lastTime) / 1000), 0.033);
-    this.lastTime = now;
-    this.update(dt);
     try {
+      const now = this.nowMs();
+      const dt = Math.min(Math.max(0, (now - this.lastTime) / 1000), 0.033);
+      this.lastTime = now;
+      this.update(dt);
       this.render();
     } catch (error) {
       console.error(error);
@@ -669,8 +709,9 @@ export class StackGame {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.paintScreenBackdrop(ctx);
     this.applyTransform();
+    const chrome = this.chromeShift();
     ctx.beginPath();
-    ctx.rect(0, 0, W, H);
+    ctx.rect(0, chrome - 4, W, H - chrome + 4);
     ctx.clip();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
@@ -2933,25 +2974,26 @@ export class StackGame {
 
   drawHud(ctx) {
     if (this.state === "idle") return;
+    const top = this.chromeShift();
     ctx.fillStyle = "rgba(9,25,34,.78)";
-    ctx.fillRect(0, 0, W, HEADER_H);
-    this.roundRect(ctx, 12, 10, 156, 44, 12);
+    ctx.fillRect(0, top, W, HEADER_H);
+    this.roundRect(ctx, 12, top + 10, 156, 44, 12);
     ctx.fillStyle = "rgba(255,255,255,.08)";
     ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.08)";
-    this.roundRect(ctx, 176, 10, 156, 44, 12);
+    this.roundRect(ctx, 176, top + 10, 156, 44, 12);
     ctx.fill();
 
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "left";
-    ctx.font = "800 22px sans-serif";
-    ctx.fillText(String(this.height).padStart(2, "0"), 22, 38);
-    ctx.font = "700 11px sans-serif";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText(String(this.height).padStart(2, "0"), 22, top + 38);
+    ctx.font = "bold 11px sans-serif";
     ctx.fillStyle = "rgba(255,255,255,.72)";
-    ctx.fillText(getZone(this.height).name, 62, 37);
+    ctx.fillText(getZone(this.height).name, 62, top + 37);
     const nextZone = ZONES.find((zone) => zone.from > this.height);
     if (nextZone && !this.zoneBanner && !this.feedback) {
-      ctx.font = "700 11px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
       const hint = `再 ${nextZone.from - this.height} 层进入${nextZone.name}`;
       const hintWidth = ctx.measureText(hint).width + 18;
@@ -2965,28 +3007,28 @@ export class StackGame {
 
     if (this.challenge && !this.challenge.complete && !this.zoneBanner) {
       ctx.fillStyle = "rgba(8,20,32,.78)";
-      this.roundRect(ctx, 12, 68, 156, 31, 10);
+      this.roundRect(ctx, 12, top + HEADER_H + 6, 156, 31, 10);
       ctx.fill();
       ctx.fillStyle = "#ffd56a";
-      ctx.font = "800 10px sans-serif";
-      ctx.fillText(`目标 · ${this.challenge.title}`, 22, 81);
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText(`目标 · ${this.challenge.title}`, 22, top + HEADER_H + 19);
       ctx.fillStyle = "rgba(255,255,255,.76)";
-      ctx.font = "600 9px sans-serif";
-      ctx.fillText(`${this.challenge.subtitle}  ${this.challenge.progress}/${this.challenge.target}`, 22, 92);
+      ctx.font = "bold 9px sans-serif";
+      ctx.fillText(`${this.challenge.subtitle}  ${this.challenge.progress}/${this.challenge.target}`, 22, top + HEADER_H + 30);
     }
 
-    ctx.font = "700 10px sans-serif";
+    ctx.font = "bold 10px sans-serif";
     ctx.fillStyle = "rgba(255,255,255,.78)";
-    ctx.fillText("塔身平衡", 188, 28);
+    ctx.fillText("塔身平衡", 188, top + 28);
     ctx.fillStyle = "rgba(255,255,255,.16)";
-    this.roundRect(ctx, 188, 36, 132, 8, 4);
+    this.roundRect(ctx, 188, top + 36, 132, 8, 4);
     ctx.fill();
     ctx.fillStyle = this.stability > 45 ? "#51b57b" : "#ef713f";
-    this.roundRect(ctx, 188, 36, 132 * (this.stability / 100), 8, 4);
+    this.roundRect(ctx, 188, top + 36, 132 * (this.stability / 100), 8, 4);
     ctx.fill();
 
     if (this.messageTime > 0) {
-      ctx.font = "800 20px sans-serif";
+      ctx.font = "bold 20px sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
       ctx.strokeStyle = "rgba(20,42,52,.45)";

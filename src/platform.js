@@ -55,8 +55,8 @@ export const platform = {
   share(height, zone) {
     if (!isWeChat) return;
     wx.shareAppMessage({
-      title: `我把箱子叠到了${height}层，已经到${zone}了`,
-      query: `h=${height}&z=${encodeURIComponent(zone)}`,
+      title: `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`,
+      query: "from=share",
     });
   },
 

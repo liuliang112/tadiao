@@ -1,4 +1,349 @@
 (() => {
+  // src/audio.js
+  var RATE = 22050;
+  var LOOP = 8;
+  var audioContext;
+  var musicGain;
+  var musicPlaying = false;
+  var wantMusic = false;
+  var priming = false;
+  var musicReady = false;
+  var musicData = null;
+  var sfx = {};
+  function createContext() {
+    var _a6;
+    if (audioContext) return audioContext;
+    try {
+      const factory = (_a6 = globalThis.wx) == null ? void 0 : _a6.createWebAudioContext;
+      if (typeof factory === "function") audioContext = factory();
+      else {
+        const AudioContext = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (AudioContext) audioContext = new AudioContext();
+      }
+    } catch (e) {
+      audioContext = null;
+    }
+    return audioContext;
+  }
+  function unlock() {
+    var _a6;
+    const ctx = createContext();
+    if (!ctx) return null;
+    try {
+      if (ctx.state === "suspended") (_a6 = ctx.resume) == null ? void 0 : _a6.call(ctx);
+    } catch (e) {
+    }
+    return ctx;
+  }
+  function hash(n) {
+    let x = n | 0;
+    x = Math.imul(x ^ x >>> 16, 2246822519);
+    x = Math.imul(x ^ x >>> 13, 3266489917);
+    x ^= x >>> 16;
+    return (x >>> 0) / 4294967296 * 2 - 1;
+  }
+  function normalize(data) {
+    let peak = 0;
+    for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
+    const gain = peak > 1e-3 ? 0.9 / peak : 1;
+    const fade = Math.min(400, data.length);
+    for (let i = 0; i < data.length; i += 1) {
+      let edge = 1;
+      if (i > data.length - fade) edge = (data.length - i) / fade;
+      data[i] *= gain * edge;
+    }
+  }
+  function mixMusic(data, from, to) {
+    const bass = [
+      146.83,
+      146.83,
+      174.61,
+      146.83,
+      220,
+      220,
+      174.61,
+      146.83,
+      261.63,
+      261.63,
+      220,
+      174.61,
+      146.83,
+      174.61,
+      220,
+      261.63,
+      146.83,
+      174.61,
+      220,
+      261.63,
+      293.66,
+      261.63,
+      220,
+      174.61,
+      220,
+      174.61,
+      146.83,
+      130.81,
+      146.83,
+      0,
+      0,
+      0
+    ];
+    const lead = [
+      587.33,
+      0,
+      698.46,
+      783.99,
+      880,
+      0,
+      783.99,
+      698.46,
+      880,
+      1046.5,
+      0,
+      880,
+      783.99,
+      0,
+      698.46,
+      587.33,
+      698.46,
+      880,
+      1046.5,
+      1174.66,
+      1046.5,
+      0,
+      880,
+      783.99,
+      880,
+      698.46,
+      587.33,
+      523.25,
+      587.33,
+      0,
+      0,
+      0
+    ];
+    for (let i = from; i < to; i += 1) {
+      const t = i / RATE;
+      let sample = 0;
+      const kick = t % 0.5;
+      if (kick < 0.11) {
+        const sweep = 190 - 80 * Math.min(1, kick / 0.05);
+        sample += Math.sin(Math.PI * 2 * sweep * kick) * Math.exp(-kick * 26) * 0.62;
+        sample += Math.sin(Math.PI * 2 * 920 * kick) * Math.exp(-kick * 160) * 0.22;
+      }
+      let snareAt = (t - 0.5) % 1;
+      if (snareAt < 0) snareAt += 1;
+      if (snareAt < 0.15) {
+        const n = hash(i + 17) - 0.65 * hash(i + 16);
+        sample += n * Math.exp(-snareAt * 18) * 0.42;
+        sample += Math.sin(Math.PI * 2 * 196 * snareAt) * Math.exp(-snareAt * 22) * 0.28;
+      }
+      if (t > 7.5) {
+        const fill = (t - 7.5) % 0.125;
+        if (fill < 0.07) sample += hash(i + 90) * Math.exp(-fill * 28) * 0.22;
+      }
+      const hat = t % 0.25;
+      const offbeat = Math.floor(t / 0.25) % 2 === 1;
+      if (hat < (offbeat ? 0.04 : 0.018)) {
+        const n = hash(i + 400) - 0.85 * hash(i + 399);
+        sample += n * Math.exp(-hat * (offbeat ? 62 : 110)) * (offbeat ? 0.14 : 0.06);
+        sample += Math.sin(Math.PI * 2 * 5200 * hat) * Math.exp(-hat * 220) * 0.04;
+      }
+      const eighth = Math.floor(t / 0.25);
+      const local = t - eighth * 0.25;
+      const bassFreq = bass[eighth];
+      if (bassFreq && local < 0.22) {
+        const bent = bassFreq * (1 + 0.035 * Math.exp(-local * 70));
+        const phase = Math.PI * 2 * bent * local;
+        const pluck = Math.exp(-local * 13);
+        sample += (Math.sin(phase) * 0.62 + Math.sin(phase * 2) * 0.24 + Math.sin(phase * 3) * 0.08) * pluck * 0.46;
+      }
+      const leadFreq = lead[eighth];
+      if (leadFreq && local < 0.23) {
+        const phase = Math.PI * 2 * leadFreq * local;
+        const pluck = Math.exp(-local * 8.5);
+        sample += (Math.sin(phase) + Math.sin(phase * 2.004) * 0.22) * pluck * 0.2;
+      }
+      if (t > 7.55) {
+        const rise = (t - 7.55) / 0.4;
+        sample += hash(i + 1200) * rise * rise * 0.08;
+      }
+      data[i] = sample;
+    }
+  }
+  function toneBuffer(duration, writer) {
+    const data = new Float32Array(Math.floor(RATE * duration));
+    for (let i = 0; i < data.length; i += 1) data[i] = writer(i / RATE, i);
+    normalize(data);
+    return data;
+  }
+  function buildSfx() {
+    sfx.drop = toneBuffer(0.16, (t, i) => {
+      const n = hash(i + 9) * Math.exp(-t * 16) * 0.4;
+      const click = Math.sin(Math.PI * 2 * 740 * t) * Math.exp(-t * 48) * 0.45 + Math.sin(Math.PI * 2 * 430 * t) * Math.exp(-t * 36) * 0.25;
+      return n + click;
+    });
+    sfx.good = toneBuffer(0.26, (t) => {
+      const thump = Math.sin(Math.PI * 2 * 150 * t) * Math.exp(-t * 18) * 0.7;
+      const note = Math.sin(Math.PI * 2 * 523.25 * t) * Math.exp(-t * 7) * 0.4;
+      return thump + note;
+    });
+    sfx.great = toneBuffer(0.34, (t) => {
+      const thump = Math.sin(Math.PI * 2 * 160 * t) * Math.exp(-t * 16) * 0.55;
+      const a = t > 0.02 ? Math.sin(Math.PI * 2 * 659.25 * (t - 0.02)) * Math.exp(-(t - 0.02) * 7) * 0.38 : 0;
+      const b = t > 0.1 ? Math.sin(Math.PI * 2 * 880 * (t - 0.1)) * Math.exp(-(t - 0.1) * 6) * 0.34 : 0;
+      return thump + a + b;
+    });
+    sfx.perfect = toneBuffer(0.5, (t) => {
+      const thump = Math.sin(Math.PI * 2 * 170 * t) * Math.exp(-t * 14) * 0.5;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      let tone = 0;
+      notes.forEach((freq, index) => {
+        const start = index * 0.07;
+        if (t < start) return;
+        const dt = t - start;
+        tone += Math.sin(Math.PI * 2 * freq * dt) * Math.exp(-dt * 6.5) * 0.32;
+      });
+      return thump + tone;
+    });
+    sfx.combo = toneBuffer(0.22, (t) => Math.sin(Math.PI * 2 * 1568 * t) * Math.exp(-t * 9) * 0.35 + Math.sin(Math.PI * 2 * 2093 * t) * Math.exp(-t * 10) * 0.18);
+    sfx.risky = toneBuffer(0.3, (t, i) => {
+      const thump = Math.sin(Math.PI * 2 * 120 * t) * Math.exp(-t * 10) * 0.7;
+      const buzz = Math.sin(Math.PI * 2 * 185 * t) * Math.sin(Math.PI * 2 * 196 * t) * Math.exp(-t * 6) * 0.35;
+      const grit = hash(i + 3) * Math.exp(-t * 20) * 0.15;
+      return thump + buzz + grit;
+    });
+    sfx.over = toneBuffer(0.55, (t, i) => {
+      const hit = hash(i + 11) * Math.exp(-t * 24) * 0.45;
+      const fall = 240 - 150 * Math.min(1, t / 0.4);
+      const metal = Math.sin(Math.PI * 2 * fall * t) * Math.exp(-t * 3.2) * 0.4;
+      const sub = Math.sin(Math.PI * 2 * 98 * t) * Math.exp(-t * 4) * 0.25;
+      return hit + metal + sub;
+    });
+  }
+  function pump() {
+    if (!musicData) {
+      musicData = new Float32Array(Math.floor(RATE * LOOP));
+      musicData._cursor = 0;
+    }
+    const from = musicData._cursor || 0;
+    const to = Math.min(musicData.length, from + 3072);
+    mixMusic(musicData, from, to);
+    musicData._cursor = to;
+    if (to < musicData.length) {
+      setTimeout(pump, 0);
+      return;
+    }
+    delete musicData._cursor;
+    musicReady = true;
+    priming = false;
+    if (wantMusic) startMusic();
+  }
+  function primeAudio() {
+    if (priming || musicReady) return;
+    priming = true;
+    setTimeout(() => {
+      try {
+        buildSfx();
+      } catch (error) {
+        console.error(error);
+      }
+      pump();
+    }, 0);
+  }
+  function makeBuffer(ctx, data) {
+    const rate = ctx.sampleRate || RATE;
+    if (Math.abs(rate - RATE) < 20) {
+      const buffer2 = ctx.createBuffer(1, data.length, RATE);
+      buffer2.getChannelData(0).set(data);
+      return buffer2;
+    }
+    const length = Math.max(1, Math.round(data.length * rate / RATE));
+    const buffer = ctx.createBuffer(1, length, rate);
+    const out = buffer.getChannelData(0);
+    const scale = RATE / rate;
+    for (let i = 0; i < length; i += 1) {
+      const pos = i * scale;
+      const index = Math.floor(pos);
+      const frac = pos - index;
+      const a = data[index] || 0;
+      const b = data[Math.min(index + 1, data.length - 1)] || 0;
+      out[i] = a + (b - a) * frac;
+    }
+    return buffer;
+  }
+  function playBuffer(data, gainValue) {
+    const ctx = unlock();
+    if (!ctx || !data) return;
+    try {
+      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = makeBuffer(ctx, data);
+      gain.gain.setValueAtTime(gainValue, now);
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(now);
+      source.onended = () => {
+        try {
+          source.disconnect();
+          gain.disconnect();
+        } catch (e) {
+        }
+      };
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  function startMusic() {
+    wantMusic = true;
+    const ctx = unlock();
+    if (!ctx || musicPlaying || !musicReady) return;
+    try {
+      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      const source = ctx.createBufferSource();
+      musicGain = ctx.createGain();
+      source.buffer = makeBuffer(ctx, musicData);
+      source.loop = true;
+      musicGain.gain.setValueAtTime(0.34, now);
+      source.connect(musicGain);
+      musicGain.connect(ctx.destination);
+      source.start(now);
+      musicPlaying = true;
+    } catch (error) {
+      console.error(error);
+      musicPlaying = false;
+    }
+  }
+  function duckMusic() {
+    var _a6, _b, _c, _d;
+    const ctx = audioContext;
+    if (!ctx || !(musicGain == null ? void 0 : musicGain.gain)) return;
+    try {
+      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      (_b = (_a6 = musicGain.gain).cancelScheduledValues) == null ? void 0 : _b.call(_a6, now);
+      musicGain.gain.setValueAtTime(0.1, now);
+      (_d = (_c = musicGain.gain).linearRampToValueAtTime) == null ? void 0 : _d.call(_c, 0.34, now + 1.1);
+    } catch (e) {
+    }
+  }
+  function playDrop() {
+    playBuffer(sfx.drop, 0.55);
+  }
+  function playLandingFeedback({ rating, combo }) {
+    if (rating === "risky") playBuffer(sfx.risky, 0.7);
+    else if (rating === "good") playBuffer(sfx.good, 0.66);
+    else if (rating === "great") playBuffer(sfx.great, 0.7);
+    else {
+      playBuffer(sfx.perfect, 0.74);
+      if (combo >= 3) playBuffer(sfx.combo, 0.4);
+    }
+  }
+  function playGameOver() {
+    playBuffer(sfx.over, 0.72);
+    duckMusic();
+  }
+
   // src/catalog.js
   var SKINS = [
     {
@@ -441,6 +786,11 @@
   };
   var clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   var lerp = (a, b, t) => a + (b - a) * t;
+  function topChromeShift(gap, occupied) {
+    if (!(gap > 12)) return 0;
+    const safe = Math.min(Math.max(occupied, 0), gap);
+    return safe - gap;
+  }
   function getZone(height) {
     let zone = ZONES[0];
     for (const candidate of ZONES) if (height >= candidate.from) zone = candidate;
@@ -497,9 +847,8 @@
         image.onerror = resolve;
         image.src = globalThis.wx ? src.split("?")[0] : src;
       }))).then(() => {
-        var _a7, _b;
         this.render();
-        (_b = (_a7 = this.hooks).onAssetsLoaded) == null ? void 0 : _b.call(_a7);
+        this.emit("onAssetsLoaded");
       });
     }
     solidifyArtwork(image) {
@@ -658,19 +1007,51 @@
       var _a6, _b, _c;
       return (_c = (_b = (_a6 = globalThis.performance) == null ? void 0 : _a6.now) == null ? void 0 : _b.call(_a6)) != null ? _c : Date.now();
     }
+    emit(name, payload) {
+      var _a6;
+      const hook = (_a6 = this.hooks) == null ? void 0 : _a6[name];
+      if (!hook) return;
+      try {
+        hook(payload);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    chromeShift() {
+      var _a6, _b, _c, _d, _e, _f;
+      const scale = this.viewScale || 1;
+      const gap = (this.viewOffsetY || 0) / scale;
+      let occupied = 28 / scale;
+      try {
+        const info = ((_b = (_a6 = globalThis.wx) == null ? void 0 : _a6.getWindowInfo) == null ? void 0 : _b.call(_a6)) || ((_d = (_c = globalThis.wx) == null ? void 0 : _c.getSystemInfoSync) == null ? void 0 : _d.call(_c)) || null;
+        const screenH = (info == null ? void 0 : info.windowHeight) || this.screenHeight || 0;
+        if (info == null ? void 0 : info.statusBarHeight) occupied = (info.statusBarHeight + 8) / scale;
+        const rect = (_f = (_e = globalThis.wx) == null ? void 0 : _e.getMenuButtonBoundingClientRect) == null ? void 0 : _f.call(_e);
+        if (rect && Number.isFinite(rect.bottom) && rect.bottom > 0 && (!screenH || rect.bottom < screenH * 0.25)) {
+          occupied = (rect.bottom + 6) / scale;
+        }
+      } catch (e) {
+      }
+      return topChromeShift(gap, occupied);
+    }
     scheduleFrame(callback) {
       var _a6;
       let fired = false;
-      const run = (now) => {
+      let timer = 0;
+      const run = () => {
         if (fired) return;
         fired = true;
         clearTimeout(timer);
-        callback(typeof now === "number" ? now : this.nowMs());
+        callback();
       };
-      const timer = setTimeout(() => run(this.nowMs()), 32);
+      timer = setTimeout(run, 32);
       try {
         const raf = ((_a6 = this.canvas) == null ? void 0 : _a6.requestAnimationFrame) ? this.canvas.requestAnimationFrame.bind(this.canvas) : globalThis.requestAnimationFrame;
-        if (typeof raf === "function") raf(run);
+        if (typeof raf === "function") {
+          raf(() => {
+            if (!fired) setTimeout(run, 0);
+          });
+        }
       } catch (e) {
       }
     }
@@ -682,12 +1063,11 @@
       this.scheduleFrame(() => this.frame(this.nowMs(), token));
     }
     start() {
-      var _a6, _b;
       this.reset();
       this.state = "swing";
       this.message = "\u70B9\u4E00\u4E0B\uFF0C\u628A\u7BB1\u5B50\u653E\u6B63";
       this.messageTime = 2.8;
-      (_b = (_a6 = this.hooks).onStart) == null ? void 0 : _b.call(_a6);
+      this.emit("onStart");
       this.beginLoop();
     }
     startDemo() {
@@ -711,7 +1091,6 @@
       this.render();
     }
     drop() {
-      var _a6, _b;
       if (this.state !== "swing") return;
       const position = this.hookPosition();
       let velocityX = position.velocityX;
@@ -734,7 +1113,7 @@
       const movingRight = Math.cos(this.swingTime) > 0.02 || Math.cos(this.swingTime) >= -0.02 && Math.sin(this.swingTime) > 0;
       this.pendingSwingTime = movingRight ? Math.PI / 2 : -Math.PI / 2;
       this.state = "falling";
-      (_b = (_a6 = this.hooks).onDrop) == null ? void 0 : _b.call(_a6);
+      this.emit("onDrop");
     }
     period() {
       if (this.height < 13) return 2.6;
@@ -841,7 +1220,7 @@
       this.angularVelocity += direction * strength * (1.05 + heightFactor * 0.016) * softened;
     }
     land() {
-      var _a6, _b, _c, _d, _e;
+      var _a6;
       const box = this.dropBox;
       const topX = this.towerTopX();
       if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
@@ -884,14 +1263,14 @@
           this.challenge.complete = true;
           this.score += 220 + this.challenge.target * 80;
           this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
-          (_b = (_a6 = this.hooks).onChallenge) == null ? void 0 : _b.call(_a6, { ...this.challenge, score: this.score });
+          this.emit("onChallenge", { ...this.challenge, score: this.score });
         }
       }
       this.showLandingFeedback(ratio);
       if (this.height === 1) this.message = "\u843D\u5F97\u8D8A\u51C6\uFF0C\u5854\u8EAB\u8D8A\u7A33";
       else if (ratio <= 0.08 && this.combo >= 3) this.message = this.combo >= 5 ? "\u5854\u8EAB\u7A33\u4F4F\u4E86" : "\u6B63\u5728\u7A33\u4F4F";
       else this.message = "";
-      if ((_c = this.challenge) == null ? void 0 : _c.complete) this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
+      if ((_a6 = this.challenge) == null ? void 0 : _a6.complete) this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
       this.messageTime = this.message ? this.height === 1 ? 2.2 : 1.2 : 0;
       this.checkZoneChange();
       this.state = "settle";
@@ -903,10 +1282,9 @@
           this.demoTimer = this.demoMode ? 0.2 : 0.5;
         }
       }, this.demoMode ? 130 : 360);
-      (_e = (_d = this.hooks).onScore) == null ? void 0 : _e.call(_d, this.snapshot());
+      this.emit("onScore", this.snapshot());
     }
     showLandingFeedback(ratio) {
-      var _a6, _b;
       let rating;
       if (ratio <= 0.03) {
         rating = { key: "perfect", title: "PERFECT", subtitle: "\u4E25\u4E1D\u5408\u7F1D", color: "#ffd56a" };
@@ -923,7 +1301,7 @@
       else if (rating.key === "great") this.mascotText = "\u6F02\u4EAE\uFF01";
       else if (rating.key === "good" && this.height % 4 === 0) this.mascotText = "\u7A33\u4F4F\u8282\u594F";
       else if (rating.key === "risky") this.mascotText = "\u4E0B\u4E00\u7BB1\u628A\u91CD\u5FC3\u62C9\u56DE\u6765";
-      (_b = (_a6 = this.hooks).onFeedback) == null ? void 0 : _b.call(_a6, { rating: rating.key, combo: this.combo, stability: this.stability });
+      this.emit("onFeedback", { rating: rating.key, combo: this.combo, stability: this.stability });
     }
     checkZoneChange() {
       const zone = getZone(this.height);
@@ -935,15 +1313,13 @@
       this.challenge = challenge ? { title: challenge[0], subtitle: challenge[1], target: challenge[2], progress: 0, complete: false } : null;
     }
     gameOver(reason) {
-      var _a6, _b;
       if (this.state === "over" || this.state === "idle") return;
       this.state = "over";
       this.message = reason;
       this.messageTime = 4;
-      (_b = (_a6 = this.hooks).onGameOver) == null ? void 0 : _b.call(_a6, { ...this.snapshot(), reason, canContinue: !this.usedContinue });
+      this.emit("onGameOver", { ...this.snapshot(), reason, canContinue: !this.usedContinue });
     }
     continueGame() {
-      var _a6, _b;
       if (this.state !== "over" || this.usedContinue) return;
       this.assisted = true;
       this.usedContinue = true;
@@ -955,7 +1331,7 @@
       this.state = "swing";
       this.message = "\u7EE7\u7EED\u722C\uFF0C\u597D\u53CB\u699C\u5DF2\u5B9A\u683C";
       this.messageTime = 2.2;
-      (_b = (_a6 = this.hooks).onContinue) == null ? void 0 : _b.call(_a6, this.snapshot());
+      this.emit("onContinue", this.snapshot());
     }
     snapshot() {
       return {
@@ -969,11 +1345,11 @@
     }
     frame(_now, token = this.loopToken) {
       if (!this.running || token !== this.loopToken) return;
-      const now = this.nowMs();
-      const dt = Math.min(Math.max(0, (now - this.lastTime) / 1e3), 0.033);
-      this.lastTime = now;
-      this.update(dt);
       try {
+        const now = this.nowMs();
+        const dt = Math.min(Math.max(0, (now - this.lastTime) / 1e3), 0.033);
+        this.lastTime = now;
+        this.update(dt);
         this.render();
       } catch (error) {
         console.error(error);
@@ -988,8 +1364,9 @@
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.paintScreenBackdrop(ctx);
       this.applyTransform();
+      const chrome = this.chromeShift();
       ctx.beginPath();
-      ctx.rect(0, 0, W, H);
+      ctx.rect(0, chrome - 4, W, H - chrome + 4);
       ctx.clip();
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
@@ -3166,24 +3543,25 @@
     }
     drawHud(ctx) {
       if (this.state === "idle") return;
+      const top = this.chromeShift();
       ctx.fillStyle = "rgba(9,25,34,.78)";
-      ctx.fillRect(0, 0, W, HEADER_H);
-      this.roundRect(ctx, 12, 10, 156, 44, 12);
+      ctx.fillRect(0, top, W, HEADER_H);
+      this.roundRect(ctx, 12, top + 10, 156, 44, 12);
       ctx.fillStyle = "rgba(255,255,255,.08)";
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.08)";
-      this.roundRect(ctx, 176, 10, 156, 44, 12);
+      this.roundRect(ctx, 176, top + 10, 156, 44, 12);
       ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "left";
-      ctx.font = "800 22px sans-serif";
-      ctx.fillText(String(this.height).padStart(2, "0"), 22, 38);
-      ctx.font = "700 11px sans-serif";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText(String(this.height).padStart(2, "0"), 22, top + 38);
+      ctx.font = "bold 11px sans-serif";
       ctx.fillStyle = "rgba(255,255,255,.72)";
-      ctx.fillText(getZone(this.height).name, 62, 37);
+      ctx.fillText(getZone(this.height).name, 62, top + 37);
       const nextZone = ZONES.find((zone) => zone.from > this.height);
       if (nextZone && !this.zoneBanner && !this.feedback) {
-        ctx.font = "700 11px sans-serif";
+        ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
         const hint = `\u518D ${nextZone.from - this.height} \u5C42\u8FDB\u5165${nextZone.name}`;
         const hintWidth = ctx.measureText(hint).width + 18;
@@ -3196,26 +3574,26 @@
       }
       if (this.challenge && !this.challenge.complete && !this.zoneBanner) {
         ctx.fillStyle = "rgba(8,20,32,.78)";
-        this.roundRect(ctx, 12, 68, 156, 31, 10);
+        this.roundRect(ctx, 12, top + HEADER_H + 6, 156, 31, 10);
         ctx.fill();
         ctx.fillStyle = "#ffd56a";
-        ctx.font = "800 10px sans-serif";
-        ctx.fillText(`\u76EE\u6807 \xB7 ${this.challenge.title}`, 22, 81);
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText(`\u76EE\u6807 \xB7 ${this.challenge.title}`, 22, top + HEADER_H + 19);
         ctx.fillStyle = "rgba(255,255,255,.76)";
-        ctx.font = "600 9px sans-serif";
-        ctx.fillText(`${this.challenge.subtitle}  ${this.challenge.progress}/${this.challenge.target}`, 22, 92);
+        ctx.font = "bold 9px sans-serif";
+        ctx.fillText(`${this.challenge.subtitle}  ${this.challenge.progress}/${this.challenge.target}`, 22, top + HEADER_H + 30);
       }
-      ctx.font = "700 10px sans-serif";
+      ctx.font = "bold 10px sans-serif";
       ctx.fillStyle = "rgba(255,255,255,.78)";
-      ctx.fillText("\u5854\u8EAB\u5E73\u8861", 188, 28);
+      ctx.fillText("\u5854\u8EAB\u5E73\u8861", 188, top + 28);
       ctx.fillStyle = "rgba(255,255,255,.16)";
-      this.roundRect(ctx, 188, 36, 132, 8, 4);
+      this.roundRect(ctx, 188, top + 36, 132, 8, 4);
       ctx.fill();
       ctx.fillStyle = this.stability > 45 ? "#51b57b" : "#ef713f";
-      this.roundRect(ctx, 188, 36, 132 * (this.stability / 100), 8, 4);
+      this.roundRect(ctx, 188, top + 36, 132 * (this.stability / 100), 8, 4);
       ctx.fill();
       if (this.messageTime > 0) {
-        ctx.font = "800 20px sans-serif";
+        ctx.font = "bold 20px sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = "rgba(20,42,52,.45)";
@@ -3275,8 +3653,8 @@
     share(height, zone) {
       if (!isWeChat) return;
       wx.shareAppMessage({
-        title: `\u6211\u628A\u7BB1\u5B50\u53E0\u5230\u4E86${height}\u5C42\uFF0C\u5DF2\u7ECF\u5230${zone}\u4E86`,
-        query: `h=${height}&z=${encodeURIComponent(zone)}`
+        title: `\u6211\u5728\u5854\u540A\u53E0\u53E0\u4E50\u53E0\u5230\u4E86${height}\u5C42\uFF0C\u5230${zone}\u4E86\uFF0C\u6765\u6BD4\u6BD4`,
+        query: "from=share"
       });
     },
     hideSharedCanvas() {
@@ -3502,6 +3880,7 @@
       this.result = result;
       this.screen = "result";
       const earned = result.assisted || result.demoMode ? 0 : Math.min(120, 12 + result.cleanHeight * 3 + Math.floor(result.score / 300) * 2);
+      this.result.earnedBolts = earned;
       this.bolts += earned;
       this.bestClean = Math.max(this.bestClean, result.cleanHeight);
       this.bestExplore = Math.max(this.bestExplore, result.height);
@@ -3614,15 +3993,16 @@
       this.button(ctx, 20, 548, 270, 52, "\u5F00\u59CB\u540A\u88C5", true);
       this.button(ctx, 299, 548, 71, 52, "\u5DE5\u574A");
       this.button(ctx, 20, 612, 350, 44, "\u597D\u53CB\u699C");
-      this.panel(ctx, 18, 18, 46, 40, 13, "rgba(16,39,50,.72)");
+      const top = this.game.chromeShift();
+      this.panel(ctx, 18, 18 + top, 46, 40, 13, "rgba(16,39,50,.72)");
       ctx.fillStyle = "#fff";
       ctx.font = "bold 21px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.fillText("\u53E0", 41, 45);
-      this.panel(ctx, 246, 18, 126, 40, 18, "rgba(16,39,50,.72)");
+      ctx.fillText("\u53E0", 41, 45 + top);
+      this.panel(ctx, 246, 18 + top, 126, 40, 18, "rgba(16,39,50,.72)");
       ctx.font = "bold 12px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 309, 43);
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 309, 43 + top);
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "rgba(255,255,255,.62)";
@@ -3656,16 +4036,17 @@
       ctx.fillText(craneById(this.equippedCrane).name, 206, 474);
     }
     drawRank(ctx) {
+      const top = this.game.chromeShift();
       ctx.fillStyle = "#14262f";
-      ctx.fillRect(0, 0, W2, H2);
+      ctx.fillRect(0, top, W2, H2 - top);
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u597D\u53CB\u699C", 18, 42);
+      ctx.fillText("\u2039  \u597D\u53CB\u699C", 18, 42 + top);
       ctx.fillStyle = "#8ea1a9";
       ctx.font = "bold 12px sans-serif";
-      ctx.fillText("\u6309\u5386\u53F2\u6700\u9AD8\u5C42\u6570\uFF0C\u53EA\u663E\u793A\u73A9\u8FC7\u7684\u5FAE\u4FE1\u597D\u53CB", 18, 68);
+      ctx.fillText("\u6309\u5386\u53F2\u6700\u9AD8\u5C42\u6570\uFF0C\u53EA\u663E\u793A\u73A9\u8FC7\u7684\u5FAE\u4FE1\u597D\u53CB", 18, 68 + top);
       if (this.sharedCanvas) {
         ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
         return;
@@ -3684,22 +4065,23 @@
       ctx.fillText("\u597D\u53CB\u540D\u5B57\u8981\u5728\u5FAE\u4FE1\u91CC\u624D\u80FD\u770B\u5230\u3002", 24, 210);
     }
     drawShop(ctx) {
+      const top = this.game.chromeShift();
       ctx.fillStyle = "#14262f";
-      ctx.fillRect(0, 0, W2, H2);
+      ctx.fillRect(0, top, W2, H2 - top);
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left";
       ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u540A\u88C5\u5DE5\u574A", 18, 38);
+      ctx.fillText("\u2039  \u540A\u88C5\u5DE5\u574A", 18, 38 + top);
       ctx.textAlign = "right";
       ctx.font = "bold 12px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 370, 37);
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 370, 37 + top);
       TABS.forEach(([id, label], index) => {
         const x = 16 + index * 91;
-        this.panel(ctx, x, 58, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
+        this.panel(ctx, x, 58 + top, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
         ctx.fillStyle = this.tab === id ? "#15262d" : "#8ea1a9";
         ctx.textAlign = "center";
         ctx.font = "bold 12px sans-serif";
-        ctx.fillText(label, x + 42, 80);
+        ctx.fillText(label, x + 42, 80 + top);
       });
       const items = this.items();
       const pageSize = 6;
@@ -3721,7 +4103,7 @@
       const col = index % 2;
       const row = Math.floor(index / 2);
       const x = 16 + col * 181;
-      const y = 105 + row * 177;
+      const y = 105 + row * 177 + this.game.chromeShift();
       const selected = this.equippedFor(item);
       this.panel(ctx, x, y, 172, 166, 14, "#1c3540");
       ctx.strokeStyle = selected ? "#ffc857" : "rgba(255,255,255,.1)";
@@ -3788,26 +4170,43 @@
     }
     drawResult(ctx) {
       var _a6, _b, _c, _d, _e;
+      const top = this.game.chromeShift();
       ctx.fillStyle = "rgba(4,14,20,.76)";
-      ctx.fillRect(0, 0, W2, H2);
-      this.panel(ctx, 34, 116, 322, 448, 24, "#eff3f3");
+      ctx.fillRect(0, top, W2, H2 - top);
+      this.panel(ctx, 28, 88 + top, 334, 520, 24, "#eff3f3");
       ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#15262d";
       ctx.font = "bold 20px sans-serif";
-      ctx.fillText(((_a6 = this.result) == null ? void 0 : _a6.reason) || "\u5854\u5012\u4E86", W2 / 2, 163);
+      ctx.fillText(((_a6 = this.result) == null ? void 0 : _a6.reason) || "\u5854\u5012\u4E86", W2 / 2, 132 + top);
       ctx.font = "bold 48px sans-serif";
-      ctx.fillText(`${((_b = this.result) == null ? void 0 : _b.height) || 0} \u5C42`, W2 / 2, 225);
+      ctx.fillText(`${((_b = this.result) == null ? void 0 : _b.height) || 0} \u5C42`, W2 / 2, 190 + top);
       ctx.fillStyle = "#667b84";
       ctx.font = "bold 13px sans-serif";
-      ctx.fillText(`\u5230\u8FBE${((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730"} \xB7 ${((_d = this.result) == null ? void 0 : _d.score) || 0} \u5206`, W2 / 2, 255);
-      if ((_e = this.result) == null ? void 0 : _e.canContinue) {
-        this.button(ctx, 72, 304, 246, 52, "\u514D\u8D39\u7EED\u540A\u4E00\u6B21", true);
-      }
-      this.button(ctx, 72, 372, 246, 48, "\u91CD\u65B0\u5F00\u59CB");
-      this.button(ctx, 72, 435, 246, 48, "\u8FD4\u56DE\u9996\u9875");
+      ctx.fillText(`\u5230\u8FBE${((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730"}`, W2 / 2, 218 + top);
+      const earned = ((_d = this.result) == null ? void 0 : _d.earnedBolts) || 0;
+      ctx.fillStyle = "#15262d";
+      ctx.font = "bold 18px sans-serif";
+      ctx.fillText(earned > 0 ? `\u672C\u5C40\u87BA\u6BCD +${earned}` : "\u672C\u5C40\u6CA1\u6709\u65B0\u87BA\u6BCD", W2 / 2, 250 + top);
       ctx.fillStyle = "#87979e";
-      ctx.font = "bold 10px sans-serif";
-      ctx.fillText("\u5206\u4EAB\u53EA\u7528\u4E8E\u9080\u8BF7\u597D\u53CB\u6765\u73A9\uFF0C\u4E0D\u63D0\u4F9B\u7EED\u540A\u5956\u52B1", W2 / 2, 522);
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("\u597D\u53CB\u699C\u6309\u5C42\u6570\u6BD4\u3002\u843D\u5F97\u8D8A\u51C6\uFF0C\u87BA\u6BCD\u7565\u591A\u4E00\u70B9", W2 / 2, 274 + top);
+      const buttons = [];
+      let y = 296 + top;
+      if ((_e = this.result) == null ? void 0 : _e.canContinue) {
+        buttons.push({ id: "continue", y, h: 46 });
+        this.button(ctx, 58, y, 274, 46, "\u514D\u8D39\u7EED\u540A\u4E00\u6B21", true);
+        y += 56;
+      }
+      buttons.push({ id: "share", y, h: 44 });
+      this.button(ctx, 58, y, 274, 44, "\u53D1\u7ED9\u597D\u53CB\u6BD4\u4E00\u5C42");
+      y += 54;
+      buttons.push({ id: "retry", y, h: 44 });
+      this.button(ctx, 58, y, 274, 44, "\u91CD\u65B0\u5F00\u59CB");
+      y += 54;
+      buttons.push({ id: "home", y, h: 44 });
+      this.button(ctx, 58, y, 274, 44, "\u8FD4\u56DE\u9996\u9875");
+      this.resultButtons = buttons;
     }
     async activateItem(item) {
       var _a6;
@@ -3872,8 +4271,9 @@
     }
     drawExchange(ctx) {
       const item = this.pendingExchange;
+      const top = this.game.chromeShift();
       ctx.fillStyle = "rgba(4,14,20,.72)";
-      ctx.fillRect(0, 0, W2, H2);
+      ctx.fillRect(0, top, W2, H2 - top);
       this.panel(ctx, 36, 188, 318, 292, 22, "#f4f7f7");
       ctx.textAlign = "center";
       ctx.fillStyle = "#7d9098";
@@ -3890,7 +4290,7 @@
       this.button(ctx, 196, 372, 136, 48, "\u786E\u8BA4\u5151\u6362", true);
     }
     async touch(x, y) {
-      var _a6;
+      var _a6, _b, _c;
       if (this.screen === "play") {
         if (this.game.state === "swing") this.game.drop();
         return;
@@ -3908,11 +4308,15 @@
         return;
       }
       if (this.screen === "result") {
-        if (y >= 290 && y < 365 && ((_a6 = this.result) == null ? void 0 : _a6.canContinue)) {
+        const hit = (_a6 = this.resultButtons) == null ? void 0 : _a6.find((button) => y >= button.y && y < button.y + button.h && x >= 58 && x <= 332);
+        if ((hit == null ? void 0 : hit.id) === "continue") {
           this.game.continueGame();
           this.screen = "play";
-        } else if (y >= 365 && y < 430) this.game.start();
-        else if (y >= 430 && y < 500) this.openHome();
+        } else if ((hit == null ? void 0 : hit.id) === "share") {
+          this.platform.share(((_b = this.result) == null ? void 0 : _b.height) || 0, ((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730");
+          this.showToast("\u5DF2\u6253\u5F00\u5206\u4EAB\uFF0C\u597D\u53CB\u6BD4\u7684\u662F\u5C42\u6570");
+        } else if ((hit == null ? void 0 : hit.id) === "retry") this.game.start();
+        else if ((hit == null ? void 0 : hit.id) === "home") this.openHome();
         return;
       }
       if (this.screen !== "shop") return;
@@ -3922,20 +4326,21 @@
         this.game.render();
         return;
       }
-      if (y < 52) {
+      const shift = this.game.chromeShift();
+      if (y < 52 + shift) {
         this.openHome();
         return;
       }
-      if (y >= 54 && y <= 98) {
+      if (y >= 54 + shift && y <= 98 + shift) {
         const index = clamp2(Math.floor((x - 12) / 91), 0, TABS.length - 1);
         this.tab = TABS[index][0];
         this.page = 0;
         this.game.render();
         return;
       }
-      if (y >= 105 && y < 636) {
+      if (y >= 105 + shift && y < 636 + shift) {
         const col = x < 195 ? 0 : 1;
-        const row = clamp2(Math.floor((y - 105) / 177), 0, 2);
+        const row = clamp2(Math.floor((y - 105 - shift) / 177), 0, 2);
         const item = this.items()[this.page * 6 + row * 2 + col];
         if (item) await this.activateItem(item);
         return;
@@ -3954,7 +4359,7 @@
     };
   }
   function touchPoint(event, game2) {
-    var _a6, _b;
+    var _a6, _b, _c;
     const touch = ((_a6 = event.touches) == null ? void 0 : _a6[0]) || ((_b = event.changedTouches) == null ? void 0 : _b[0]);
     if (!touch) return null;
     const rawX = [touch.clientX, touch.pageX, touch.x].find((value) => Number.isFinite(value));
@@ -3966,7 +4371,8 @@
     if (dpr > 1.05) divisors.push(dpr);
     if (backing > 1.05 && Math.abs(backing - dpr) > 0.08) divisors.push(backing);
     const points = divisors.map((divisor) => designPoint(rawX, rawY, divisor, game2));
-    const inside = (point) => point.x >= -12 && point.y >= -12 && point.x <= W2 + 12 && point.y <= H2 + 12;
+    const minY = Math.min(-12, (((_c = game2.chromeShift) == null ? void 0 : _c.call(game2)) || 0) - 24);
+    const inside = (point) => point.x >= -12 && point.y >= minY && point.x <= W2 + 12 && point.y <= H2 + 12;
     return points.find(inside) || points[0];
   }
 
@@ -3984,13 +4390,20 @@
   }));
   var game = new StackGame(canvas, {
     onStart() {
+      startMusic();
       ui == null ? void 0 : ui.onStart();
     },
+    onDrop() {
+      playDrop();
+    },
     onGameOver(result) {
+      playGameOver();
       ui == null ? void 0 : ui.onGameOver(result);
       platform.uploadScore((ui == null ? void 0 : ui.bestClean) || 0, (ui == null ? void 0 : ui.bestExplore) || 0);
     },
     onFeedback(feedback) {
+      startMusic();
+      playLandingFeedback(feedback);
       platform.vibrateFeedback(feedback.rating);
     }
   });
@@ -4002,6 +4415,7 @@
     const point = touchPoint(event, game);
     if (!point) return;
     lastTouchAt = now;
+    startMusic();
     ui.touch(point.x, point.y);
   };
   wx.onTouchStart(onTouch);
@@ -4021,5 +4435,6 @@
     game.resize();
     game.beginLoop();
   });
+  primeAudio();
   game.render();
 })();

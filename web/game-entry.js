@@ -1,6 +1,6 @@
 import { StackGame } from "../src/game.js";
 import { platform } from "../src/platform.js";
-import { playLandingFeedback } from "./feedback-audio.js";
+import { playDrop, playGameOver, playLandingFeedback, primeAudio, startMusic } from "../src/audio.js";
 import {
   BACKGROUNDS,
   CRANES,
@@ -59,6 +59,7 @@ platform.save("ownedBackgrounds", ownedBackgrounds);
 
 bestHeight.textContent = `${bestClean} 层`;
 platform.login();
+primeAudio();
 
 const game = new StackGame(canvas, {
   onStart() {
@@ -71,7 +72,8 @@ const game = new StackGame(canvas, {
     gameHud.classList.add("hidden");
     document.querySelector("#result-reason").textContent = result.reason;
     document.querySelector("#result-height").textContent = `${result.height} 层`;
-    document.querySelector("#result-zone").textContent = `到达${result.zone} · ${result.score} 分`;
+    document.querySelector("#result-zone").textContent = `到达${result.zone}`;
+    playGameOver();
     document.querySelector("#result-score").textContent = result.score;
     continueButton.classList.toggle("hidden", !result.canContinue || result.demoMode);
     document.querySelector("#result-note").textContent = result.assisted
@@ -99,7 +101,11 @@ const game = new StackGame(canvas, {
     resultPanel.classList.add("hidden");
     gameHud.classList.remove("hidden");
   },
+  onDrop() {
+    playDrop();
+  },
   onFeedback(feedback) {
+    startMusic();
     playLandingFeedback(feedback);
   },
   onAssetsLoaded() {
@@ -420,8 +426,14 @@ function openHome() {
   game.render();
 }
 
-document.querySelector("#start-button").addEventListener("click", () => game.start());
-document.querySelector("#retry-button").addEventListener("click", () => game.start());
+document.querySelector("#start-button").addEventListener("click", () => {
+  startMusic();
+  game.start();
+});
+document.querySelector("#retry-button").addEventListener("click", () => {
+  startMusic();
+  game.start();
+});
 document.querySelector("#result-home").addEventListener("click", openHome);
 document.querySelector("#pause-home").addEventListener("click", openHome);
 function openRank() {
