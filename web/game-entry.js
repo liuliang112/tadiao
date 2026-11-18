@@ -1,6 +1,14 @@
 import { StackGame } from "../src/game.js";
 import { platform } from "../src/platform.js";
-import { playDrop, playGameOver, playLandingFeedback, primeAudio, startMusic } from "../src/audio.js";
+import {
+  playDrop,
+  playGameOver,
+  playLandingFeedback,
+  primeAudio,
+  setMusicEnabled,
+  setSfxEnabled,
+  startMusic,
+} from "../src/audio.js";
 import {
   BACKGROUNDS,
   CRANES,
@@ -13,6 +21,7 @@ import {
 const canvas = document.querySelector("#game");
 const homePanel = document.querySelector("#home-panel");
 const rankPanel = document.querySelector("#rank-panel");
+const settingsPanel = document.querySelector("#settings-panel");
 const shopPanel = document.querySelector("#shop-panel");
 const resultPanel = document.querySelector("#result-panel");
 const gameHud = document.querySelector("#game-hud");
@@ -31,6 +40,11 @@ let ownedCranes = platform.load("ownedCranes", ["industrial"]);
 let equippedBackground = platform.load("equippedBackground", "daybreak");
 let ownedBackgrounds = platform.load("ownedBackgrounds", ["daybreak"]);
 const isTestMode = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+let lastResult = { height: 0, zone: "工地" };
+let sfxOn = platform.load("sfxOn", true) !== false;
+let musicOn = platform.load("musicOn", true) !== false;
+setSfxEnabled(sfxOn);
+setMusicEnabled(musicOn);
 if (platform.load("economy") !== "nuts-v2") {
   ownedSkins = ["wood"];
   ownedCranes = ["industrial"];
@@ -65,10 +79,13 @@ const game = new StackGame(canvas, {
   onStart() {
     homePanel.classList.add("hidden");
     shopPanel.classList.add("hidden");
+    settingsPanel.classList.add("hidden");
+    rankPanel.classList.add("hidden");
     resultPanel.classList.add("hidden");
     gameHud.classList.remove("hidden");
   },
   onGameOver(result) {
+    lastResult = result;
     gameHud.classList.add("hidden");
     document.querySelector("#result-reason").textContent = result.reason;
     document.querySelector("#result-height").textContent = `${result.height} 层`;
@@ -76,9 +93,6 @@ const game = new StackGame(canvas, {
     playGameOver();
     document.querySelector("#result-score").textContent = result.score;
     continueButton.classList.toggle("hidden", !result.canContinue || result.demoMode);
-    document.querySelector("#result-note").textContent = result.assisted
-      ? "本局已经继续过一次，再来一局可以重新冲榜。"
-      : "每局可以免费续吊一次，续吊后不再提高好友榜成绩。";
 
     const earnedBolts = result.assisted || result.demoMode
       ? 0
@@ -155,7 +169,8 @@ function craneArtworkUrl(index) {
 }
 
 function backgroundArtworkUrl(index) {
-  return `/art/background-${["daybreak", "sunset", "night", "aurora", "cyber"][index]}.jpg`;
+  const background = BACKGROUNDS.find((item) => item.spriteIndex === index) || BACKGROUNDS[0];
+  return `/art/background-${background.id}.jpg`;
 }
 
 const PREVIEW_ART_TOP = 115;
@@ -244,7 +259,7 @@ function productStatus(item, owned, equipped) {
 }
 
 function unlockText(item, owned) {
-  if (owned) return "已收入工坊";
+  if (owned) return "已拥有";
   if (item.price === 0) return "免费使用";
   if (item.unlock > 0 && bestClean < item.unlock) return `打到第 ${item.unlock} 层后，用螺母兑换`;
   return `螺母兑换 · ${priceText(item)}`;
@@ -252,7 +267,7 @@ function unlockText(item, owned) {
 
 function spendFor(item) {
   if (bestClean < item.unlock) {
-    showToast(`还需把历史最高提升到 ${item.unlock} 层`);
+    showToast(`到 ${item.unlock} 层才能换`);
     return false;
   }
   if (bolts < item.price) {
@@ -268,7 +283,7 @@ let pendingExchange = null;
 
 function askExchange(item, apply) {
   if (bestClean < item.unlock) {
-    showToast(`还需把历史最高提升到 ${item.unlock} 层`);
+    showToast(`到 ${item.unlock} 层才能换`);
     return;
   }
   if (bolts < item.price) {
@@ -422,6 +437,7 @@ function openHome() {
   resultPanel.classList.add("hidden");
   shopPanel.classList.add("hidden");
   rankPanel.classList.add("hidden");
+  settingsPanel.classList.add("hidden");
   homePanel.classList.remove("hidden");
   game.render();
 }
@@ -433,6 +449,23 @@ document.querySelector("#start-button").addEventListener("click", () => {
 document.querySelector("#retry-button").addEventListener("click", () => {
   startMusic();
   game.start();
+});
+document.querySelector("#share-button").addEventListener("click", async () => {
+  const text = `我在塔吊叠叠乐叠到了${lastResult.height || 0}层，到${lastResult.zone || "工地"}了，来比比`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: "塔吊叠叠乐", text });
+      return;
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("已复制战绩，可以发给好友");
+  } catch {
+    showToast(text);
+  }
 });
 document.querySelector("#result-home").addEventListener("click", openHome);
 document.querySelector("#pause-home").addEventListener("click", openHome);
@@ -446,8 +479,35 @@ function openRank() {
   rankPanel.classList.remove("hidden");
 }
 
+function paintToggle(button, on) {
+  button.classList.toggle("off", !on);
+  button.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
+function openSettings() {
+  paintToggle(document.querySelector("#sfx-toggle"), sfxOn);
+  paintToggle(document.querySelector("#music-toggle"), musicOn);
+  homePanel.classList.add("hidden");
+  settingsPanel.classList.remove("hidden");
+}
+
 document.querySelector("#rank-button").addEventListener("click", openRank);
 document.querySelector("#rank-back").addEventListener("click", openHome);
+document.querySelector("#settings-button").addEventListener("click", openSettings);
+document.querySelector("#settings-back").addEventListener("click", openHome);
+document.querySelector("#sfx-toggle").addEventListener("click", () => {
+  sfxOn = !sfxOn;
+  setSfxEnabled(sfxOn);
+  platform.save("sfxOn", sfxOn);
+  paintToggle(document.querySelector("#sfx-toggle"), sfxOn);
+});
+document.querySelector("#music-toggle").addEventListener("click", () => {
+  musicOn = !musicOn;
+  setMusicEnabled(musicOn);
+  platform.save("musicOn", musicOn);
+  paintToggle(document.querySelector("#music-toggle"), musicOn);
+  if (musicOn) startMusic();
+});
 document.querySelector("#shop-button").addEventListener("click", () => {
   homePanel.classList.add("hidden");
   shopPanel.classList.remove("hidden");

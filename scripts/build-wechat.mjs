@@ -2,13 +2,14 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
 import sharp from "sharp";
+import { BACKGROUNDS as BACKGROUND_CATALOG } from "../src/catalog.js";
 
 const CARGO = [
   "wood", "neon", "rescue", "gold", "glass", "orbital",
   "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
 ];
 const CRANES = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
-const BACKGROUNDS = ["daybreak", "sunset", "night", "aurora", "cyber"];
+const BACKGROUNDS = BACKGROUND_CATALOG.map((item) => item.id);
 const PLANETS = ["earth", "moon", "mars"];
 const TRAFFIC = ["bird", "plane", "ufo", "lander"];
 

@@ -1,4 +1,4 @@
-import { backgroundById, craneById, skinById } from "./catalog.js";
+import { BACKGROUNDS, backgroundById, craneById, skinById } from "./catalog.js";
 
 const W = 390;
 const H = 693;
@@ -23,7 +23,7 @@ const CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driv
 const CRANE_LAYOUTS = Array.from({ length: 8 }, () => ({ ...CRANE_FRAME }));
 CRANE_LAYOUTS[5].boomDepth = 88;
 CRANE_LAYOUTS[7].boomDepth = 78;
-const BACKGROUND_ART = ["daybreak", "sunset", "night", "aurora", "cyber"];
+const BACKGROUND_ART = BACKGROUNDS.map((item) => item.id);
 const ALTITUDE = {
   city: 6, clouds: 12, aviation: 24, stratosphere: 36, orbit: 50,
   moon: 70, mars: 90, deep: 110, comet: 145, rings: 180, galaxy: 220,
@@ -318,19 +318,20 @@ export class StackGame {
   chromeShift() {
     const scale = this.viewScale || 1;
     const gap = (this.viewOffsetY || 0) / scale;
-    let occupied = 28 / scale;
+    let occupiedPx = 48;
     try {
       const info = globalThis.wx?.getWindowInfo?.() || globalThis.wx?.getSystemInfoSync?.() || null;
       const screenH = info?.windowHeight || this.screenHeight || 0;
-      if (info?.statusBarHeight) occupied = (info.statusBarHeight + 8) / scale;
+      if (info?.safeArea?.top) occupiedPx = info.safeArea.top;
+      else if (info?.statusBarHeight) occupiedPx = info.statusBarHeight + 6;
       const rect = globalThis.wx?.getMenuButtonBoundingClientRect?.();
-      if (rect && Number.isFinite(rect.bottom) && rect.bottom > 0 && (!screenH || rect.bottom < screenH * 0.25)) {
-        occupied = (rect.bottom + 6) / scale;
+      if (rect && Number.isFinite(rect.bottom) && rect.bottom > occupiedPx && (!screenH || rect.bottom < screenH * 0.34)) {
+        occupiedPx = rect.bottom + 4;
       }
     } catch {
-      // 读不到胶囊时按状态栏留空。
+      // 读不到胶囊时按常见高度留空。
     }
-    return topChromeShift(gap, occupied);
+    return topChromeShift(gap, (occupiedPx + 6) / scale);
   }
 
   scheduleFrame(callback) {
@@ -721,6 +722,7 @@ export class StackGame {
     ctx.shadowOffsetY = 0;
     if ("filter" in ctx) ctx.filter = "none";
     this.drawSky(ctx);
+    this.drawWeather(ctx);
     this.drawScenery(ctx);
     this.drawCrane(ctx);
     this.drawTower(ctx);
@@ -828,7 +830,118 @@ export class StackGame {
       this.drawCloud(ctx, 300, 250, 1.1, 0.34);
     }
     if (this.backgroundStyle.id === "aurora") this.drawAurora(ctx);
-    if (this.backgroundStyle.id === "cyber") this.drawRain(ctx);
+  }
+
+  prepareWeather() {
+    if (this.weatherReady) return;
+    this.weatherReady = true;
+    this.rainDrops = Array.from({ length: 128 }, (_, index) => ({
+      x: (index * 97) % 410,
+      y: (index * 53) % 680,
+      layer: index % 7 === 0 ? 2 : index % 3 === 0 ? 1 : 0,
+      drift: 0.14 + (index % 5) * 0.035,
+    }));
+    this.splashes = [];
+    this.petals = Array.from({ length: 20 }, (_, index) => ({
+      x: (index * 79) % 400,
+      y: (index * 47) % 660,
+      speed: 18 + (index % 6) * 7,
+      sway: 14 + (index % 4) * 6,
+      phase: index * 1.17,
+      spin: (index % 2 ? 1 : -1) * (1.1 + (index % 3) * 0.45),
+      size: 0.72 + (index % 5) * 0.16,
+      pink: index % 3 !== 1,
+    }));
+    this.weatherTime = this.worldTime || 0;
+  }
+
+  weatherStep() {
+    this.prepareWeather();
+    const now = this.worldTime || 0;
+    const dt = Math.min(0.05, Math.max(0, now - this.weatherTime));
+    this.weatherTime = now;
+    return dt;
+  }
+
+  drawWeather(ctx) {
+    if (this.height >= ALTITUDE.aviation) return;
+    const id = this.backgroundStyle?.id;
+    if (id === "rain" || id === "cyber") this.drawFallingRain(ctx, id === "cyber");
+    else if (id === "sakura") this.drawPetals(ctx);
+  }
+
+  drawFallingRain(ctx, neon) {
+    const dt = this.weatherStep();
+    const speeds = [150, 250, 380];
+    const lengths = [10, 18, 30];
+    const alphas = neon ? [0.16, 0.32, 0.55] : [0.2, 0.38, 0.62];
+    const color = neon ? "226,232,255" : "236,242,246";
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const drop of this.rainDrops) {
+      const speed = speeds[drop.layer];
+      const length = lengths[drop.layer];
+      drop.y += speed * dt;
+      drop.x -= speed * drop.drift * dt;
+      if (drop.y > 700) {
+        if (drop.layer === 2 && this.splashes.length < 18) {
+          this.splashes.push({ x: drop.x, life: 0.22 });
+        }
+        drop.y = -length;
+        drop.x = (drop.x + 137) % 410;
+      }
+      if (drop.x < -20) drop.x += 430;
+      ctx.strokeStyle = `rgba(${color},${alphas[drop.layer]})`;
+      ctx.lineWidth = drop.layer === 2 ? 1.45 : 1;
+      ctx.beginPath();
+      ctx.moveTo(drop.x, drop.y);
+      ctx.lineTo(drop.x - length * drop.drift, drop.y + length);
+      ctx.stroke();
+    }
+    this.splashes = this.splashes.filter((splash) => {
+      splash.life -= dt;
+      if (splash.life <= 0) return false;
+      const spread = (0.22 - splash.life) * 46;
+      ctx.globalAlpha = splash.life / 0.22;
+      ctx.strokeStyle = `rgba(${color},.7)`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(splash.x, 586, 2 + spread, 1.1 + spread * 0.18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      return true;
+    });
+    ctx.restore();
+  }
+
+  drawPetals(ctx) {
+    const dt = this.weatherStep();
+    const time = this.worldTime || 0;
+    ctx.save();
+    for (const petal of this.petals) {
+      petal.y += petal.speed * dt;
+      petal.x += Math.sin(time * petal.sway * 0.08 + petal.phase) * 18 * dt;
+      if (petal.y > 700) {
+        petal.y = -12;
+        petal.x = (petal.x + 90) % 400;
+      }
+      if (petal.x < -16) petal.x += 420;
+      if (petal.x > 420) petal.x -= 420;
+      const angle = time * petal.spin + petal.phase;
+      ctx.save();
+      ctx.translate(petal.x, petal.y);
+      ctx.rotate(angle);
+      ctx.scale(petal.size, petal.size);
+      ctx.fillStyle = petal.pink ? "rgba(255,176,196,.86)" : "rgba(255,228,234,.9)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6.2, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = petal.pink ? "rgba(255,214,224,.75)" : "rgba(255,244,246,.8)";
+      ctx.beginPath();
+      ctx.ellipse(1.4, 0.3, 3.4, 1.5, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   drawStars(ctx) {
@@ -1028,29 +1141,23 @@ export class StackGame {
   }
 
   drawAurora(ctx) {
+    const time = this.worldTime || 0;
+    const sway = Math.sin(time * 0.22) * 28;
     ctx.save();
-    ctx.globalAlpha = 0.22;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.2;
     ctx.strokeStyle = this.backgroundStyle.accent;
-    ctx.lineWidth = 24;
+    ctx.lineWidth = 22;
     ctx.beginPath();
-    ctx.moveTo(-30, 160);
-    ctx.bezierCurveTo(80, 70, 210, 230, 430, 98);
+    ctx.moveTo(-30, 168 + sway * 0.3);
+    ctx.bezierCurveTo(80, 74 + sway, 210, 226 - sway, 430, 102 + sway * 0.45);
     ctx.stroke();
-    ctx.restore();
-  }
-
-  drawRain(ctx) {
-    ctx.save();
-    ctx.strokeStyle = "rgba(223,198,255,.28)";
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 32; i += 1) {
-      const x = (i * 47 + this.swingTime * 18) % 430;
-      const y = (i * 71 + this.swingTime * 40) % 520;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - 8, y + 24);
-      ctx.stroke();
-    }
+    ctx.globalAlpha = 0.12;
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(-20, 210 - sway * 0.4);
+    ctx.bezierCurveTo(120, 150 + sway, 250, 250 - sway * 0.5, 420, 160);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2615,13 +2722,16 @@ export class StackGame {
     }
     ctx.restore();
 
+    const idleHome = this.state === "idle";
     const ground = ctx.createLinearGradient(0, groundY, 0, H);
-    ground.addColorStop(0, "#6f5944");
-    ground.addColorStop(1, "#382f29");
+    ground.addColorStop(0, idleHome ? "#14262f" : "#6f5944");
+    ground.addColorStop(1, idleHome ? "#14262f" : "#382f29");
     ctx.fillStyle = ground;
     ctx.fillRect(56, groundY, W - 56, H - groundY);
-    ctx.fillStyle = "rgba(255,255,255,.08)";
-    ctx.fillRect(56, groundY, W - 56, 3);
+    if (!idleHome) {
+      ctx.fillStyle = "rgba(255,255,255,.08)";
+      ctx.fillRect(56, groundY, W - 56, 3);
+    }
   }
 
   drawLandingFeedback(ctx) {

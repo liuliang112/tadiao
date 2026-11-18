@@ -166,7 +166,7 @@ export const platform = {
   },
 
   async spendCoins(productId) {
-    if (!isWeChat) return { success: false, reason: "浏览器使用本地测试余额" };
+    if (!isWeChat) return { success: false, reason: "暂时不能充值" };
     try {
       const result = await callFunction("commerce", { action: "spend", productId });
       return result.success ? result : { success: false, reason: result.reason || "购买失败" };

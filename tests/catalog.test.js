@@ -25,6 +25,17 @@ test("server payment catalog matches client coin packs exactly", () => {
   assert.equal(Object.keys(SERVER_PACKS).length, COIN_PACKS.length);
 });
 
+test("backgrounds stay in unlock order and match their artwork", () => {
+  assert.deepEqual(BACKGROUNDS.map((item) => item.id), [
+    "daybreak", "sunset", "rain", "night", "sakura", "aurora", "desert", "cyber",
+  ]);
+  assert.deepEqual(BACKGROUNDS.map((item) => item.spriteIndex), BACKGROUNDS.map((_, index) => index));
+  for (let index = 1; index < BACKGROUNDS.length; index += 1) {
+    assert.ok(BACKGROUNDS[index].unlock >= BACKGROUNDS[index - 1].unlock);
+    assert.ok(BACKGROUNDS[index].price > BACKGROUNDS[index - 1].price);
+  }
+});
+
 test("only the first skin, crane, and background are free", () => {
   for (const catalog of [SKINS, CRANES, BACKGROUNDS]) {
     assert.equal(catalog[0].price, 0);

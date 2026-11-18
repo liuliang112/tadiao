@@ -52,7 +52,7 @@ test("a throwing sound hook does not stop the next frame", () => {
 
 test("the music loop has a beat and a melody", () => {
   const data = renderMusicBuffer();
-  assert.equal(data.length, 22050 * 8);
+  assert.equal(data.length, 176400);
   assert.ok(data.every((sample) => Number.isFinite(sample)));
   let peak = 0;
   for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]));
@@ -64,10 +64,12 @@ test("the music loop has a beat and a melody", () => {
     for (let i = from; i < to; i += 1) sum += data[i] * data[i];
     return Math.sqrt(sum / (to - from));
   };
-  const kick = windowEnergy(0.002, 0.04);
-  const between = windowEnergy(0.2, 0.04);
-  const lead = windowEnergy(0.5, 0.12);
-  assert.ok(kick > between * 1.4, `kick ${kick} should punch harder than the gap ${between}`);
-  assert.ok(lead > 0.04, `melody ${lead} should stay audible`);
-  assert.ok(windowEnergy(7.7, 0.12) < kick, "the loop ending should breathe before the next kick");
+  const note = windowEnergy(0.1, 0.2);
+  const lift = windowEnergy(5.05, 0.2);
+  assert.ok(note > 0.04, `the hook ${note} should be easy to sing`);
+  assert.ok(lift > 0.04, `the high point ${lift} should answer the hook`);
+  [0.1, 2.1, 5.1, 7.1].forEach((start) => {
+    const energy = windowEnergy(start, 0.2);
+    assert.ok(energy > 0.02, `the phrase should stay connected at ${start}s (${energy})`);
+  });
 });
