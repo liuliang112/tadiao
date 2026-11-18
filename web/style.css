@@ -228,11 +228,11 @@ canvas { display: block; width: 100%; height: 100%; }
   align-items: center;
 }
 .preview-box {
-  width: 38px;
-  height: 26px;
-  margin-top: -4px;
+  width: 34px;
+  height: 34px;
+  margin-top: 1px;
   border-radius: 2px;
-  background: center / contain no-repeat transparent;
+  background: center / 100% 100% no-repeat transparent;
   box-shadow: 0 7px 12px rgb(0 0 0 / 28%);
 }
 .preview-stack .preview-box:last-child { margin-top: 0; }
@@ -288,7 +288,7 @@ canvas { display: block; width: 100%; height: 100%; }
   background-color: transparent;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: contain;
+  background-size: 72px 72px;
 }
 .crane-swatch, .background-swatch {
   position: relative;
@@ -352,6 +352,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .background-swatch.artwork-swatch { background-position: center 72%; }
 .artwork-swatch::before, .artwork-swatch::after { display: none; }
 .product-meta { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
+.product-meta > div { min-width: 0; }
 .rank-line { display: block; margin-bottom: 2px; font-size: 9px; font-weight: 800; letter-spacing: .14em; }
 .rank-line[data-rank="低级"] { color: #8aa0a8; }
 .rank-line[data-rank="中级"] { color: #7dcea0; }
@@ -359,7 +360,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .rank-line[data-rank="顶级"] { color: #ffc857; }
 .product-meta strong { display: block; font-size: 13px; }
 .product-meta span { color: #9cb0b7; font-size: 10px; }
-.product-meta .unlock-line { display: block; margin-top: 3px; color: #6f8993; font-size: 9px; }
+.product-meta .unlock-line { display: block; margin-top: 3px; color: #d7e4ea; font-size: 10px; line-height: 1.35; }
 .price { color: #ffc857 !important; font-weight: 800; white-space: nowrap; }
 .coin-grid { display: grid; gap: 8px; }
 .coin-pack {

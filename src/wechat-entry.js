@@ -10,7 +10,7 @@ let ui;
 // 好友榜的共享画布在苹果真机上会铺满屏幕并挡住点击，先收成 1 像素。
 platform.hideSharedCanvas();
 try {
-  wx.showShareMenu({ withShareTicket: true });
+  wx.showShareMenu({ menus: ["shareAppMessage"] });
 } catch {
   // 分享菜单失败不影响开局。
 }

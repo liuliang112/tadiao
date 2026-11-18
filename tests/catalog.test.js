@@ -12,7 +12,7 @@ test("eight crane skins have unique artwork and increasing tiers", () => {
   assert.equal(new Set(CRANES.map((item) => item.spriteIndex)).size, 8);
   assert.equal(CRANES[0].price, 0);
   assert.ok(CRANES.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
-  assert.deepEqual(CRANES.map((item) => item.price), [0, 400, 1600, 2800, 4200, 5600, 6800, 8000]);
+  assert.deepEqual(CRANES.map((item) => item.price), [0, 900, 2400, 4200, 6800, 9800, 13200, 17000]);
 });
 
 test("server payment catalog matches client coin packs exactly", () => {

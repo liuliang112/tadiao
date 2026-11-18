@@ -63,6 +63,17 @@ export class WechatUI {
       this.bolts = 100;
       this.save();
     }
+    if (platform.isDeveloperPreview()) {
+      this.bestClean = Math.max(this.bestClean, 999);
+      this.bestExplore = Math.max(this.bestExplore, 999);
+      this.bolts = Math.max(this.bolts, 99999);
+      this.ownedSkins = SKINS.map((item) => item.id);
+      this.ownedCranes = CRANES.map((item) => item.id);
+      this.ownedBackgrounds = BACKGROUNDS.map((item) => item.id);
+      platform.save("bestClean", this.bestClean);
+      platform.save("bestExplore", this.bestExplore);
+      this.save();
+    }
     this.sfxOn = platform.load("sfxOn", true) !== false;
     this.musicOn = platform.load("musicOn", true) !== false;
     setSfxEnabled(this.sfxOn);
@@ -401,14 +412,12 @@ export class WechatUI {
     ctx.fillStyle = "#94a9b1";
     ctx.font = "bold 9px sans-serif";
     const owned = this.ownedFor(item);
-    const status = this.tab === "coins"
-      ? this.paymentEnabled ? `¥${item.price}` : "尚未开通"
-      : selected ? "使用中" : owned ? "已拥有" : this.price(item);
+    let status = this.price(item);
+    if (this.tab === "coins") status = this.paymentEnabled ? `¥${item.price}` : "尚未开通";
+    else if (selected) status = "使用中";
+    else if (owned) status = "已拥有";
+    else if (item.unlock > 0 && item.price > 0) status = `${item.unlock} 层 · ${item.price} 螺母`;
     ctx.fillText(status, x + 10, y + 145);
-    if (this.tab !== "coins" && !owned && item.currency === "nuts" && item.unlock > this.bestClean) {
-      ctx.fillStyle = "#f0b45c";
-      ctx.fillText(`${item.unlock} 层开放`, x + 96, y + 145);
-    }
   }
 
   drawProductArt(ctx, item, x, y, width, height) {
@@ -419,10 +428,12 @@ export class WechatUI {
     ctx.fillRect(x, y, width, height);
     if (this.tab === "skins") {
       const art = this.game.assets[`cargo${item.spriteIndex}`];
-      if (art?.width) ctx.drawImage(art, x + 42, y + 8, 72, 66);
+      const side = height;
+      const boxX = x + (width - side) / 2;
+      if (art?.width) ctx.drawImage(art, boxX, y, side, side);
       else {
         ctx.fillStyle = item.fill;
-        ctx.fillRect(x + 37, y + 18, 82, 52);
+        ctx.fillRect(boxX, y, side, side);
       }
     } else if (this.tab === "cranes") {
       const art = this.game.assets[`crane${item.spriteIndex}`];
@@ -610,8 +621,8 @@ export class WechatUI {
         this.game.continueGame();
         this.screen = "play";
       } else if (hit?.id === "share") {
-        this.platform.share(this.result?.height || 0, this.result?.zone || "工地");
-        this.showToast("已发给好友");
+        const sent = await this.platform.share(this.result?.height || 0, this.result?.zone || "工地");
+        if (sent) this.showToast("已发给好友");
       } else if (hit?.id === "retry") this.game.start();
       else if (hit?.id === "home") this.openHome();
       return;

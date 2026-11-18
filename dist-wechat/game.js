@@ -273,7 +273,7 @@
       id: "wood",
       name: "\u5DE5\u5730\u539F\u6728",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u7BB1\u9762\u4E24\u9897\u4F1A\u547C\u5438\u7684\u6263\u4EF6\u5149",
+      tagline: "\u56DB\u89D2\u91D1\u5C5E\u6263\u8F7B\u8F7B\u8F6E\u6D41\u4E00\u95EA",
       fill: "#b77b44",
       edge: "#704624",
       accent: "#e0a765",
@@ -296,8 +296,8 @@
       shape: "chest",
       spriteIndex: 2,
       currency: "nuts",
-      unlock: 6,
-      price: 160
+      unlock: 15,
+      price: 480
     },
     {
       id: "midnight",
@@ -311,8 +311,8 @@
       shape: "reinforced",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 12,
-      price: 480
+      unlock: 28,
+      price: 1200
     },
     {
       id: "gold",
@@ -326,8 +326,8 @@
       shape: "vault",
       spriteIndex: 3,
       currency: "nuts",
-      unlock: 18,
-      price: 900
+      unlock: 40,
+      price: 2200
     },
     {
       id: "glass",
@@ -341,8 +341,8 @@
       shape: "prism",
       spriteIndex: 4,
       currency: "nuts",
-      unlock: 24,
-      price: 1400
+      unlock: 52,
+      price: 3600
     },
     {
       id: "reactor",
@@ -355,8 +355,8 @@
       shape: "sprite",
       spriteIndex: 9,
       currency: "nuts",
-      unlock: 30,
-      price: 2e3
+      unlock: 66,
+      price: 5200
     },
     {
       id: "cosmos",
@@ -370,8 +370,8 @@
       shape: "pod",
       spriteIndex: 5,
       currency: "nuts",
-      unlock: 36,
-      price: 2600
+      unlock: 80,
+      price: 7e3
     },
     {
       id: "dragonRelic",
@@ -384,8 +384,8 @@
       shape: "sprite",
       spriteIndex: 8,
       currency: "nuts",
-      unlock: 44,
-      price: 3400
+      unlock: 96,
+      price: 9200
     },
     {
       id: "mech",
@@ -399,8 +399,8 @@
       shape: "capsule",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 50,
-      price: 4200
+      unlock: 112,
+      price: 11800
     },
     {
       id: "dragon",
@@ -414,8 +414,8 @@
       shape: "hex",
       spriteIndex: 7,
       currency: "nuts",
-      unlock: 58,
-      price: 5200
+      unlock: 130,
+      price: 14800
     },
     {
       id: "jadePalace",
@@ -428,8 +428,8 @@
       shape: "sprite",
       spriteIndex: 10,
       currency: "nuts",
-      unlock: 70,
-      price: 6400
+      unlock: 150,
+      price: 18e3
     },
     {
       id: "orbitalPod",
@@ -442,8 +442,8 @@
       shape: "sprite",
       spriteIndex: 11,
       currency: "nuts",
-      unlock: 80,
-      price: 7600
+      unlock: 170,
+      price: 22e3
     }
   ];
   var CRANES = [
@@ -451,7 +451,7 @@
       id: "industrial",
       name: "\u5DE5\u7A0B\u9EC4",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u5DE5\u5730\u9EC4\u6881\uFF0C\u5165\u95E8\u8FD9\u4E00\u53F0",
+      tagline: "\u5DE5\u5730\u9EC4\u6881\uFF0C\u94A2\u7F06\u4E0A\u4E00\u9053\u9EC4\u7EB9",
       fill: "#e6b83f",
       edge: "#26343a",
       accent: "#ffc857",
@@ -470,8 +470,8 @@
       accent: "#ff5d50",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 12,
-      price: 400
+      unlock: 20,
+      price: 900
     },
     {
       id: "royal",
@@ -483,8 +483,8 @@
       accent: "#ffe79a",
       spriteIndex: 3,
       currency: "nuts",
-      unlock: 24,
-      price: 1600
+      unlock: 36,
+      price: 2400
     },
     {
       id: "lunar",
@@ -496,8 +496,8 @@
       accent: "#d5dee6",
       spriteIndex: 4,
       currency: "nuts",
-      unlock: 36,
-      price: 2800
+      unlock: 52,
+      price: 4200
     },
     {
       id: "solar",
@@ -509,8 +509,8 @@
       accent: "#fff0a0",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 50,
-      price: 4200
+      unlock: 70,
+      price: 6800
     },
     {
       id: "neon",
@@ -522,8 +522,8 @@
       accent: "#9fd7ea",
       spriteIndex: 2,
       currency: "nuts",
-      unlock: 60,
-      price: 5600
+      unlock: 90,
+      price: 9800
     },
     {
       id: "skyhook",
@@ -535,8 +535,8 @@
       accent: "#c9a6e8",
       spriteIndex: 5,
       currency: "nuts",
-      unlock: 70,
-      price: 6800
+      unlock: 112,
+      price: 13200
     },
     {
       id: "imperialDragon",
@@ -548,8 +548,8 @@
       accent: "#d3a342",
       spriteIndex: 7,
       currency: "nuts",
-      unlock: 80,
-      price: 8e3
+      unlock: 140,
+      price: 17e3
     }
   ];
   var BACKGROUNDS = [
@@ -574,8 +574,8 @@
       accent: "#ffd08a",
       spriteIndex: 1,
       currency: "nuts",
-      unlock: 6,
-      price: 120
+      unlock: 12,
+      price: 360
     },
     {
       id: "rain",
@@ -586,8 +586,8 @@
       accent: "#e7eef2",
       spriteIndex: 2,
       currency: "nuts",
-      unlock: 8,
-      price: 260
+      unlock: 22,
+      price: 800
     },
     {
       id: "night",
@@ -598,8 +598,8 @@
       accent: "#8fd9ff",
       spriteIndex: 3,
       currency: "nuts",
-      unlock: 12,
-      price: 480
+      unlock: 34,
+      price: 1500
     },
     {
       id: "sakura",
@@ -610,8 +610,8 @@
       accent: "#ffd5e0",
       spriteIndex: 4,
       currency: "nuts",
-      unlock: 18,
-      price: 860
+      unlock: 48,
+      price: 2600
     },
     {
       id: "aurora",
@@ -622,8 +622,8 @@
       accent: "#77f2c7",
       spriteIndex: 5,
       currency: "nuts",
-      unlock: 24,
-      price: 1200
+      unlock: 64,
+      price: 4e3
     },
     {
       id: "desert",
@@ -634,8 +634,8 @@
       accent: "#ffe3b0",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 30,
-      price: 1680
+      unlock: 82,
+      price: 5800
     },
     {
       id: "cyber",
@@ -646,8 +646,8 @@
       accent: "#ff66c9",
       spriteIndex: 7,
       currency: "nuts",
-      unlock: 36,
-      price: 2200
+      unlock: 105,
+      price: 8e3
     }
   ];
   var COIN_PACKS = [
@@ -664,7 +664,7 @@
   var W = 390;
   var H = 693;
   var BOX = 64;
-  var BOX_H = 48;
+  var BOX_H = BOX;
   var GROUND = 590;
   var IDLE_STACK_LIFT = 56;
   var HEADER_H = 64;
@@ -1088,12 +1088,13 @@
     }
     hookPosition() {
       const angle = this.swingAngle();
+      const lift = this.chromeShift();
       const phaseVelocity = Math.PI * 2 / this.period();
       const angularVelocity = Math.cos(this.swingTime) * MAX_SWING_ANGLE * phaseVelocity;
       return {
         x: ROPE_ANCHOR_X + Math.sin(angle) * ROPE_LENGTH,
-        hookY: ROPE_ANCHOR_Y + Math.cos(angle) * ROPE_LENGTH,
-        boxY: ROPE_ANCHOR_Y + Math.cos(angle) * ROPE_LENGTH + BOX_H / 2 + 7,
+        hookY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH,
+        boxY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH + BOX_H / 2 + 7,
         velocityX: Math.cos(angle) * angularVelocity * ROPE_LENGTH * 0.82,
         velocityY: -Math.sin(angle) * angularVelocity * ROPE_LENGTH * 0.28
       };
@@ -1326,7 +1327,7 @@
       this.applyTransform();
       const chrome = this.chromeShift();
       ctx.beginPath();
-      ctx.rect(0, chrome - 4, W, H - chrome + 4);
+      ctx.rect(0, chrome - 24, W, H - chrome + 24);
       ctx.clip();
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
@@ -2628,7 +2629,7 @@
       const intro = clamp((1 - this.zoneBanner.time / this.zoneBanner.duration) / 0.16, 0, 1);
       ctx.save();
       ctx.globalAlpha = clamp(this.zoneBanner.time / 0.35, 0, 1) * intro;
-      ctx.translate(W / 2, BOOM_Y + 46);
+      ctx.translate(W / 2, BOOM_Y + this.chromeShift() + 46);
       ctx.fillStyle = "rgba(5,16,28,.88)";
       ctx.strokeStyle = "#f2d48a";
       ctx.lineWidth = 1.5;
@@ -2654,14 +2655,15 @@
       const jibRight = profile.jibRight * sourceScale;
       const boomY = profile.boomY * sourceScale;
       const scale = (JIB_RIGHT - MAST_LEFT) / Math.max(1, jibRight - mastX);
+      const lift = this.chromeShift();
       const layout = {
         scale,
         destX: MAST_LEFT - mastX * scale,
-        destY: BOOM_Y - boomY * scale,
+        destY: BOOM_Y + lift - boomY * scale,
         width,
         height,
-        jibScreenTop: BOOM_Y - profile.boomDepth * sourceScale * scale * 0.5,
-        jibScreenBottom: BOOM_Y + profile.boomDepth * sourceScale * scale * 0.5
+        jibScreenTop: BOOM_Y + lift - profile.boomDepth * sourceScale * scale * 0.5,
+        jibScreenBottom: BOOM_Y + lift + profile.boomDepth * sourceScale * scale * 0.5
       };
       layout.driverX = layout.destX + profile.driver[0] * sourceScale * scale;
       layout.driverY = layout.destY + profile.driver[1] * sourceScale * scale;
@@ -2933,6 +2935,17 @@
       pulley(14, 9, fill);
       forgedHook(5.4, edge, 2.8, "#ffc857");
     }
+    ropeColors() {
+      const id = this.craneStyle.id;
+      if (id === "blacksteel") return { line: "#1a1f28", stripe: "#c4473a" };
+      if (id === "royal") return { line: "#3a3124", stripe: "#e2c27a" };
+      if (id === "lunar") return { line: "#3e4c58", stripe: "#d5e4ee" };
+      if (id === "solar") return { line: "#5a4524", stripe: "#f0d48a" };
+      if (id === "neon") return { line: "#243044", stripe: "#7ee7e2" };
+      if (id === "skyhook") return { line: "#2c2644", stripe: "#c9a6e8" };
+      if (id === "imperialDragon") return { line: "#3a3224", stripe: "#d3a342" };
+      return { line: "#2a3338", stripe: "#e6b83f" };
+    }
     sheavePoint(layout) {
       var _a6;
       const boomBottom = (_a6 = layout == null ? void 0 : layout.jibScreenBottom) != null ? _a6 : ROPE_ANCHOR_Y;
@@ -3092,19 +3105,20 @@
       this.drawTrolley(ctx, layout);
       const space = this.height >= ALTITUDE.orbit;
       const sheave = this.sheavePoint(layout);
+      const rope = this.ropeColors();
       ctx.save();
       const highContrastBackground = ["night", "aurora", "cyber"].includes(this.backgroundStyle.id);
-      ctx.strokeStyle = space || highContrastBackground ? "#c5d0d8" : "#2a3338";
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = space || highContrastBackground ? "#c5d0d8" : rope.line;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(sheave.x, sheave.y);
       ctx.lineTo(hook.x, hook.hookY);
       ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,.28)";
-      ctx.lineWidth = 0.8;
+      ctx.strokeStyle = rope.stripe;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(sheave.x + 1, sheave.y);
-      ctx.lineTo(hook.x + 1, hook.hookY);
+      ctx.moveTo(sheave.x + 0.6, sheave.y);
+      ctx.lineTo(hook.x + 0.6, hook.hookY);
       ctx.stroke();
       ctx.translate(hook.x, hook.hookY);
       this.drawCraneHook(ctx);
@@ -3117,7 +3131,7 @@
       const craneColor = this.craneStyle.fill;
       const dark = this.craneStyle.edge;
       const mastX = MAST_LEFT + 13;
-      const boomY = BOOM_Y;
+      const boomY = BOOM_Y + this.chromeShift();
       ctx.save();
       ctx.globalAlpha = this.height >= 47 ? 0.9 : 1;
       ctx.shadowColor = "transparent";
@@ -3156,9 +3170,8 @@
         ctx.lineTo(x, boomY + 12);
         ctx.stroke();
       }
-      const lamp = 0.45 + Math.abs(Math.sin(this.worldTime * 3)) * 0.55;
       ctx.fillStyle = this.craneStyle.accent;
-      ctx.globalAlpha = lamp;
+      ctx.globalAlpha = 0.85;
       for (let x = MAST_LEFT + 58; x < JIB_RIGHT - 16; x += 76) {
         ctx.beginPath();
         ctx.arc(x, boomY, 3.2, 0, Math.PI * 2);
@@ -3274,7 +3287,7 @@
       const subtitle = this.combo >= 2 && this.feedback.key !== "risky" ? `\u7CBE\u51C6\u8FDE\u51FB \xD7 ${this.combo}` : this.mascotText || this.feedback.subtitle;
       ctx.save();
       ctx.globalAlpha = fade;
-      ctx.translate(W / 2, BOOM_Y + 42);
+      ctx.translate(W / 2, BOOM_Y + this.chromeShift() + 42);
       ctx.fillStyle = "rgba(8,23,30,.9)";
       ctx.strokeStyle = this.feedback.color;
       ctx.lineWidth = 1.5;
@@ -3301,20 +3314,9 @@
       ctx.shadowOffsetY = 5;
       const cargoArtwork = this.assets[`cargo${this.skin.spriteIndex}`];
       if (Number.isInteger(this.skin.spriteIndex) && cargoArtwork) {
-        const overlap = 3;
-        const slotW = BOX;
-        const slotH = BOX_H + overlap * 2;
-        const scale = Math.max(slotW / cargoArtwork.width, slotH / cargoArtwork.height);
-        const width = cargoArtwork.width * scale;
-        const height = cargoArtwork.height * scale;
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(-BOX / 2, -BOX_H / 2 - overlap, BOX, slotH);
-        ctx.clip();
         ctx.shadowColor = "rgba(0,0,0,.25)";
         ctx.shadowBlur = 4;
-        ctx.drawImage(cargoArtwork, -width / 2, -height / 2, width, height);
-        ctx.restore();
+        ctx.drawImage(cargoArtwork, -BOX / 2, -BOX_H / 2, BOX, BOX_H);
         this.drawSkinEffect(ctx, charged, BOX, BOX_H);
         ctx.restore();
         return;
@@ -3409,16 +3411,29 @@
       const glow = charged ? 1 : 0.72;
       ctx.save();
       ctx.shadowBlur = 0;
-      ctx.beginPath();
-      ctx.rect(-width / 2 + 10, -height / 2 + 10, width - 20, height - 16);
-      ctx.clip();
+      if (id !== "wood") {
+        ctx.beginPath();
+        ctx.rect(-width / 2 + 10, -height / 2 + 10, width - 20, height - 16);
+        ctx.clip();
+      }
       ctx.globalCompositeOperation = id === "wood" ? "source-over" : "lighter";
       if (id === "wood") {
-        ctx.fillStyle = `rgba(255,214,150,${0.35 * glow + pulse * 0.2})`;
-        ctx.beginPath();
-        ctx.arc(-8, 0, 3.2, 0, Math.PI * 2);
-        ctx.arc(8, 0, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        const insetX = width * 0.1;
+        const insetY = height * 0.14;
+        const corners = [
+          [-width / 2 + insetX, -height / 2 + insetY],
+          [width / 2 - insetX, -height / 2 + insetY],
+          [-width / 2 + insetX, height / 2 - insetY],
+          [width / 2 - insetX, height / 2 - insetY]
+        ];
+        const active = Math.floor(t * 0.6) % corners.length;
+        corners.forEach(([x, y], index) => {
+          ctx.globalAlpha = index === active ? 0.85 : 0.2;
+          ctx.fillStyle = "#f4f1ea";
+          ctx.beginPath();
+          ctx.arc(x, y, index === active ? 1.5 : 0.9, 0, Math.PI * 2);
+          ctx.fill();
+        });
       } else if (id === "festival") {
         const lamp = ctx.createRadialGradient(0, 0, 1, 0, 0, 14);
         lamp.addColorStop(0, `rgba(255,244,210,${0.9 * glow})`);
@@ -3632,10 +3647,11 @@
         const hint = `\u518D ${nextZone.from - this.height} \u5C42\u8FDB\u5165${nextZone.name}`;
         const hintWidth = ctx.measureText(hint).width + 18;
         ctx.fillStyle = "rgba(8,20,32,.72)";
-        this.roundRect(ctx, W / 2 - hintWidth / 2, BOOM_Y + 22, hintWidth, 20, 10);
+        const hintY = BOOM_Y + this.chromeShift() + 22;
+        this.roundRect(ctx, W / 2 - hintWidth / 2, hintY, hintWidth, 20, 10);
         ctx.fill();
         ctx.fillStyle = "rgba(255,255,255,.92)";
-        ctx.fillText(hint, W / 2, BOOM_Y + 36);
+        ctx.fillText(hint, W / 2, hintY + 14);
         ctx.textAlign = "left";
       }
       if (this.challenge && !this.challenge.complete && !this.zoneBanner) {
@@ -3679,6 +3695,20 @@
   }
   var platform = {
     isWeChat,
+    isDeveloperPreview() {
+      var _a6, _b, _c, _d, _e;
+      try {
+        const host = (_a6 = globalThis.location) == null ? void 0 : _a6.hostname;
+        if (host === "127.0.0.1" || host === "localhost") return true;
+      } catch (e) {
+      }
+      try {
+        const env = (_e = (_d = (_c = (_b = globalThis.wx) == null ? void 0 : _b.getAccountInfoSync) == null ? void 0 : _c.call(_b)) == null ? void 0 : _d.miniProgram) == null ? void 0 : _e.envVersion;
+        return env === "develop";
+      } catch (e) {
+        return false;
+      }
+    },
     load(key, fallback = 0) {
       try {
         if (isWeChat) {
@@ -3717,10 +3747,14 @@
       return loginPromise;
     },
     share(height, zone) {
-      if (!isWeChat) return;
-      wx.shareAppMessage({
-        title: `\u6211\u5728\u5854\u540A\u53E0\u53E0\u4E50\u53E0\u5230\u4E86${height}\u5C42\uFF0C\u5230${zone}\u4E86\uFF0C\u6765\u6BD4\u6BD4`,
-        query: "from=share"
+      if (!isWeChat) return Promise.resolve(false);
+      return new Promise((resolve) => {
+        wx.shareAppMessage({
+          title: `\u6211\u5728\u5854\u540A\u53E0\u53E0\u4E50\u53E0\u5230\u4E86${height}\u5C42\uFF0C\u5230${zone}\u4E86\uFF0C\u6765\u6BD4\u6BD4`,
+          query: "from=share",
+          success: () => resolve(true),
+          fail: () => resolve(false)
+        });
       });
     },
     hideSharedCanvas() {
@@ -3891,6 +3925,17 @@
       }
       if (this.bolts <= 0 && this.bestClean <= 0 && this.bestExplore <= 0) {
         this.bolts = 100;
+        this.save();
+      }
+      if (platform2.isDeveloperPreview()) {
+        this.bestClean = Math.max(this.bestClean, 999);
+        this.bestExplore = Math.max(this.bestExplore, 999);
+        this.bolts = Math.max(this.bolts, 99999);
+        this.ownedSkins = SKINS.map((item) => item.id);
+        this.ownedCranes = CRANES.map((item) => item.id);
+        this.ownedBackgrounds = BACKGROUNDS.map((item) => item.id);
+        platform2.save("bestClean", this.bestClean);
+        platform2.save("bestExplore", this.bestExplore);
         this.save();
       }
       this.sfxOn = platform2.load("sfxOn", true) !== false;
@@ -4204,12 +4249,12 @@
       ctx.fillStyle = "#94a9b1";
       ctx.font = "bold 9px sans-serif";
       const owned = this.ownedFor(item);
-      const status = this.tab === "coins" ? this.paymentEnabled ? `\xA5${item.price}` : "\u5C1A\u672A\u5F00\u901A" : selected ? "\u4F7F\u7528\u4E2D" : owned ? "\u5DF2\u62E5\u6709" : this.price(item);
+      let status = this.price(item);
+      if (this.tab === "coins") status = this.paymentEnabled ? `\xA5${item.price}` : "\u5C1A\u672A\u5F00\u901A";
+      else if (selected) status = "\u4F7F\u7528\u4E2D";
+      else if (owned) status = "\u5DF2\u62E5\u6709";
+      else if (item.unlock > 0 && item.price > 0) status = `${item.unlock} \u5C42 \xB7 ${item.price} \u87BA\u6BCD`;
       ctx.fillText(status, x + 10, y + 145);
-      if (this.tab !== "coins" && !owned && item.currency === "nuts" && item.unlock > this.bestClean) {
-        ctx.fillStyle = "#f0b45c";
-        ctx.fillText(`${item.unlock} \u5C42\u5F00\u653E`, x + 96, y + 145);
-      }
     }
     drawProductArt(ctx, item, x, y, width, height) {
       ctx.save();
@@ -4219,10 +4264,12 @@
       ctx.fillRect(x, y, width, height);
       if (this.tab === "skins") {
         const art = this.game.assets[`cargo${item.spriteIndex}`];
-        if (art == null ? void 0 : art.width) ctx.drawImage(art, x + 42, y + 8, 72, 66);
+        const side = height;
+        const boxX = x + (width - side) / 2;
+        if (art == null ? void 0 : art.width) ctx.drawImage(art, boxX, y, side, side);
         else {
           ctx.fillStyle = item.fill;
-          ctx.fillRect(x + 37, y + 18, 82, 52);
+          ctx.fillRect(boxX, y, side, side);
         }
       } else if (this.tab === "cranes") {
         const art = this.game.assets[`crane${item.spriteIndex}`];
@@ -4406,8 +4453,8 @@
           this.game.continueGame();
           this.screen = "play";
         } else if ((hit == null ? void 0 : hit.id) === "share") {
-          this.platform.share(((_b = this.result) == null ? void 0 : _b.height) || 0, ((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730");
-          this.showToast("\u5DF2\u53D1\u7ED9\u597D\u53CB");
+          const sent = await this.platform.share(((_b = this.result) == null ? void 0 : _b.height) || 0, ((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730");
+          if (sent) this.showToast("\u5DF2\u53D1\u7ED9\u597D\u53CB");
         } else if ((hit == null ? void 0 : hit.id) === "retry") this.game.start();
         else if ((hit == null ? void 0 : hit.id) === "home") this.openHome();
         return;
@@ -4474,7 +4521,7 @@
   var ui;
   platform.hideSharedCanvas();
   try {
-    wx.showShareMenu({ withShareTicket: true });
+    wx.showShareMenu({ menus: ["shareAppMessage"] });
   } catch (e) {
   }
   wx.onShareAppMessage(() => ({

@@ -68,6 +68,20 @@ if (!Array.isArray(ownedBackgrounds)) ownedBackgrounds = ["daybreak"];
 if (!BACKGROUNDS.some((item) => item.id === equippedBackground)) equippedBackground = "daybreak";
 ownedBackgrounds = ownedBackgrounds.filter((id) => BACKGROUNDS.some((item) => item.id === id));
 if (!ownedBackgrounds.includes("daybreak")) ownedBackgrounds.unshift("daybreak");
+if (platform.isDeveloperPreview()) {
+  bestClean = Math.max(bestClean, 999);
+  bestExplore = Math.max(bestExplore, 999);
+  bolts = Math.max(bolts, 99999);
+  ownedSkins = SKINS.map((item) => item.id);
+  ownedCranes = CRANES.map((item) => item.id);
+  ownedBackgrounds = BACKGROUNDS.map((item) => item.id);
+  platform.save("bestClean", bestClean);
+  platform.save("bestExplore", bestExplore);
+  platform.save("bolts", bolts);
+  platform.save("ownedSkins", ownedSkins);
+  platform.save("ownedCranes", ownedCranes);
+  platform.save("ownedBackgrounds", ownedBackgrounds);
+}
 platform.save("equippedBackground", equippedBackground);
 platform.save("ownedBackgrounds", ownedBackgrounds);
 
@@ -254,15 +268,14 @@ function priceText(item) {
 
 function productStatus(item, owned, equipped) {
   if (owned) return equipped ? "使用中" : "已拥有";
-  if (bestClean < item.unlock) return "未解锁";
   return priceText(item);
 }
 
 function unlockText(item, owned) {
   if (owned) return "已拥有";
-  if (item.price === 0) return "免费使用";
-  if (item.unlock > 0 && bestClean < item.unlock) return `打到第 ${item.unlock} 层后，用螺母兑换`;
-  return `螺母兑换 · ${priceText(item)}`;
+  if (item.price === 0) return "免费";
+  if (item.unlock > 0) return `${item.unlock} 层解锁 · ${item.price} 螺母`;
+  return `${item.price} 螺母`;
 }
 
 function spendFor(item) {
@@ -317,7 +330,7 @@ function renderSkins() {
     const card = document.createElement("button");
     const owned = ownedSkins.includes(skin.id);
     const spriteStyle = Number.isInteger(skin.spriteIndex) && game.assets[`cargo${skin.spriteIndex}`]
-      ? `background-image:url(${cargoArtworkUrl(skin.spriteIndex)});background-size:contain;background-position:center;background-repeat:no-repeat;border-color:transparent`
+      ? `background-image:url(${cargoArtworkUrl(skin.spriteIndex)});background-position:center;background-repeat:no-repeat;border-color:transparent`
       : `--fill:${skin.fill};--edge:${skin.edge}`;
     card.className = `product-card${equippedSkin === skin.id ? " selected" : ""}`;
     card.innerHTML = `

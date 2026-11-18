@@ -3,7 +3,7 @@ import { BACKGROUNDS, backgroundById, craneById, skinById } from "./catalog.js";
 const W = 390;
 const H = 693;
 const BOX = 64;
-const BOX_H = 48;
+const BOX_H = BOX;
 const GROUND = 590;
 const IDLE_STACK_LIFT = 56;
 const HEADER_H = 64;
@@ -445,12 +445,13 @@ export class StackGame {
 
   hookPosition() {
     const angle = this.swingAngle();
+    const lift = this.chromeShift();
     const phaseVelocity = (Math.PI * 2) / this.period();
     const angularVelocity = Math.cos(this.swingTime) * MAX_SWING_ANGLE * phaseVelocity;
     return {
       x: ROPE_ANCHOR_X + Math.sin(angle) * ROPE_LENGTH,
-      hookY: ROPE_ANCHOR_Y + Math.cos(angle) * ROPE_LENGTH,
-      boxY: ROPE_ANCHOR_Y + Math.cos(angle) * ROPE_LENGTH + BOX_H / 2 + 7,
+      hookY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH,
+      boxY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH + BOX_H / 2 + 7,
       velocityX: Math.cos(angle) * angularVelocity * ROPE_LENGTH * 0.82,
       velocityY: -Math.sin(angle) * angularVelocity * ROPE_LENGTH * 0.28,
     };
@@ -712,7 +713,7 @@ export class StackGame {
     this.applyTransform();
     const chrome = this.chromeShift();
     ctx.beginPath();
-    ctx.rect(0, chrome - 4, W, H - chrome + 4);
+    ctx.rect(0, chrome - 24, W, H - chrome + 24);
     ctx.clip();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
@@ -2064,7 +2065,7 @@ export class StackGame {
     const intro = clamp((1 - this.zoneBanner.time / this.zoneBanner.duration) / 0.16, 0, 1);
     ctx.save();
     ctx.globalAlpha = clamp(this.zoneBanner.time / 0.35, 0, 1) * intro;
-    ctx.translate(W / 2, BOOM_Y + 46);
+    ctx.translate(W / 2, BOOM_Y + this.chromeShift() + 46);
     ctx.fillStyle = "rgba(5,16,28,.88)";
     ctx.strokeStyle = "#f2d48a";
     ctx.lineWidth = 1.5;
@@ -2091,14 +2092,15 @@ export class StackGame {
     const jibRight = profile.jibRight * sourceScale;
     const boomY = profile.boomY * sourceScale;
     const scale = (JIB_RIGHT - MAST_LEFT) / Math.max(1, jibRight - mastX);
+    const lift = this.chromeShift();
     const layout = {
       scale,
       destX: MAST_LEFT - mastX * scale,
-      destY: BOOM_Y - boomY * scale,
+      destY: BOOM_Y + lift - boomY * scale,
       width,
       height,
-      jibScreenTop: BOOM_Y - profile.boomDepth * sourceScale * scale * 0.5,
-      jibScreenBottom: BOOM_Y + profile.boomDepth * sourceScale * scale * 0.5,
+      jibScreenTop: BOOM_Y + lift - profile.boomDepth * sourceScale * scale * 0.5,
+      jibScreenBottom: BOOM_Y + lift + profile.boomDepth * sourceScale * scale * 0.5,
     };
     layout.driverX = layout.destX + profile.driver[0] * sourceScale * scale;
     layout.driverY = layout.destY + profile.driver[1] * sourceScale * scale;
@@ -2381,6 +2383,18 @@ export class StackGame {
     forgedHook(5.4, edge, 2.8, "#ffc857");
   }
 
+  ropeColors() {
+    const id = this.craneStyle.id;
+    if (id === "blacksteel") return { line: "#1a1f28", stripe: "#c4473a" };
+    if (id === "royal") return { line: "#3a3124", stripe: "#e2c27a" };
+    if (id === "lunar") return { line: "#3e4c58", stripe: "#d5e4ee" };
+    if (id === "solar") return { line: "#5a4524", stripe: "#f0d48a" };
+    if (id === "neon") return { line: "#243044", stripe: "#7ee7e2" };
+    if (id === "skyhook") return { line: "#2c2644", stripe: "#c9a6e8" };
+    if (id === "imperialDragon") return { line: "#3a3224", stripe: "#d3a342" };
+    return { line: "#2a3338", stripe: "#e6b83f" };
+  }
+
   sheavePoint(layout) {
     const boomBottom = layout?.jibScreenBottom ?? ROPE_ANCHOR_Y;
     return { x: ROPE_ANCHOR_X, y: boomBottom + 7 };
@@ -2547,19 +2561,20 @@ export class StackGame {
 
     const space = this.height >= ALTITUDE.orbit;
     const sheave = this.sheavePoint(layout);
+    const rope = this.ropeColors();
     ctx.save();
     const highContrastBackground = ["night", "aurora", "cyber"].includes(this.backgroundStyle.id);
-    ctx.strokeStyle = space || highContrastBackground ? "#c5d0d8" : "#2a3338";
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = space || highContrastBackground ? "#c5d0d8" : rope.line;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(sheave.x, sheave.y);
     ctx.lineTo(hook.x, hook.hookY);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.28)";
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = rope.stripe;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(sheave.x + 1, sheave.y);
-    ctx.lineTo(hook.x + 1, hook.hookY);
+    ctx.moveTo(sheave.x + 0.6, sheave.y);
+    ctx.lineTo(hook.x + 0.6, hook.hookY);
     ctx.stroke();
     ctx.translate(hook.x, hook.hookY);
     this.drawCraneHook(ctx);
@@ -2574,7 +2589,7 @@ export class StackGame {
     const craneColor = this.craneStyle.fill;
     const dark = this.craneStyle.edge;
     const mastX = MAST_LEFT + 13;
-    const boomY = BOOM_Y;
+    const boomY = BOOM_Y + this.chromeShift();
     ctx.save();
     ctx.globalAlpha = this.height >= 47 ? 0.9 : 1;
     ctx.shadowColor = "transparent";
@@ -2613,9 +2628,8 @@ export class StackGame {
       ctx.lineTo(x, boomY + 12);
       ctx.stroke();
     }
-    const lamp = 0.45 + Math.abs(Math.sin(this.worldTime * 3)) * 0.55;
     ctx.fillStyle = this.craneStyle.accent;
-    ctx.globalAlpha = lamp;
+    ctx.globalAlpha = 0.85;
     for (let x = MAST_LEFT + 58; x < JIB_RIGHT - 16; x += 76) {
       ctx.beginPath();
       ctx.arc(x, boomY, 3.2, 0, Math.PI * 2);
@@ -2742,7 +2756,7 @@ export class StackGame {
       : (this.mascotText || this.feedback.subtitle);
     ctx.save();
     ctx.globalAlpha = fade;
-    ctx.translate(W / 2, BOOM_Y + 42);
+    ctx.translate(W / 2, BOOM_Y + this.chromeShift() + 42);
     ctx.fillStyle = "rgba(8,23,30,.9)";
     ctx.strokeStyle = this.feedback.color;
     ctx.lineWidth = 1.5;
@@ -2772,20 +2786,9 @@ export class StackGame {
     ctx.shadowOffsetY = 5;
     const cargoArtwork = this.assets[`cargo${this.skin.spriteIndex}`];
     if (Number.isInteger(this.skin.spriteIndex) && cargoArtwork) {
-      const overlap = 3;
-      const slotW = BOX;
-      const slotH = BOX_H + overlap * 2;
-      const scale = Math.max(slotW / cargoArtwork.width, slotH / cargoArtwork.height);
-      const width = cargoArtwork.width * scale;
-      const height = cargoArtwork.height * scale;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(-BOX / 2, -BOX_H / 2 - overlap, BOX, slotH);
-      ctx.clip();
       ctx.shadowColor = "rgba(0,0,0,.25)";
       ctx.shadowBlur = 4;
-      ctx.drawImage(cargoArtwork, -width / 2, -height / 2, width, height);
-      ctx.restore();
+      ctx.drawImage(cargoArtwork, -BOX / 2, -BOX_H / 2, BOX, BOX_H);
       this.drawSkinEffect(ctx, charged, BOX, BOX_H);
       ctx.restore();
       return;
@@ -2881,16 +2884,29 @@ export class StackGame {
     const glow = charged ? 1 : 0.72;
     ctx.save();
     ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.rect(-width / 2 + 10, -height / 2 + 10, width - 20, height - 16);
-    ctx.clip();
+    if (id !== "wood") {
+      ctx.beginPath();
+      ctx.rect(-width / 2 + 10, -height / 2 + 10, width - 20, height - 16);
+      ctx.clip();
+    }
     ctx.globalCompositeOperation = id === "wood" ? "source-over" : "lighter";
     if (id === "wood") {
-      ctx.fillStyle = `rgba(255,214,150,${0.35 * glow + pulse * 0.2})`;
-      ctx.beginPath();
-      ctx.arc(-8, 0, 3.2, 0, Math.PI * 2);
-      ctx.arc(8, 0, 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      const insetX = width * 0.1;
+      const insetY = height * 0.14;
+      const corners = [
+        [-width / 2 + insetX, -height / 2 + insetY],
+        [width / 2 - insetX, -height / 2 + insetY],
+        [-width / 2 + insetX, height / 2 - insetY],
+        [width / 2 - insetX, height / 2 - insetY],
+      ];
+      const active = Math.floor(t * 0.6) % corners.length;
+      corners.forEach(([x, y], index) => {
+        ctx.globalAlpha = index === active ? 0.85 : 0.2;
+        ctx.fillStyle = "#f4f1ea";
+        ctx.beginPath();
+        ctx.arc(x, y, index === active ? 1.5 : 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      });
     } else if (id === "festival") {
       const lamp = ctx.createRadialGradient(0, 0, 1, 0, 0, 14);
       lamp.addColorStop(0, `rgba(255,244,210,${0.9 * glow})`);
@@ -3108,10 +3124,11 @@ export class StackGame {
       const hint = `再 ${nextZone.from - this.height} 层进入${nextZone.name}`;
       const hintWidth = ctx.measureText(hint).width + 18;
       ctx.fillStyle = "rgba(8,20,32,.72)";
-      this.roundRect(ctx, W / 2 - hintWidth / 2, BOOM_Y + 22, hintWidth, 20, 10);
+      const hintY = BOOM_Y + this.chromeShift() + 22;
+      this.roundRect(ctx, W / 2 - hintWidth / 2, hintY, hintWidth, 20, 10);
       ctx.fill();
       ctx.fillStyle = "rgba(255,255,255,.92)";
-      ctx.fillText(hint, W / 2, BOOM_Y + 36);
+      ctx.fillText(hint, W / 2, hintY + 14);
       ctx.textAlign = "left";
     }
 

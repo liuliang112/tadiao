@@ -11,6 +11,21 @@ function callFunction() {
 export const platform = {
   isWeChat,
 
+  isDeveloperPreview() {
+    try {
+      const host = globalThis.location?.hostname;
+      if (host === "127.0.0.1" || host === "localhost") return true;
+    } catch {
+      // 没有页面地址时按正式环境处理。
+    }
+    try {
+      const env = globalThis.wx?.getAccountInfoSync?.()?.miniProgram?.envVersion;
+      return env === "develop";
+    } catch {
+      return false;
+    }
+  },
+
   load(key, fallback = 0) {
     try {
       if (isWeChat) {
@@ -53,10 +68,14 @@ export const platform = {
   },
 
   share(height, zone) {
-    if (!isWeChat) return;
-    wx.shareAppMessage({
-      title: `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`,
-      query: "from=share",
+    if (!isWeChat) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      wx.shareAppMessage({
+        title: `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`,
+        query: "from=share",
+        success: () => resolve(true),
+        fail: () => resolve(false),
+      });
     });
   },
 

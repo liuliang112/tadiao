@@ -9,6 +9,18 @@ test("the score bar moves up to the capsule and stays on screen", () => {
   assert.equal(topChromeShift(155, 400), 0);
 });
 
+test("the crane hook rises with the top gap and keeps the rope length", () => {
+  const game = Object.create(StackGame.prototype);
+  game.swingTime = 0;
+  game.height = 0;
+  game.chromeShift = () => 0;
+  const parked = game.hookPosition();
+  game.chromeShift = () => -64;
+  const raised = game.hookPosition();
+  assert.equal(raised.hookY, parked.hookY - 64);
+  assert.equal(raised.x, parked.x);
+});
+
 test("the box still drops when the sound effect throws", () => {
   const game = Object.create(StackGame.prototype);
   Object.assign(game, {
