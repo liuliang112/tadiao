@@ -1,9 +1,6 @@
 const RATE = 22050;
-const LOOP_SAMPLES = 176400;
-const LOOP = LOOP_SAMPLES / RATE;
 
 let audioContext;
-let musicGain;
 let musicSource = null;
 let musicPlaying = false;
 let wantMusic = false;
@@ -11,8 +8,8 @@ let sfxEnabled = true;
 let musicEnabled = true;
 let priming = false;
 let musicReady = false;
-let musicData = null;
-const MUSIC_LEVEL = 0.16;
+let duckTimer = null;
+const MUSIC_LEVEL = 0.42;
 const sfx = {};
 
 function createContext() {
@@ -61,25 +58,29 @@ function normalize(data) {
   }
 }
 
-const MELODY = [329.63, 392, 440, 392, 329.63, 293.66, 261.63, 293.66, 392, 440, 523.25, 440, 392, 329.63, 293.66, 261.63];
-
-function addTone(data, from, to, start, duration, frequency, amplitude) {
-  const begin = Math.max(from, Math.floor(start * RATE));
-  const end = Math.min(to, Math.floor((start + duration) * RATE));
-  for (let i = begin; i < end; i += 1) {
-    const time = i / RATE - start;
-    const attack = Math.min(1, time / 0.03);
-    const release = Math.exp(-time * 3.1);
-    data[i] += Math.sin(Math.PI * 2 * frequency * time) * amplitude * attack * release;
+function ensureMusic() {
+  if (musicSource) return musicSource;
+  try {
+    const createInner = globalThis.wx?.createInnerAudioContext;
+    if (typeof createInner === "function") {
+      const audio = createInner();
+      audio.src = "audio/bgm.m4a";
+      audio.loop = true;
+      audio.volume = MUSIC_LEVEL;
+      musicSource = audio;
+      return audio;
+    }
+    if (typeof Audio === "function") {
+      const audio = new Audio("/audio/bgm.m4a");
+      audio.loop = true;
+      audio.volume = MUSIC_LEVEL;
+      musicSource = audio;
+      return audio;
+    }
+  } catch (error) {
+    console.error(error);
   }
-}
-
-function mixMusic(data, from, to) {
-  for (let i = from; i < to; i += 1) data[i] = 0;
-  MELODY.forEach((frequency, index) => {
-    addTone(data, from, to, index * 0.5, 0.42, frequency, 0.22);
-    if (index % 2 === 0) addTone(data, from, to, index * 0.5, 0.46, 130.81, 0.12);
-  });
+  return null;
 }
 
 function toneBuffer(duration, writer) {
@@ -136,33 +137,6 @@ function buildSfx() {
   });
 }
 
-export function renderMusicBuffer() {
-  const data = new Float32Array(Math.floor(RATE * LOOP));
-  mixMusic(data, 0, data.length);
-  normalize(data);
-  return data;
-}
-
-function pump() {
-  if (!musicData) {
-    musicData = new Float32Array(Math.floor(RATE * LOOP));
-    musicData._cursor = 0;
-  }
-  const from = musicData._cursor || 0;
-  const to = Math.min(musicData.length, from + 3072);
-  mixMusic(musicData, from, to);
-  musicData._cursor = to;
-  if (to < musicData.length) {
-    setTimeout(pump, 0);
-    return;
-  }
-  delete musicData._cursor;
-  normalize(musicData);
-  musicReady = true;
-  priming = false;
-  if (wantMusic) startMusic();
-}
-
 export function primeAudio() {
   if (priming || musicReady) return;
   priming = true;
@@ -172,7 +146,9 @@ export function primeAudio() {
     } catch (error) {
       console.error(error);
     }
-    pump();
+    musicReady = true;
+    priming = false;
+    if (wantMusic) startMusic();
   }, 0);
 }
 
@@ -234,11 +210,11 @@ export function setMusicEnabled(enabled) {
 
 function stopMusic() {
   wantMusic = false;
-  const source = musicSource;
-  musicSource = null;
   musicPlaying = false;
+  clearTimeout(duckTimer);
+  duckTimer = null;
   try {
-    source?.stop?.();
+    musicSource?.pause?.();
   } catch {
     // 已经停过时忽略。
   }
@@ -250,19 +226,15 @@ export function startMusic() {
     return;
   }
   wantMusic = true;
-  const ctx = unlock();
-  if (!ctx || musicPlaying || !musicReady) return;
+  unlock();
+  const audio = ensureMusic();
+  if (!audio || musicPlaying) return;
   try {
-    const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
-    const source = ctx.createBufferSource();
-    musicGain = ctx.createGain();
-    source.buffer = makeBuffer(ctx, musicData);
-    source.loop = true;
-    musicSource = source;
-    musicGain.gain.setValueAtTime(MUSIC_LEVEL, now);
-    source.connect(musicGain);
-    musicGain.connect(ctx.destination);
-    source.start(now);
+    audio.volume = MUSIC_LEVEL;
+    const played = audio.play?.();
+    played?.catch?.(() => {
+      musicPlaying = false;
+    });
     musicPlaying = true;
   } catch (error) {
     console.error(error);
@@ -271,16 +243,21 @@ export function startMusic() {
 }
 
 function duckMusic(recover = 0.62) {
-  const ctx = audioContext;
-  if (!ctx || !musicGain?.gain) return;
+  const audio = musicSource;
+  if (!audio) return;
   try {
-    const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
-    musicGain.gain.cancelScheduledValues?.(now);
-    musicGain.gain.setValueAtTime(0.03, now);
-    musicGain.gain.linearRampToValueAtTime?.(MUSIC_LEVEL, now + recover);
+    audio.volume = 0.08;
   } catch {
-    // 音量包络失败不影响结算。
+    return;
   }
+  clearTimeout(duckTimer);
+  duckTimer = setTimeout(() => {
+    try {
+      if (musicSource && musicEnabled) musicSource.volume = MUSIC_LEVEL;
+    } catch {
+      // 音量恢复失败不影响结算。
+    }
+  }, recover * 1000);
 }
 
 export function playDrop() {

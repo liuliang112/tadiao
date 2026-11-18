@@ -64,6 +64,8 @@ await writeFile(`${outdir}/project.config.json`, JSON.stringify({
 
 await cp("wechat/open-data/index.js", `${outdir}/open-data/index.js`);
 await cp("cloudfunctions", `${outdir}/cloudfunctions`, { recursive: true });
+await mkdir(`${outdir}/audio`, { recursive: true });
+await cp("public/audio/bgm.m4a", `${outdir}/audio/bgm.m4a`);
 await packArtwork(outdir);
 console.log(`微信小游戏构建完成：${outdir}`);
 

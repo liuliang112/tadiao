@@ -1,10 +1,7 @@
 (() => {
   // src/audio.js
   var RATE = 22050;
-  var LOOP_SAMPLES = 176400;
-  var LOOP = LOOP_SAMPLES / RATE;
   var audioContext;
-  var musicGain;
   var musicSource = null;
   var musicPlaying = false;
   var wantMusic = false;
@@ -12,8 +9,8 @@
   var musicEnabled = true;
   var priming = false;
   var musicReady = false;
-  var musicData = null;
-  var MUSIC_LEVEL = 0.16;
+  var duckTimer = null;
+  var MUSIC_LEVEL = 0.42;
   var sfx = {};
   function createContext() {
     var _a6;
@@ -58,23 +55,30 @@
       data[i] *= gain * edge;
     }
   }
-  var MELODY = [329.63, 392, 440, 392, 329.63, 293.66, 261.63, 293.66, 392, 440, 523.25, 440, 392, 329.63, 293.66, 261.63];
-  function addTone(data, from, to, start, duration, frequency, amplitude) {
-    const begin = Math.max(from, Math.floor(start * RATE));
-    const end = Math.min(to, Math.floor((start + duration) * RATE));
-    for (let i = begin; i < end; i += 1) {
-      const time = i / RATE - start;
-      const attack = Math.min(1, time / 0.03);
-      const release = Math.exp(-time * 3.1);
-      data[i] += Math.sin(Math.PI * 2 * frequency * time) * amplitude * attack * release;
+  function ensureMusic() {
+    var _a6;
+    if (musicSource) return musicSource;
+    try {
+      const createInner = (_a6 = globalThis.wx) == null ? void 0 : _a6.createInnerAudioContext;
+      if (typeof createInner === "function") {
+        const audio = createInner();
+        audio.src = "audio/bgm.m4a";
+        audio.loop = true;
+        audio.volume = MUSIC_LEVEL;
+        musicSource = audio;
+        return audio;
+      }
+      if (typeof Audio === "function") {
+        const audio = new Audio("/audio/bgm.m4a");
+        audio.loop = true;
+        audio.volume = MUSIC_LEVEL;
+        musicSource = audio;
+        return audio;
+      }
+    } catch (error) {
+      console.error(error);
     }
-  }
-  function mixMusic(data, from, to) {
-    for (let i = from; i < to; i += 1) data[i] = 0;
-    MELODY.forEach((frequency, index) => {
-      addTone(data, from, to, index * 0.5, 0.42, frequency, 0.22);
-      if (index % 2 === 0) addTone(data, from, to, index * 0.5, 0.46, 130.81, 0.12);
-    });
+    return null;
   }
   function toneBuffer(duration, writer) {
     const data = new Float32Array(Math.floor(RATE * duration));
@@ -127,25 +131,6 @@
       return hit + metal + sub;
     });
   }
-  function pump() {
-    if (!musicData) {
-      musicData = new Float32Array(Math.floor(RATE * LOOP));
-      musicData._cursor = 0;
-    }
-    const from = musicData._cursor || 0;
-    const to = Math.min(musicData.length, from + 3072);
-    mixMusic(musicData, from, to);
-    musicData._cursor = to;
-    if (to < musicData.length) {
-      setTimeout(pump, 0);
-      return;
-    }
-    delete musicData._cursor;
-    normalize(musicData);
-    musicReady = true;
-    priming = false;
-    if (wantMusic) startMusic();
-  }
   function primeAudio() {
     if (priming || musicReady) return;
     priming = true;
@@ -155,7 +140,9 @@
       } catch (error) {
         console.error(error);
       }
-      pump();
+      musicReady = true;
+      priming = false;
+      if (wantMusic) startMusic();
     }, 0);
   }
   function makeBuffer(ctx, data) {
@@ -212,33 +199,30 @@
   function stopMusic() {
     var _a6;
     wantMusic = false;
-    const source = musicSource;
-    musicSource = null;
     musicPlaying = false;
+    clearTimeout(duckTimer);
+    duckTimer = null;
     try {
-      (_a6 = source == null ? void 0 : source.stop) == null ? void 0 : _a6.call(source);
+      (_a6 = musicSource == null ? void 0 : musicSource.pause) == null ? void 0 : _a6.call(musicSource);
     } catch (e) {
     }
   }
   function startMusic() {
+    var _a6, _b;
     if (!musicEnabled) {
       wantMusic = false;
       return;
     }
     wantMusic = true;
-    const ctx = unlock();
-    if (!ctx || musicPlaying || !musicReady) return;
+    unlock();
+    const audio = ensureMusic();
+    if (!audio || musicPlaying) return;
     try {
-      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
-      const source = ctx.createBufferSource();
-      musicGain = ctx.createGain();
-      source.buffer = makeBuffer(ctx, musicData);
-      source.loop = true;
-      musicSource = source;
-      musicGain.gain.setValueAtTime(MUSIC_LEVEL, now);
-      source.connect(musicGain);
-      musicGain.connect(ctx.destination);
-      source.start(now);
+      audio.volume = MUSIC_LEVEL;
+      const played = (_a6 = audio.play) == null ? void 0 : _a6.call(audio);
+      (_b = played == null ? void 0 : played.catch) == null ? void 0 : _b.call(played, () => {
+        musicPlaying = false;
+      });
       musicPlaying = true;
     } catch (error) {
       console.error(error);
@@ -246,16 +230,20 @@
     }
   }
   function duckMusic(recover = 0.62) {
-    var _a6, _b, _c, _d;
-    const ctx = audioContext;
-    if (!ctx || !(musicGain == null ? void 0 : musicGain.gain)) return;
+    const audio = musicSource;
+    if (!audio) return;
     try {
-      const now = Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
-      (_b = (_a6 = musicGain.gain).cancelScheduledValues) == null ? void 0 : _b.call(_a6, now);
-      musicGain.gain.setValueAtTime(0.03, now);
-      (_d = (_c = musicGain.gain).linearRampToValueAtTime) == null ? void 0 : _d.call(_c, MUSIC_LEVEL, now + recover);
+      audio.volume = 0.08;
     } catch (e) {
+      return;
     }
+    clearTimeout(duckTimer);
+    duckTimer = setTimeout(() => {
+      try {
+        if (musicSource && musicEnabled) musicSource.volume = MUSIC_LEVEL;
+      } catch (e) {
+      }
+    }, recover * 1e3);
   }
   function playDrop() {
     if (!sfxEnabled) return;
