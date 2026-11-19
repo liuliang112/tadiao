@@ -221,15 +221,15 @@ canvas { display: block; width: 100%; height: 100%; }
 .preview-stack {
   position: absolute;
   right: 18px;
-  bottom: 8px;
+  bottom: 22px;
   z-index: 2;
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
 }
 .preview-box {
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
   margin-top: 1px;
   border-radius: 2px;
   background: center / 100% 100% no-repeat transparent;

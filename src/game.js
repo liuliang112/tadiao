@@ -16,7 +16,7 @@ const MAST_LEFT = 6;
 const JIB_RIGHT = Math.round(ROPE_ANCHOR_X + Math.sin(MAX_SWING_ANGLE) * ROPE_LENGTH + 46);
 const CARGO_ART = [
   "wood", "neon", "rescue", "gold", "glass", "orbital",
-  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
+  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
 ];
 const CRANE_ART = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
 const CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
@@ -118,7 +118,7 @@ export class StackGame {
           : null;
     if (!makeImage) return;
     const artwork = [
-      ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png`]),
+      ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png${name === "frost" ? "?v=ice4" : ""}`]),
       ...CRANE_ART.map((name, index) => [`crane${index}`, `/art/crane-${name}.png?v=tier5`]),
       ...BACKGROUND_ART.map((name, index) => [`background${index}`, `/art/background-${name}.jpg`]),
       ["trafficBird", "/art/traffic-bird.png?v=2"],
@@ -246,6 +246,10 @@ export class StackGame {
     this.challenge = null;
     this.celebrationAnimal = "magpie";
     this.mascotText = "";
+    this.craneFx = null;
+    this.landingText = "";
+    this.landingTextTime = 0;
+    this.frostShield = 0;
     this.demoMode = false;
     this.demoTimer = 0.5;
     this.buildStarfield();
@@ -473,6 +477,12 @@ export class StackGame {
 
   update(dt) {
     this.worldTime += dt;
+    if (this.craneFx) {
+      this.craneFx.life -= dt;
+      if (this.craneFx.life <= 0) this.craneFx = null;
+    }
+    if (this.landingTextTime > 0) this.landingTextTime = Math.max(0, this.landingTextTime - dt);
+    if (this.frostShield > 0) this.frostShield = Math.max(0, this.frostShield - dt);
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.updateTower(dt);
     this.updateCamera(dt);
@@ -559,6 +569,7 @@ export class StackGame {
     const ratio = Math.abs(offset) / BOX;
 
     if (ratio > (this.height > 0 && this.height < 3 ? 0.58 : 0.45)) {
+      this.craneFx = { mode: "break", life: 0.42, x: box.x, y: box.y };
       this.dropBox = null;
       this.gameOver("没接住");
       return;
@@ -568,6 +579,13 @@ export class StackGame {
     if (ratio <= 0.08) box.x = topX;
     const localX = box.x + this.cameraX - W / 2 - Math.sin(this.angle) * this.blocks.length * BOX_H;
     this.blocks.push({ x: localX, level: this.blocks.length, material: box.material });
+    this.craneFx = {
+      mode: "hit",
+      life: 1,
+      x: box.x,
+      y: box.y,
+    };
+    if (this.skin.id === "frost") this.frostShield = 0.72;
     this.height += 1;
     if (!this.assisted) this.cleanHeight = this.height;
     this.dropBox = null;
@@ -629,10 +647,9 @@ export class StackGame {
     } else {
       rating = { key: "risky", title: "险住了", subtitle: "下一箱把重心拉回来", color: "#ff9b63" };
     }
-    const showFeedback = rating.key === "risky"
-      || (rating.key === "perfect" && (this.combo <= 1 || this.combo % 5 === 0))
-      || this.combo === 3;
-    this.feedback = showFeedback
+    this.landingText = ratio <= 0.03 ? "Perfect" : ratio <= 0.08 ? "Great" : ratio <= 0.2 ? "Good" : "";
+    this.landingTextTime = this.landingText ? 0.8 : 0;
+    this.feedback = rating.key === "risky"
       ? { ...rating, time: 1.05, duration: 1.05, x: this.towerTopX(), y: this.towerTopScreenY() }
       : null;
     if (rating.key === "perfect") this.mascotText = "像尺子量过一样";
@@ -729,6 +746,11 @@ export class StackGame {
     this.drawTower(ctx);
     this.drawCelebration(ctx);
     if (this.dropBox) this.drawBox(ctx, this.dropBox.x, this.dropBox.y, this.dropBox.material);
+    this.drawCraneAim(ctx);
+    this.drawFrostAim(ctx);
+    this.drawCraneFx(ctx);
+    this.drawFrostShield(ctx);
+    this.drawLandingWord(ctx);
     this.drawHud(ctx);
     this.drawArrival(ctx);
     this.drawZoneBanner(ctx);
@@ -2549,6 +2571,200 @@ export class StackGame {
     ctx.restore();
   }
 
+  drawCraneIdle(ctx, sheave, hook) {
+    if (this.state !== "idle") return;
+    const stripe = this.ropeColors().stripe;
+    const travel = (this.worldTime * 0.14) % 1;
+    const span = 0.08;
+    const end = Math.min(1, travel + span);
+    ctx.save();
+    ctx.strokeStyle = stripe;
+    ctx.globalAlpha = 0.34;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(
+      sheave.x + (hook.x - sheave.x) * travel,
+      sheave.y + (hook.hookY - sheave.y) * travel,
+    );
+    ctx.lineTo(
+      sheave.x + (hook.x - sheave.x) * end,
+      sheave.y + (hook.hookY - sheave.y) * end,
+    );
+    ctx.stroke();
+    for (let i = 0; i < 3; i += 1) {
+      const angle = this.worldTime * 0.32 + i * 2.1;
+      ctx.globalAlpha = 0.26;
+      ctx.fillStyle = stripe;
+      ctx.beginPath();
+      ctx.arc(
+        sheave.x + Math.cos(angle) * (14 + i * 8),
+        sheave.y - 8 + Math.sin(angle) * 5,
+        1.3,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  aimBox() {
+    if (this.state === "swing") {
+      const hook = this.hookPosition();
+      return { x: hook.x, y: hook.boxY };
+    }
+    if (this.state === "falling" && this.dropBox) return this.dropBox;
+    return null;
+  }
+
+  strokeAimCorners(ctx, reach, arm) {
+    ctx.beginPath();
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
+      ctx.moveTo(sx * reach, sy * (reach - arm));
+      ctx.lineTo(sx * reach, sy * reach);
+      ctx.lineTo(sx * (reach - arm), sy * reach);
+    });
+    ctx.stroke();
+  }
+
+  drawFrostAim(ctx) {
+    if (this.skin.id !== "frost") return;
+    const box = this.aimBox();
+    if (!box) return;
+    const landX = this.towerTopX();
+    const landY = this.towerTopScreenY();
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.translate(box.x, box.y);
+    const reach = BOX / 2 + 5;
+    const breath = 0.42 + Math.sin(this.worldTime * 1.4) * 0.08;
+    ctx.globalAlpha = breath;
+    ctx.strokeStyle = "rgba(176,226,238,.95)";
+    ctx.lineWidth = 1.15;
+    ctx.strokeRect(-reach, -reach, reach * 2, reach * 2);
+    ctx.globalAlpha = breath + 0.12;
+    for (let i = 0; i < 4; i += 1) {
+      const angle = i * Math.PI / 2;
+      ctx.save();
+      ctx.translate(Math.cos(angle) * reach, Math.sin(angle) * reach);
+      ctx.rotate(angle);
+      ctx.beginPath();
+      ctx.moveTo(0, -3.2);
+      ctx.lineTo(2.1, 0);
+      ctx.lineTo(0, 4.2);
+      ctx.lineTo(-2.1, 0);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#f7fcff";
+    for (let i = 0; i < 6; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const px = box.x + side * (36 + (i % 3) * 9);
+      const py = box.y - 52 + ((this.worldTime * 9 + i * 21) % 74);
+      const onBox = Math.abs(px - box.x) < 24 && Math.abs(py - box.y) < 24;
+      const onLanding = Math.abs(px - landX) < 34 && py > landY - 18 && py < landY + 22;
+      if (onBox || onLanding) continue;
+      ctx.globalAlpha = 0.75;
+      ctx.fillRect(px - 1, py, 2.2, 2.2);
+    }
+    ctx.restore();
+  }
+
+  drawCraneAim(ctx) {
+    const box = this.aimBox();
+    if (!box || this.skin.id === "frost") return;
+    const id = this.craneStyle.id;
+    const accent = this.craneStyle.accent;
+    const ring = id === "lunar";
+    const cross = id === "industrial" || id === "solar";
+    ctx.save();
+    ctx.translate(box.x, box.y);
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.78;
+    ctx.lineWidth = 1.3;
+    if (ring) {
+      ctx.beginPath();
+      ctx.arc(0, 0, BOX / 2 + 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (cross) {
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.lineTo(-5, 0);
+      ctx.moveTo(5, 0);
+      ctx.lineTo(18, 0);
+      ctx.moveTo(0, -18);
+      ctx.lineTo(0, -5);
+      ctx.moveTo(0, 5);
+      ctx.lineTo(0, 18);
+      ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      ctx.strokeRect(-BOX / 2 - 6, -BOX / 2 - 6, BOX + 12, BOX + 12);
+    } else {
+      this.strokeAimCorners(ctx, BOX / 2 + 7, 11);
+    }
+    ctx.restore();
+  }
+
+  drawCraneFx(ctx) {
+    const fx = this.craneFx;
+    if (!fx || (this.skin.id === "frost" && fx.mode === "hit")) return;
+    const id = this.craneStyle.id;
+    const accent = this.craneStyle.accent;
+    const progress = fx.mode === "hit" ? 1 - fx.life : 1 - fx.life / 0.42;
+    ctx.save();
+    ctx.translate(fx.x, fx.y);
+    ctx.strokeStyle = accent;
+    ctx.fillStyle = accent;
+    ctx.lineWidth = 1.4;
+    if (fx.mode === "break") {
+      ctx.globalAlpha = Math.max(0, fx.life / 0.42);
+      for (let i = 0; i < 8; i += 1) {
+        const angle = (Math.PI * 2 * i) / 8 + 0.4;
+        const distance = 16 + progress * 34;
+        ctx.save();
+        ctx.translate(Math.cos(angle) * distance, Math.sin(angle) * distance);
+        ctx.rotate(angle);
+        ctx.fillRect(-4, -1.2, 8, 2.4);
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
+    }
+    ctx.globalAlpha = Math.max(0, fx.life) * 0.85;
+    if (id === "solar") {
+      const column = 16 + progress * 30;
+      ctx.globalAlpha = Math.max(0, fx.life) * 0.32;
+      ctx.fillRect(-4, -BOX / 2 - 8 - column, 8, column);
+    } else if (id === "skyhook") {
+      const radius = 34 + progress * 48;
+      ctx.beginPath();
+      ctx.arc(-6, 0, radius, Math.PI * 0.85, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(6, 0, radius, -Math.PI * 0.45, Math.PI * 0.15);
+      ctx.stroke();
+    } else {
+      const radius = 36 + progress * 54;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      const ticks = id === "imperialDragon" ? 8 : id === "industrial" ? 6 : 0;
+      for (let i = 0; i < ticks; i += 1) {
+        const angle = (Math.PI * 2 * i) / ticks;
+        ctx.save();
+        ctx.translate(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        ctx.rotate(angle);
+        ctx.fillRect(0, -1.3, id === "imperialDragon" ? 7 : 5, 2.6);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   drawCrane(ctx) {
     const hook = this.hookPosition();
     const artwork = this.assets[`crane${this.craneStyle.spriteIndex}`];
@@ -2576,6 +2792,7 @@ export class StackGame {
     ctx.moveTo(sheave.x + 0.6, sheave.y);
     ctx.lineTo(hook.x + 0.6, hook.hookY);
     ctx.stroke();
+    this.drawCraneIdle(ctx, sheave, hook);
     ctx.translate(hook.x, hook.hookY);
     this.drawCraneHook(ctx);
     ctx.restore();
@@ -2748,6 +2965,69 @@ export class StackGame {
     }
   }
 
+  drawFrostShield(ctx) {
+    if (this.skin.id !== "frost" || !(this.frostShield > 0)) return;
+    const life = this.frostShield;
+    const progress = Math.min(1, Math.max(0, 1 - life));
+    const x = this.towerTopX();
+    const y = this.towerTopScreenY() + BOX_H / 2;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    const ring = Math.min(1, progress / 0.34);
+    const radius = 34 + ring * 52;
+    ctx.globalAlpha = (1 - ring) * 0.88;
+    ctx.strokeStyle = "rgba(186,236,248,.98)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(angle) * (radius - 3), y + Math.sin(angle) * (radius - 3));
+      ctx.lineTo(x + Math.cos(angle) * (radius + 4), y + Math.sin(angle) * (radius + 4));
+      ctx.stroke();
+    }
+    if (life > 0.22) {
+      const shield = Math.min(1, (life - 0.22) / 0.1);
+      ctx.fillStyle = "#e7f8ff";
+      ctx.strokeStyle = "rgba(126,206,228,.98)";
+      ctx.lineWidth = 1.4;
+      const half = BOX / 2;
+      for (let i = 0; i < 12; i += 1) {
+        const angle = (i / 12) * Math.PI * 2 + Math.PI / 12;
+        const edge = half / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle)));
+        const px = Math.cos(angle);
+        const py = Math.sin(angle);
+        const tx = -py;
+        const ty = px;
+        ctx.globalAlpha = 0.32 * shield;
+        ctx.beginPath();
+        ctx.moveTo(x + px * (edge + 12), y + py * (edge + 12));
+        ctx.lineTo(x + px * (edge + 2) + tx * 4.5, y + py * (edge + 2) + ty * 4.5);
+        ctx.lineTo(x + px * (edge + 2) - tx * 4.5, y + py * (edge + 2) - ty * 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawLandingWord(ctx) {
+    if (!this.landingText || !(this.landingTextTime > 0)) return;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = Math.min(1, this.landingTextTime / 0.18);
+    ctx.fillStyle = this.craneStyle.accent;
+    ctx.font = "700 16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(this.landingText, this.towerTopX(), this.towerTopScreenY() - 16);
+    ctx.restore();
+  }
+
   drawLandingFeedback(ctx) {
     if (!this.feedback || this.zoneBanner) return;
     const fade = clamp(this.feedback.time / 0.3, 0, 1);
@@ -2786,8 +3066,14 @@ export class StackGame {
     ctx.shadowOffsetY = 5;
     const cargoArtwork = this.assets[`cargo${this.skin.spriteIndex}`];
     if (Number.isInteger(this.skin.spriteIndex) && cargoArtwork) {
-      ctx.shadowColor = "rgba(0,0,0,.25)";
-      ctx.shadowBlur = 4;
+      if (this.skin.id === "frost") {
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+      } else {
+        ctx.shadowColor = "rgba(0,0,0,.25)";
+        ctx.shadowBlur = 4;
+      }
       ctx.drawImage(cargoArtwork, -BOX / 2, -BOX_H / 2, BOX, BOX_H);
       this.drawSkinEffect(ctx, charged, BOX, BOX_H);
       ctx.restore();

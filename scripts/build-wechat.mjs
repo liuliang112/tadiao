@@ -6,7 +6,7 @@ import { BACKGROUNDS as BACKGROUND_CATALOG } from "../src/catalog.js";
 
 const CARGO = [
   "wood", "neon", "rescue", "gold", "glass", "orbital",
-  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
+  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
 ];
 const CRANES = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
 const BACKGROUNDS = BACKGROUND_CATALOG.map((item) => item.id);

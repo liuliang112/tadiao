@@ -173,9 +173,10 @@ function showToast(message) {
 function cargoArtworkUrl(index) {
   const names = [
     "wood", "neon", "rescue", "gold", "glass", "orbital",
-    "mech", "quantum", "deepsea", "hazard", "lunar", "carbon",
+    "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
   ];
-  return `/art/cargo-${names[index]}.png`;
+  const name = names[index];
+  return `/art/cargo-${name}.png${name === "frost" ? "?v=ice4" : ""}`;
 }
 
 function craneArtworkUrl(index) {
@@ -187,30 +188,27 @@ function backgroundArtworkUrl(index) {
   return `/art/background-${background.id}.jpg`;
 }
 
-const PREVIEW_ART_TOP = 115;
 const PREVIEW_HANG_X = 662;
 const PREVIEW_JIB_UNDER = { skyhook: 236 };
+const PREVIEW_JIB_DEPTH = { skyhook: 94 };
 
 function renderPreviewRig(height, crane) {
   const rig = document.querySelector("#preview-rig");
   const edge = crane.edge || "#26343a";
   const fill = crane.fill || "#e6b83f";
   const accent = crane.accent || "#ffc857";
-  const hookY = Math.max(28, height - 22);
+  const hookY = Math.max(16, height - 14);
   rig.innerHTML = `
     <svg width="32" height="${height}" viewBox="0 0 32 ${height}" xmlns="http://www.w3.org/2000/svg">
-      <rect x="1" y="0" width="30" height="5" rx="1.2" fill="${edge}"/>
-      <circle cx="8" cy="2.6" r="2.1" fill="${fill}" stroke="${edge}" stroke-width="0.7"/>
-      <circle cx="24" cy="2.6" r="2.1" fill="${fill}" stroke="${edge}" stroke-width="0.7"/>
-      <rect x="14.3" y="5" width="3.4" height="7" fill="${edge}"/>
-      <circle cx="16" cy="13" r="4.4" fill="${edge}"/>
-      <circle cx="16" cy="13" r="1.7" fill="${accent}"/>
-      <line x1="14.5" y1="17" x2="14.5" y2="${hookY}" stroke="${edge}" stroke-width="1.45" stroke-linecap="round"/>
-      <line x1="17.5" y1="17" x2="17.5" y2="${hookY}" stroke="${edge}" stroke-width="1.45" stroke-linecap="round"/>
-      <line x1="16" y1="17" x2="16" y2="${hookY}" stroke="rgba(255,255,255,.5)" stroke-width="0.55"/>
-      <rect x="9.5" y="${hookY - 1}" width="13" height="7" rx="1.3" fill="${fill}" stroke="${edge}" stroke-width="1"/>
-      <circle cx="16" cy="${hookY + 2.4}" r="1.5" fill="${accent}"/>
-      <path d="M16 ${hookY + 6} v4.5 a5.2 5.2 0 0 1 -8.6 3.6" fill="none" stroke="${edge}" stroke-width="2.15" stroke-linecap="round"/>
+      <rect x="6" y="0" width="20" height="3.2" rx="1" fill="${edge}"/>
+      <circle cx="11" cy="1.6" r="1.5" fill="${fill}" stroke="${edge}" stroke-width="0.6"/>
+      <circle cx="21" cy="1.6" r="1.5" fill="${fill}" stroke="${edge}" stroke-width="0.6"/>
+      <circle cx="16" cy="8" r="3.2" fill="${edge}"/>
+      <circle cx="16" cy="8" r="1.2" fill="${accent}"/>
+      <line x1="14.6" y1="11" x2="14.6" y2="${hookY}" stroke="${edge}" stroke-width="1.3" stroke-linecap="round"/>
+      <line x1="17.4" y1="11" x2="17.4" y2="${hookY}" stroke="${edge}" stroke-width="1.3" stroke-linecap="round"/>
+      <rect x="11" y="${hookY - 1}" width="10" height="5" rx="1" fill="${fill}" stroke="${edge}" stroke-width="0.9"/>
+      <path d="M16 ${hookY + 4} v3.2 a3.6 3.6 0 0 1 -6 2.4" fill="none" stroke="${edge}" stroke-width="1.8" stroke-linecap="round"/>
     </svg>`;
 }
 
@@ -220,10 +218,13 @@ function layoutPreview(crane) {
   const rig = document.querySelector("#preview-rig");
   const stack = document.querySelector(".preview-stack");
   const under = PREVIEW_JIB_UNDER[crane.id] || 216;
+  const depth = PREVIEW_JIB_DEPTH[crane.id] || 74;
   const width = scene.clientWidth;
-  if (!width) return;
-  const scale = Math.min(width / 720, 68 / (under - PREVIEW_ART_TOP));
-  const top = 78 - under * scale;
+  const height = scene.clientHeight;
+  if (!width || !height) return;
+  const scale = Math.min(width / 720, 78 / depth);
+  const underY = 8 + depth * scale;
+  const top = underY - under * scale;
   let left = width - 46 - PREVIEW_HANG_X * scale;
   if (left < -6) left = -6;
   art.style.top = `${top}px`;
@@ -231,15 +232,26 @@ function layoutPreview(crane) {
   art.style.width = `${720 * scale}px`;
   art.style.height = `${1280 * scale}px`;
   const hangX = left + PREVIEW_HANG_X * scale;
-  const underY = top + under * scale;
-  const stackLeft = Math.max(8, Math.min(hangX - stack.offsetWidth / 2, width - stack.offsetWidth - 8));
+  const labelBand = 22;
+  const hookGap = 10;
+  const room = height - labelBand - (underY + 36 + hookGap);
+  const boxSize = Math.max(22, Math.min(28, Math.floor((room - 2) / 3)));
+  stack.querySelectorAll(".preview-box").forEach((box) => {
+    box.style.width = `${boxSize}px`;
+    box.style.height = `${boxSize}px`;
+  });
+  const stackHeight = boxSize * 3 + 2;
+  const stackTop = height - labelBand - stackHeight;
+  const stackLeft = Math.max(8, Math.min(hangX - boxSize / 2, width - boxSize - 8));
   stack.style.left = `${stackLeft}px`;
   stack.style.right = "auto";
-  const rigHeight = Math.max(46, stack.offsetTop - underY + 16);
-  rig.style.top = `${underY - 2}px`;
-  rig.style.left = `${stackLeft + stack.offsetWidth / 2 - 16}px`;
+  stack.style.bottom = `${labelBand}px`;
+  const rigTop = underY - 1;
+  const rigHeight = Math.max(30, stackTop - rigTop - hookGap);
+  rig.style.top = `${rigTop}px`;
+  rig.style.left = `${stackLeft + boxSize / 2 - 16}px`;
   rig.style.height = `${rigHeight}px`;
-  renderPreviewRig(rigHeight, crane);
+  renderPreviewRig(Math.round(rigHeight), crane);
 }
 
 function updatePreview(options = {}) {
