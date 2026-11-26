@@ -1,6 +1,6 @@
 import { playDrop, playGameOver, playLandingFeedback, primeAudio, startMusic } from "./audio.js";
 import { StackGame } from "./game.js";
-import { platform } from "./platform.js";
+import { platform, prepareShareCard, shareContent } from "./platform.js";
 import { WechatUI, touchPoint } from "./wechat-ui.js";
 
 const canvas = globalThis.canvas || wx.createCanvas();
@@ -9,15 +9,12 @@ let ui;
 // 云环境还没开通，先不登录、不调用云接口。
 // 好友榜的共享画布在苹果真机上会铺满屏幕并挡住点击，先收成 1 像素。
 platform.hideSharedCanvas();
+prepareShareCard();
 try {
   wx.showShareMenu({ menus: ["shareAppMessage"] });
 } catch {
   // 分享菜单失败不影响开局。
 }
-wx.onShareAppMessage(() => ({
-  title: `来玩塔吊叠叠乐，看看谁能吊得更高`,
-  query: "from=share",
-}));
 
 const game = new StackGame(canvas, {
   onStart() {
@@ -39,6 +36,7 @@ const game = new StackGame(canvas, {
   },
 });
 ui = new WechatUI(game, platform);
+wx.onShareAppMessage(() => shareContent(game.height));
 
 let lastTouchAt = 0;
 const onTouch = (event) => {

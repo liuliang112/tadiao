@@ -1,4 +1,70 @@
+import { createShareImageUrl, SHARE_IMAGE_URL } from "./share-card.js";
+
 const isWeChat = typeof wx !== "undefined";
+
+// 激励视频广告位：开通流量主后，在「流量主 → 广告管理 → 激励视频」创建广告位，
+// 把生成的 adunit-xxx 填进来即可生效；留空时正式版不会出现任何广告入口。
+// 两个场景可分别配置，未单独配置时回退到另一个已配置的广告位。
+const REWARD_AD_UNIT_IDS = {
+  continue: "",
+  coins: "",
+};
+
+// 供配置和单元测试使用，运行时也支持后续改成后台下发。
+export function configureRewardAds(ids = {}) {
+  for (const scene of ["continue", "coins"]) {
+    if (typeof ids[scene] === "string") REWARD_AD_UNIT_IDS[scene] = ids[scene].trim();
+  }
+}
+
+function rewardUnitId(scene) {
+  return REWARD_AD_UNIT_IDS[scene] || REWARD_AD_UNIT_IDS.continue || REWARD_AD_UNIT_IDS.coins;
+}
+
+function isDeveloperPreviewEnv() {
+  try {
+    const host = globalThis.location?.hostname;
+    if (host === "127.0.0.1" || host === "localhost") return true;
+  } catch {
+    // 没有页面地址时按正式环境处理。
+  }
+  try {
+    const env = globalThis.wx?.getAccountInfoSync?.()?.miniProgram?.envVersion;
+    return env === "develop";
+  } catch {
+    return false;
+  }
+}
+
+// 未配置广告位时，开发版用模拟广告提前走通奖励流程；正式版不模拟。
+function isSimulatedRewardAd(scene) {
+  return isWeChat && !rewardUnitId(scene) && isDeveloperPreviewEnv();
+}
+
+export function rewardAdAvailable(scene) {
+  if (!isWeChat) return false;
+  if (rewardUnitId(scene)) return typeof wx.createRewardedVideoAd === "function";
+  return isSimulatedRewardAd(scene);
+}
+
+export function rewardAdSimulated(scene) {
+  return rewardAdAvailable(scene) && isSimulatedRewardAd(scene);
+}
+
+export { SHARE_IMAGE_URL } from "./share-card.js";
+export { prepareShareCard } from "./share-card.js";
+
+export function shareContent(height, zone, { scoreTitle = false } = {}) {
+  const hasScore = typeof height === "number";
+  return {
+    title: hasScore && scoreTitle
+      ? `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`
+      : "来玩塔吊叠叠乐，看看谁能吊得更高",
+    imageUrl: hasScore ? createShareImageUrl(height, zone) : SHARE_IMAGE_URL,
+    query: "from=share",
+  };
+}
+
 let loginPromise;
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -12,18 +78,7 @@ export const platform = {
   isWeChat,
 
   isDeveloperPreview() {
-    try {
-      const host = globalThis.location?.hostname;
-      if (host === "127.0.0.1" || host === "localhost") return true;
-    } catch {
-      // 没有页面地址时按正式环境处理。
-    }
-    try {
-      const env = globalThis.wx?.getAccountInfoSync?.()?.miniProgram?.envVersion;
-      return env === "develop";
-    } catch {
-      return false;
-    }
+    return isDeveloperPreviewEnv();
   },
 
   load(key, fallback = 0) {
@@ -71,8 +126,7 @@ export const platform = {
     if (!isWeChat) return Promise.resolve(false);
     return new Promise((resolve) => {
       wx.shareAppMessage({
-        title: `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`,
-        query: "from=share",
+        ...shareContent(height, zone, { scoreTitle: true }),
         success: () => resolve(true),
         fail: () => resolve(false),
       });
@@ -192,6 +246,59 @@ export const platform = {
     } catch (error) {
       return { success: false, reason: error?.errMsg || error?.message || "购买失败" };
     }
+  },
+
+  rewardAdAvailable(scene) {
+    return rewardAdAvailable(scene);
+  },
+
+  rewardAdSimulated(scene) {
+    return rewardAdSimulated(scene);
+  },
+
+  // 播放激励视频。只有 isEnded 为真才算看完，中途退出不发奖励。
+  showRewardAd(scene = "continue") {
+    if (!rewardAdAvailable(scene)) {
+      return Promise.resolve({ success: false, reason: "广告暂未开放" });
+    }
+    if (isSimulatedRewardAd(scene)) {
+      return new Promise((resolve) => {
+        setTimeout(() => resolve({ success: true, simulated: true }), 700);
+      });
+    }
+
+    let ad;
+    try {
+      ad = wx.createRewardedVideoAd({ adUnitId: rewardUnitId(scene) });
+    } catch {
+      return Promise.resolve({ success: false, reason: "广告暂未开放" });
+    }
+    if (!ad || typeof ad.show !== "function") {
+      return Promise.resolve({ success: false, reason: "广告暂未开放" });
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let timer;
+      let onClose;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (onClose) ad.offClose?.(onClose);
+        resolve(result);
+      };
+      onClose = (result) => {
+        finish(result?.isEnded
+          ? { success: true }
+          : { success: false, reason: "要看完广告才能拿到奖励" });
+      };
+      ad.onClose?.(onClose);
+      timer = setTimeout(() => finish({ success: false, reason: "广告加载超时，请稍后再试" }), 30000);
+      Promise.resolve(ad.load?.())
+        .then(() => ad.show())
+        .catch(() => finish({ success: false, reason: "广告加载失败，请稍后再试" }));
+    });
   },
 
   vibrateFeedback(rating) {

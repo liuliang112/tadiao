@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <meta name="theme-color" content="#8ed5ee" />
+    <title>塔吊叠叠乐</title>
+    <script type="module" crossorigin src="/assets/index-Cr5u7RYd.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-2QVaf5Ho.css">
+  </head>
+  <body>
+    <main id="game-shell">
+      <canvas id="game" aria-label="塔吊叠叠乐游戏画面"></canvas>
+
+      <section id="home-panel" class="screen home-screen">
+        <div class="home-floating-bar">
+          <div class="home-bolt-chip"><span class="bolt-dot"></span><span>螺母</span><strong id="bolt-balance">100</strong></div>
+          <button id="daily-share-button" class="daily-share-chip" type="button">
+            <span class="share-gift">◆</span><span class="daily-share-text">每日分享一次 · 今日可领 +100 螺母</span>
+          </button>
+        </div>
+        <div class="home-bottom">
+          <p class="home-line"><strong>塔吊叠叠乐</strong><span><span id="best-height">0 层</span> · <span id="current-skin-name">工地原木</span></span></p>
+          <button id="start-button" class="primary-action">开始吊装</button>
+          <div class="home-links">
+            <button id="shop-button" type="button">工坊</button>
+            <button id="achievements-button" type="button">成就</button>
+            <button id="rank-button" type="button">好友榜</button>
+            <button id="settings-button" type="button">设置</button>
+          </div>
+          <span id="current-crane-name" class="hidden"></span>
+        </div>
+      </section>
+
+      <section id="settings-panel" class="screen rank-screen hidden">
+        <header class="shop-header">
+          <button id="settings-back" class="round-button" type="button" aria-label="返回">‹</button>
+          <div><h2>设置</h2></div>
+        </header>
+        <div class="setting-group">
+          <button id="sfx-toggle" class="setting-row" type="button" aria-pressed="true"><span>音效</span><span class="switch"></span></button>
+          <button id="music-toggle" class="setting-row" type="button" aria-pressed="true"><span>背景音乐</span><span class="switch"></span></button>
+        </div>
+      </section>
+
+      <section id="rank-panel" class="screen rank-screen hidden">
+        <header class="shop-header">
+          <button id="rank-back" class="round-button" type="button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">FRIENDS</p><h2>好友榜</h2></div>
+        </header>
+        <ol id="rank-list" class="rank-list"></ol>
+      </section>
+
+      <section id="achievements-panel" class="screen rank-screen hidden">
+        <header class="shop-header">
+          <button id="achievements-back" class="round-button" type="button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">MILESTONES</p><h2>成就任务</h2></div>
+          <div class="wallet"><span>螺母</span><strong id="achievement-bolt-balance">100</strong></div>
+        </header>
+        <p class="achievement-tip">到达指定高度即可领奖，每件奖励只领一次</p>
+        <ul id="achievement-list" class="achievement-list"></ul>
+      </section>
+
+      <section id="shop-panel" class="screen shop-screen hidden">
+        <header class="shop-header">
+          <button id="shop-back" class="round-button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">WORKSHOP</p><h2>吊装工坊</h2></div>
+          <div class="wallet"><span>螺母</span><strong id="shop-bolt-balance">100</strong></div>
+        </header>
+        <div class="shop-preview" id="shop-preview">
+          <div class="preview-crane"></div>
+          <div class="preview-rig" id="preview-rig"></div>
+          <div class="preview-stack">
+            <div class="preview-box" id="preview-box"></div>
+            <div class="preview-box"></div>
+            <div class="preview-box"></div>
+          </div>
+          <p id="preview-skin-name">工地原木</p>
+        </div>
+        <nav class="shop-tabs">
+          <button class="shop-tab active" data-tab="skins">箱子皮肤</button>
+          <button class="shop-tab" data-tab="cranes">塔吊</button>
+          <button class="shop-tab" data-tab="backgrounds">背景</button>
+        </nav>
+        <div id="skin-grid" class="product-grid"></div>
+        <div id="crane-grid" class="product-grid hidden"></div>
+        <div id="background-grid" class="product-grid hidden"></div>
+        <div id="coin-grid" class="coin-grid hidden"></div>
+      </section>
+
+      <section id="result-panel" class="screen result-screen hidden">
+        <div class="result-card">
+          <p class="eyebrow" id="result-reason">塔倒了</p>
+          <h2 id="result-height">0 层</h2>
+          <p id="result-zone">到达工地</p>
+          <div class="result-stats">
+            <div><span>落点加成</span><strong id="result-score">0</strong></div>
+            <div><span>获得螺母</span><strong id="result-bolts">+8</strong></div>
+          </div>
+          <div class="actions">
+            <button id="retry-button">再来一局</button>
+            <button id="share-button" type="button">发给好友比一层</button>
+            <button id="continue-button" class="secondary">免费续吊一次</button>
+            <button id="result-home" class="text-button">返回首页</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="game-hud" class="game-controls hidden">
+        <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
+        <div class="demo-tools">
+          <button id="auto-button" class="demo-tool" type="button">▶ 自动演示</button>
+          <button id="scene-button" class="demo-tool" type="button">场景跳转</button>
+        </div>
+        <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="scene-panel" class="scene-panel hidden">
+        <header class="scene-header">
+          <h3>场景跳转</h3>
+          <button id="scene-close" class="round-button" type="button" aria-label="关闭">×</button>
+        </header>
+        <p class="scene-tip">跳到对应高度，快速查看高空与各场景的塔身、特效表现</p>
+        <div id="scene-list" class="scene-list"></div>
+      </div>
+
+      <div id="exchange-dialog" class="exchange-dialog hidden">
+        <div class="exchange-card">
+          <p class="eyebrow">确认兑换</p>
+          <h3 id="exchange-name">救援红箱</h3>
+          <p id="exchange-detail"></p>
+          <div class="exchange-actions">
+            <button id="exchange-cancel" type="button">再想想</button>
+            <button id="exchange-confirm" type="button">确认兑换</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="welcome-dialog" class="welcome-dialog hidden">
+        <div class="welcome-card">
+          <div class="welcome-crown">◆</div>
+          <p class="eyebrow">FIRST LOGIN · 新人启程礼</p>
+          <h2>欢迎登塔，工程师！</h2>
+          <p class="welcome-sub">首次登录即领顶级装备，直接开吊不需等待</p>
+          <div class="welcome-gifts">
+            <div class="welcome-gift">
+              <div class="welcome-thumb" id="welcome-gift-crane"></div>
+              <div><strong>顶级塔吊 ×1</strong><span>雷霆风暴 · 蓝白电击连锁落点</span></div>
+            </div>
+            <div class="welcome-gift">
+              <div class="welcome-thumb" id="welcome-gift-skin"></div>
+              <div><strong>顶级箱皮 ×1</strong><span>量子磁箱 · 幽蓝磁力光纹</span></div>
+            </div>
+          </div>
+          <p class="welcome-note">领取后自动装备「雷霆风暴」塔吊与「量子磁箱」</p>
+          <button id="welcome-confirm" class="welcome-confirm" type="button">确定领取，立即解锁</button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </main>
+  </body>
+</html>

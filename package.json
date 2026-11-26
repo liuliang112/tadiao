@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "art": "node scripts/process-art.mjs",
+    "art": "node scripts/process-art.mjs && node scripts/generate-share-card.mjs",
+    "art:share": "node scripts/generate-share-card.mjs",
     "predev": "npm run art",
     "dev": "vite --host 127.0.0.1",
     "prebuild": "npm run art",

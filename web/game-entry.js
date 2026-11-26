@@ -1,4 +1,4 @@
-import { StackGame } from "../src/game.js";
+import { SCENES, StackGame } from "../src/game.js";
 import { platform } from "../src/platform.js";
 import {
   playDrop,
@@ -11,21 +11,42 @@ import {
 } from "../src/audio.js";
 import {
   BACKGROUNDS,
+  CARGO_ART,
   CRANES,
   SKINS,
+  WELCOME_GIFT,
   backgroundById,
   craneById,
   skinById,
 } from "../src/catalog.js";
+import {
+  achievementStates,
+  claimAchievement,
+  dailyShareState,
+  markDailyShareClaimed,
+} from "../src/rewards.js";
 
 const canvas = document.querySelector("#game");
+const gameShell = document.querySelector("#game-shell");
+// 画布逻辑尺寸固定 390×693，外层按视口等比缩放；HTML 面板也要同步缩放，
+// 否则大屏时底部深色面板高度按 23% 增长，而按钮还是固定像素，底部会空出一大块黑。
+function syncUiScale() {
+  const width = gameShell.getBoundingClientRect().width || 390;
+  gameShell.style.setProperty("--ui-scale", String(width / 390));
+}
+syncUiScale();
 const homePanel = document.querySelector("#home-panel");
 const rankPanel = document.querySelector("#rank-panel");
 const settingsPanel = document.querySelector("#settings-panel");
 const shopPanel = document.querySelector("#shop-panel");
+const achievementsPanel = document.querySelector("#achievements-panel");
 const resultPanel = document.querySelector("#result-panel");
 const gameHud = document.querySelector("#game-hud");
 const dropButton = document.querySelector("#drop-button");
+const autoButton = document.querySelector("#auto-button");
+const sceneButton = document.querySelector("#scene-button");
+const scenePanel = document.querySelector("#scene-panel");
+const sceneList = document.querySelector("#scene-list");
 const continueButton = document.querySelector("#continue-button");
 const bestHeight = document.querySelector("#best-height");
 
@@ -35,8 +56,8 @@ let bolts = Number(platform.load("bolts", 100));
 let coins = Number(platform.load("coins", 0));
 let equippedSkin = platform.load("equippedSkin", "wood");
 let ownedSkins = platform.load("ownedSkins", ["wood"]);
-let equippedCrane = platform.load("equippedCrane", "industrial");
-let ownedCranes = platform.load("ownedCranes", ["industrial"]);
+let equippedCrane = platform.load("equippedCrane", "sakura");
+let ownedCranes = platform.load("ownedCranes", ["sakura"]);
 let equippedBackground = platform.load("equippedBackground", "daybreak");
 let ownedBackgrounds = platform.load("ownedBackgrounds", ["daybreak"]);
 const isTestMode = ["127.0.0.1", "localhost"].includes(window.location.hostname);
@@ -47,10 +68,10 @@ setSfxEnabled(sfxOn);
 setMusicEnabled(musicOn);
 if (platform.load("economy") !== "nuts-v2") {
   ownedSkins = ["wood"];
-  ownedCranes = ["industrial"];
+  ownedCranes = ["sakura"];
   ownedBackgrounds = ["daybreak"];
   equippedSkin = "wood";
-  equippedCrane = "industrial";
+  equippedCrane = "sakura";
   equippedBackground = "daybreak";
   if (bolts >= 9999) bolts = 240;
   platform.save("economy", "nuts-v2");
@@ -63,8 +84,12 @@ if (platform.load("economy") !== "nuts-v2") {
   platform.save("equippedBackground", equippedBackground);
 }
 if (!Array.isArray(ownedSkins)) ownedSkins = ["wood"];
-if (!Array.isArray(ownedCranes)) ownedCranes = ["industrial"];
+if (!Array.isArray(ownedCranes)) ownedCranes = ["sakura"];
 if (!Array.isArray(ownedBackgrounds)) ownedBackgrounds = ["daybreak"];
+// 旧存档里已下架的塔吊 id 需要清理，否则会 equip 一个不存在的塔吊。
+ownedCranes = ownedCranes.filter((id) => CRANES.some((item) => item.id === id));
+if (!ownedCranes.includes(CRANES[0].id)) ownedCranes.unshift(CRANES[0].id);
+if (!CRANES.some((item) => item.id === equippedCrane)) equippedCrane = CRANES[0].id;
 if (!BACKGROUNDS.some((item) => item.id === equippedBackground)) equippedBackground = "daybreak";
 ownedBackgrounds = ownedBackgrounds.filter((id) => BACKGROUNDS.some((item) => item.id === id));
 if (!ownedBackgrounds.includes("daybreak")) ownedBackgrounds.unshift("daybreak");
@@ -93,10 +118,13 @@ const game = new StackGame(canvas, {
   onStart() {
     homePanel.classList.add("hidden");
     shopPanel.classList.add("hidden");
+    achievementsPanel.classList.add("hidden");
     settingsPanel.classList.add("hidden");
     rankPanel.classList.add("hidden");
     resultPanel.classList.add("hidden");
+    scenePanel.classList.add("hidden");
     gameHud.classList.remove("hidden");
+    syncAutoButton();
   },
   onGameOver(result) {
     lastResult = result;
@@ -123,6 +151,8 @@ const game = new StackGame(canvas, {
     if (!result.demoMode) platform.uploadScore(bestClean, bestExplore);
     bestHeight.textContent = `${bestClean} 层`;
     updateWallets();
+    renderAchievements();
+    updateDailyShareHint();
     resultPanel.classList.remove("hidden");
   },
   onContinue() {
@@ -147,6 +177,7 @@ const game = new StackGame(canvas, {
 function updateWallets() {
   document.querySelector("#bolt-balance").textContent = bolts;
   document.querySelector("#shop-bolt-balance").textContent = bolts;
+  document.querySelector("#achievement-bolt-balance").textContent = bolts;
   document.querySelector("#current-skin-name").textContent = skinById(equippedSkin).name;
   document.querySelector("#current-crane-name").textContent = craneById(equippedCrane).name;
 }
@@ -162,6 +193,113 @@ function saveInventory() {
   updateWallets();
 }
 
+function renderAchievements() {
+  const list = document.querySelector("#achievement-list");
+  const states = achievementStates(platform, bestClean);
+  list.replaceChildren(...states.map((entry) => {
+    const row = document.createElement("li");
+    row.className = `achievement-row${entry.claimed ? " done" : entry.unlocked ? " ready" : ""}`;
+    const info = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = `${entry.height} 层 · ${entry.title}`;
+    const reward = document.createElement("span");
+    reward.textContent = entry.reward;
+    info.append(title, reward);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.achievement = entry.id;
+    button.disabled = entry.claimed || !entry.unlocked;
+    button.textContent = entry.claimed ? "已领取" : entry.unlocked ? "领取" : "未达成";
+    row.append(info, button);
+    return row;
+  }));
+}
+
+function openAchievements() {
+  homePanel.classList.add("hidden");
+  shopPanel.classList.add("hidden");
+  rankPanel.classList.add("hidden");
+  settingsPanel.classList.add("hidden");
+  resultPanel.classList.add("hidden");
+  achievementsPanel.classList.remove("hidden");
+  renderAchievements();
+  updateWallets();
+}
+
+function grantAchievement(id) {
+  const granted = claimAchievement(platform, id, bestClean);
+  if (!granted.ok) {
+    showToast(granted.reason);
+    return;
+  }
+  bolts += granted.nuts;
+  platform.save("bolts", bolts);
+  if (granted.item) {
+    if (granted.item.type === "crane") {
+      if (!ownedCranes.includes(granted.item.id)) ownedCranes.push(granted.item.id);
+      renderCranes();
+    } else if (granted.item.type === "skin") {
+      if (!ownedSkins.includes(granted.item.id)) ownedSkins.push(granted.item.id);
+      renderSkins();
+    } else if (granted.item.type === "background") {
+      if (!ownedBackgrounds.includes(granted.item.id)) ownedBackgrounds.push(granted.item.id);
+      renderBackgrounds();
+    }
+    updatePreview();
+  }
+  saveInventory();
+  renderAchievements();
+  showToast(`成就达成，${granted.reward}`);
+}
+
+function updateDailyShareHint() {
+  const state = dailyShareState(platform);
+  const chip = document.querySelector("#daily-share-button");
+  chip.querySelector(".daily-share-text").textContent = state.claimed
+    ? "每日分享一次 · 今日已领，明天再来"
+    : `每日分享一次 · 今日可领 +${state.nuts} 螺母`;
+  chip.classList.toggle("claimed", state.claimed);
+  document.querySelector("#share-button").textContent = state.claimed
+    ? "发给好友比一层（今日奖励已领）"
+    : `发给好友比一层 · 每日 +${state.nuts} 螺母`;
+}
+
+async function shareForReward() {
+  const state = dailyShareState(platform);
+  const hasScore = Boolean(lastResult.height);
+  const height = hasScore ? lastResult.height : bestClean;
+  const zone = hasScore ? lastResult.zone : "工地";
+  const text = hasScore
+    ? `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`
+    : "来玩塔吊叠叠乐，看看谁能吊得更高";
+  let shared = false;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "塔吊叠叠乐", text });
+      shared = true;
+    } catch (error) {
+      if (error?.name === "AbortError") return;
+    }
+  }
+  if (!shared) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("已复制战绩，可以发给好友");
+      shared = true;
+    } catch {
+      showToast(text);
+    }
+  }
+  if (shared && markDailyShareClaimed(platform)) {
+    bolts += state.nuts;
+    platform.save("bolts", bolts);
+    updateWallets();
+    renderAchievements();
+    updateDailyShareHint();
+    showToast(`分享成功，螺母 +${state.nuts}`);
+  }
+}
+
 function showToast(message) {
   const toast = document.querySelector("#toast");
   toast.textContent = message;
@@ -171,16 +309,15 @@ function showToast(message) {
 }
 
 function cargoArtworkUrl(index) {
-  const names = [
-    "wood", "neon", "rescue", "gold", "glass", "orbital",
-    "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
-  ];
-  const name = names[index];
-  return `/art/cargo-${name}.png${name === "frost" ? "?v=ice4" : ""}`;
+  const name = CARGO_ART[index];
+  return `/art/cargo-${name}.png?v=${name === "frost" ? "ice4" : "smooth2"}`;
 }
 
 function craneArtworkUrl(index) {
-  return `/art/crane-${["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"][index]}.png?v=tier5`;
+  return `/art/crane-${[
+    "sakura", "abyss", "jade", "glacier", "nebula",
+    "steampunk", "nano", "volt", "phoenix",
+  ][index]}.png?v=tier10`;
 }
 
 function backgroundArtworkUrl(index) {
@@ -222,7 +359,10 @@ function layoutPreview(crane) {
   const width = scene.clientWidth;
   const height = scene.clientHeight;
   if (!width || !height) return;
-  const scale = Math.min(width / 720, 78 / depth);
+  // 只展示塔吊上半部（塔臂+驾驶室，约 360px 原图高），整塔 1280px 图按宽度放大
+  // 会把塔身撑到容器外，滚动时底部冒出一条塔身图。按高度约束缩放，塔身留在画外。
+  const upperBand = 360;
+  const scale = Math.min(width / 720, height / upperBand);
   const underY = 8 + depth * scale;
   const top = underY - under * scale;
   let left = width - 46 - PREVIEW_HANG_X * scale;
@@ -379,7 +519,7 @@ function renderCranes() {
   grid.replaceChildren(...CRANES.map((crane) => {
     const card = document.createElement("button");
     const owned = ownedCranes.includes(crane.id);
-    card.className = `product-card${equippedCrane === crane.id ? " selected" : ""}`;
+    card.className = `product-card${crane.topTier ? " top-tier" : ""}${equippedCrane === crane.id ? " selected" : ""}`;
     card.innerHTML = `
       <div class="crane-swatch artwork-swatch" style="background-image:url(${craneArtworkUrl(crane.spriteIndex)})"></div>
       <div class="product-meta">
@@ -461,9 +601,13 @@ function openHome() {
   gameHud.classList.add("hidden");
   resultPanel.classList.add("hidden");
   shopPanel.classList.add("hidden");
+  achievementsPanel.classList.add("hidden");
   rankPanel.classList.add("hidden");
   settingsPanel.classList.add("hidden");
+  scenePanel.classList.add("hidden");
   homePanel.classList.remove("hidden");
+  updateDailyShareHint();
+  syncAutoButton();
   game.render();
 }
 
@@ -475,22 +619,13 @@ document.querySelector("#retry-button").addEventListener("click", () => {
   startMusic();
   game.start();
 });
-document.querySelector("#share-button").addEventListener("click", async () => {
-  const text = `我在塔吊叠叠乐叠到了${lastResult.height || 0}层，到${lastResult.zone || "工地"}了，来比比`;
-  try {
-    if (navigator.share) {
-      await navigator.share({ title: "塔吊叠叠乐", text });
-      return;
-    }
-  } catch (error) {
-    if (error?.name === "AbortError") return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    showToast("已复制战绩，可以发给好友");
-  } catch {
-    showToast(text);
-  }
+document.querySelector("#share-button").addEventListener("click", shareForReward);
+document.querySelector("#daily-share-button").addEventListener("click", shareForReward);
+document.querySelector("#achievements-button").addEventListener("click", openAchievements);
+document.querySelector("#achievements-back").addEventListener("click", openHome);
+document.querySelector("#achievement-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-achievement]");
+  if (button && !button.disabled) grantAchievement(button.dataset.achievement);
 });
 document.querySelector("#result-home").addEventListener("click", openHome);
 document.querySelector("#pause-home").addEventListener("click", openHome);
@@ -543,6 +678,7 @@ document.querySelector("#shop-button").addEventListener("click", () => {
 });
 document.querySelector("#shop-back").addEventListener("click", openHome);
 window.addEventListener("resize", () => {
+  syncUiScale();
   game.resize();
   game.render();
   if (!shopPanel.classList.contains("hidden")) updatePreview();
@@ -559,6 +695,48 @@ dropButton.addEventListener("pointerdown", (event) => {
   event.stopPropagation();
   game.drop();
 });
+
+function syncAutoButton() {
+  const active = Boolean(game.autoMode);
+  autoButton.textContent = active ? "⏸ 停止自动" : "▶ 自动演示";
+  autoButton.classList.toggle("active", active);
+}
+
+function renderSceneList() {
+  sceneList.replaceChildren();
+  SCENES.forEach((scene) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "scene-card";
+    button.innerHTML = `<strong>${scene.name}</strong><span class="scene-height">${scene.from} 层</span><span>${scene.caption}</span>`;
+    button.addEventListener("pointerdown", (event) => {
+      event.stopPropagation();
+      game.jumpToScene(scene.from);
+      syncAutoButton();
+      scenePanel.classList.add("hidden");
+    });
+    sceneList.append(button);
+  });
+}
+
+autoButton.addEventListener("pointerdown", (event) => {
+  event.stopPropagation();
+  if (!game.autoMode) startMusic();
+  game.toggleAuto();
+  syncAutoButton();
+});
+sceneButton.addEventListener("pointerdown", (event) => {
+  event.stopPropagation();
+  renderSceneList();
+  scenePanel.classList.remove("hidden");
+});
+document.querySelector("#scene-close").addEventListener("pointerdown", (event) => {
+  event.stopPropagation();
+  scenePanel.classList.add("hidden");
+});
+scenePanel.addEventListener("pointerdown", (event) => {
+  if (event.target === scenePanel) scenePanel.classList.add("hidden");
+});
 continueButton.addEventListener("click", () => {
   game.continueGame();
 });
@@ -570,9 +748,37 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+function openWelcomeGift() {
+  if (platform.load(WELCOME_GIFT.flag, false)) return;
+  document.querySelector("#welcome-gift-crane").style.backgroundImage = `url(${craneArtworkUrl(craneById(WELCOME_GIFT.equipCrane).spriteIndex)})`;
+  document.querySelector("#welcome-gift-skin").style.backgroundImage = `url(${cargoArtworkUrl(skinById(WELCOME_GIFT.equipSkin).spriteIndex)})`;
+  document.querySelector("#welcome-dialog").classList.remove("hidden");
+}
+
+function claimWelcomeGift() {
+  platform.save(WELCOME_GIFT.flag, true);
+  for (const id of WELCOME_GIFT.cranes) if (!ownedCranes.includes(id)) ownedCranes.push(id);
+  for (const id of WELCOME_GIFT.skins) if (!ownedSkins.includes(id)) ownedSkins.push(id);
+  equippedCrane = WELCOME_GIFT.equipCrane;
+  equippedSkin = WELCOME_GIFT.equipSkin;
+  saveInventory();
+  game.setCrane(equippedCrane);
+  game.setSkin(equippedSkin);
+  renderSkins();
+  renderCranes();
+  updatePreview();
+  document.querySelector("#welcome-dialog").classList.add("hidden");
+  showToast("顶级装备已解锁，雷霆风暴已装备");
+}
+
+document.querySelector("#welcome-confirm").addEventListener("click", claimWelcomeGift);
+
 updateWallets();
+renderAchievements();
+updateDailyShareHint();
 game.setSkin(equippedSkin);
 game.setCrane(equippedCrane);
 game.setBackground(equippedBackground);
 if (isTestMode) window.stackGame = game;
 game.render();
+openWelcomeGift();

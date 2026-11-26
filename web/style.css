@@ -5,13 +5,17 @@
 }
 
 * { box-sizing: border-box; }
-html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body { display: grid; place-items: center; }
 button { border: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:active { transform: scale(.97); }
 .hidden { display: none !important; }
 
 #game-shell {
+  /* 画布按 390×693 逻辑尺寸绘制后整体缩放；HTML 面板也要按同一比例缩放，
+     否则大屏上 23% 高的深色面板会远高于固定像素的内容，底部留出一大块黑。 */
+  --ui-scale: 1;
+  --s: var(--ui-scale);
   position: relative;
   width: min(100vw, 56.25vh);
   height: min(100vh, 177.78vw);
@@ -22,28 +26,30 @@ button:active { transform: scale(.97); }
 }
 
 canvas { display: block; width: 100%; height: 100%; }
+/* 打开工坊/成就/榜单/设置等不透明全屏面板时隐藏画布：移动端橡皮筋回弹
+   会把滚动容器短暂上移，露出底层正在 idle 绘制的塔吊（红色塔身碎片）。
+   这些面板本身完全不透明且不依赖画布预览，隐藏画布可彻底杜绝透出。
+   结算面板除外——它用 backdrop-filter 模糊画布，必须保留画布。 */
+#game-shell:has(#shop-panel:not(.hidden)) canvas,
+#game-shell:has(#achievements-panel:not(.hidden)) canvas,
+#game-shell:has(#rank-panel:not(.hidden)) canvas,
+#game-shell:has(#settings-panel:not(.hidden)) canvas { visibility: hidden; }
+/* 滚动面板回弹时会短暂露出 #game-shell 的底色；面板打开时统一成深色，
+   避免工坊/榜单滑到底出现一条浅蓝色。 */
+#game-shell:has(#shop-panel:not(.hidden)),
+#game-shell:has(#achievements-panel:not(.hidden)),
+#game-shell:has(#rank-panel:not(.hidden)),
+#game-shell:has(#settings-panel:not(.hidden)) { background: #14262f; }
 .screen { position: absolute; inset: 0; z-index: 5; }
 
 .home-screen {
   display: flex;
   flex-direction: column;
-  padding: 18px 0 0;
+  padding: 0;
   color: #fff;
   background: none;
 }
 
-.topbar { display: flex; align-items: center; gap: 8px; padding: 0 18px; }
-.brand-mark {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  margin-right: auto;
-  border-radius: 11px;
-  place-items: center;
-  font-size: 18px;
-  font-weight: 700;
-  background: #14262f;
-}
 .wallet {
   display: flex;
   align-items: center;
@@ -60,43 +66,98 @@ canvas { display: block; width: 100%; height: 100%; }
   position: absolute;
   left: 0;
   right: 0;
-  top: 77.05%;
+  /* 顶边对齐箱子落点（GROUND-IDLE_STACK_LIFT≈534，占 693 高的 77%）：
+     单一深色面板从箱底一直铺到屏幕底，不再出现画布地面 + HTML 面板两块。
+     内容从面板顶部排起，不再用 flex-end 挤到底部留下大片空白。 */
+  top: 77%;
   bottom: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: 12px 18px 14px;
+  justify-content: flex-start;
+  padding: calc(12px * var(--s)) calc(18px * var(--s)) calc(14px * var(--s));
   background: #14262f;
 }
-.home-bottom > .primary-action { width: 100%; }
+.home-bottom > .primary-action { width: 100%; min-height: calc(50px * var(--s)); margin-bottom: calc(8px * var(--s)); }
 .home-line {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin: 0 0 12px;
+  margin: 0 0 calc(8px * var(--s));
   color: #fff;
-  font-size: 13px;
+  font-size: calc(12px * var(--s));
 }
-.home-line strong { font-size: 20px; font-weight: 700; }
+.home-line strong { font-size: calc(17px * var(--s)); font-weight: 700; }
 .primary-action, .actions button:first-child {
-  min-height: 48px;
-  padding: 0 16px;
-  border-radius: 10px;
+  min-height: calc(48px * var(--s));
+  padding: 0 calc(16px * var(--s));
+  border-radius: calc(10px * var(--s));
   color: #14262f;
   background: #ffc857;
-  font-size: 17px;
+  font-size: calc(17px * var(--s));
   font-weight: 600;
 }
-.home-links { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.home-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(6px * var(--s)); }
 .home-links button {
-  min-height: 40px;
-  padding: 0 8px;
-  border-radius: 10px;
+  min-height: calc(46px * var(--s));
+  padding: 0 calc(4px * var(--s));
+  border-radius: calc(10px * var(--s));
   color: #fff;
-  background: transparent;
-  font-size: 15px;
+  background: rgba(255, 255, 255, .08);
+  font-size: calc(14px * var(--s));
   font-weight: 600;
 }
+/* 首页浮动胶囊：塔臂加长后贴到塔臂末端的右下方，螺母在上、每日分享在下。 */
+.home-floating-bar {
+  position: absolute;
+  z-index: 6;
+  top: 15%;
+  left: auto;
+  right: calc(14px * var(--s));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(7px * var(--s));
+  pointer-events: none;
+}
+.home-bolt-chip, .daily-share-chip {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--s));
+  min-height: calc(30px * var(--s));
+  padding: 0 calc(11px * var(--s));
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: calc(15px * var(--s));
+  background: rgb(8 24 33 / 62%);
+  box-shadow: 0 calc(4px * var(--s)) calc(14px * var(--s)) rgb(0 0 0 / 18%);
+  color: #eaf6f8;
+  font-size: calc(11px * var(--s));
+  font-weight: 600;
+  pointer-events: auto;
+}
+.home-bolt-chip strong { color: #ffd98a; font-size: calc(12px * var(--s)); }
+.bolt-dot {
+  width: calc(10px * var(--s));
+  height: calc(10px * var(--s));
+  border: calc(2px * var(--s)) solid #ffc857;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(8 24 33 / 60%);
+}
+.daily-share-chip {
+  max-width: min(calc(290px * var(--s)), 72vw);
+  border-color: rgb(255 200 87 / 42%);
+  color: #ffe6a1;
+}
+.daily-share-chip .share-gift { color: #ffc857; font-size: calc(11px * var(--s)); }
+.daily-share-chip .daily-share-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.daily-share-chip.claimed {
+  border-color: rgb(255 255 255 / 12%);
+  color: #9fb8c2;
+}
+.daily-share-chip.claimed .share-gift { color: #7f9aa5; }
 .setting-group {
   margin-top: 18px;
   overflow: hidden;
@@ -141,6 +202,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .setting-row:not(.off) .switch::after { left: 22px; }
 .rank-screen {
   overflow-y: auto;
+  overscroll-behavior: none;
   padding: 20px 18px 30px;
   color: #f3f7f8;
   background: #14262f;
@@ -160,9 +222,11 @@ canvas { display: block; width: 100%; height: 100%; }
 .rank-list .place { color: #ef713f; }
 .shop-screen {
   overflow-y: auto;
+  overscroll-behavior: none; /* 禁止滚动穿透与回弹，避免露出底层背景 */
   padding: 20px 18px 30px;
   color: #f3f7f8;
   background: #14262f;
+  isolation: isolate; /* 面板自成层，任何溢出图片都被裁在本层内 */
 }
 .shop-header { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; }
 .shop-header h2 { margin: 2px 0 0; font-size: 24px; letter-spacing: -1px; }
@@ -209,6 +273,10 @@ canvas { display: block; width: 100%; height: 100%; }
   background-position: left top;
   background-size: 100% 100%;
   pointer-events: none;
+  /* 整塔图 720x1280 会被放大到远超预览框；即使 overflow 失效也用 clip 锁死，
+     不再让塔身图从预览框下方漏到卡片列表底部。 */
+  clip-path: inset(0);
+  contain: paint;
 }
 .preview-rig {
   position: absolute;
@@ -267,7 +335,17 @@ canvas { display: block; width: 100%; height: 100%; }
   background: #1b323d;
   text-align: left;
 }
-.product-card.selected { border-color: #ffc857; }
+.product-card.top-tier {
+  border-color: rgb(158 217 233 / 24%);
+  background: linear-gradient(155deg, #243b45 0%, #1b323d 62%);
+  box-shadow: inset 0 0 0 1px rgb(158 217 233 / 8%);
+}
+/* 金色只代表“使用中”；顶级卡片改用冷色描边，避免看起来像默认选中。 */
+.product-card.selected,
+.product-card.top-tier.selected {
+  border-color: #ffc857;
+  box-shadow: 0 0 0 1px rgb(255 200 87 / 32%), inset 0 0 0 1px rgb(255 200 87 / 12%);
+}
 .skin-swatch {
   height: 72px;
   margin-bottom: 9px;
@@ -416,7 +494,17 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .game-controls { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .game-controls > button { pointer-events: auto; }
-#pause-home { position: absolute; top: 13px; right: 12px; background: rgb(9 25 34 / 72%); }
+#pause-home {
+  position: absolute;
+  top: 15px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 11px;
+  background: rgb(8 24 33 / 56%);
+  font-size: 17px;
+}
 .drop {
   position: absolute;
   left: 50%;
@@ -433,6 +521,52 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .drop span { display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: #ffc857; }
 .drop:active { transform: translateX(-50%) scale(.97); }
+.demo-tools {
+  position: absolute;
+  left: 12px;
+  bottom: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.demo-tool {
+  pointer-events: auto;
+  padding: 8px 12px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 16px;
+  background: rgb(9 25 34 / 72%);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.demo-tool.active { background: #ffc857; color: #14262f; border-color: #ffc857; }
+.scene-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  padding: 18px 16px;
+  background: rgb(7 18 25 / 96%);
+  color: #fff;
+  overflow-y: auto;
+}
+.scene-header { display: flex; align-items: center; justify-content: space-between; }
+.scene-header h3 { margin: 0; font-size: 19px; }
+.scene-tip { margin: 10px 0 16px; font-size: 12px; color: rgb(255 255 255 / 62%); line-height: 1.6; }
+.scene-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scene-card {
+  padding: 12px 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 6%);
+  color: #fff;
+  text-align: left;
+}
+.scene-card:active { background: rgb(255 200 87 / 22%); }
+.scene-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+.scene-card span { display: block; font-size: 11px; color: rgb(255 255 255 / 58%); }
+.scene-card .scene-height { color: #ffc857; font-weight: 700; }
 .exchange-dialog {
   position: absolute;
   z-index: 30;
@@ -456,6 +590,90 @@ canvas { display: block; width: 100%; height: 100%; }
 .exchange-actions button { padding: 13px 10px; border-radius: 13px; font-weight: 900; }
 #exchange-cancel { color: #20343d; background: #dfe8e9; }
 #exchange-confirm { color: #1c2b31; background: #ffc857; }
+.welcome-dialog {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 34%, rgb(30 72 98 / 78%), rgb(3 10 18 / 90%) 72%);
+  backdrop-filter: blur(3px);
+}
+.welcome-card {
+  position: relative;
+  width: min(100%, 348px);
+  padding: 26px 22px 20px;
+  border: 1px solid rgb(255 214 122 / 55%);
+  border-radius: 24px;
+  color: #eaf6ff;
+  text-align: center;
+  background: linear-gradient(165deg, #1b4054 0%, #142b43 42%, #0c1730 100%);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+.welcome-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 120px;
+  border-radius: 24px 24px 60% 60%;
+  background: radial-gradient(ellipse at 50% 0%, rgb(255 204 102 / 26%), transparent 70%);
+  pointer-events: none;
+}
+.welcome-crown {
+  position: relative;
+  margin: 0 auto 6px;
+  width: 42px;
+  height: 42px;
+  line-height: 40px;
+  border-radius: 50%;
+  font-size: 21px;
+  color: #3b2a08;
+  background: linear-gradient(145deg, #ffe6a1, #ffc857);
+  box-shadow: 0 0 22px rgb(255 200 87 / 45%);
+}
+.welcome-card .eyebrow { margin: 0; color: #ffd98a; font-size: 11px; letter-spacing: .08em; }
+.welcome-card h2 { position: relative; margin: 8px 0 4px; font-size: 22px; letter-spacing: .02em; }
+.welcome-sub { position: relative; margin: 0 0 16px; color: #a9c6d6; font-size: 12px; }
+.welcome-gifts { display: grid; gap: 9px; }
+.welcome-gift {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 14px;
+  text-align: left;
+  background: rgb(4 16 28 / 48%);
+}
+.welcome-thumb {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background-color: #0a1a26;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+/* 塔吊素材是 720×1280 的长图，默认 cover 只会截到一条塔身细线；
+   固定按宽度放大并锚定顶部，才能看到塔帽与驾驶室。 */
+#welcome-gift-crane { background-size: 132px auto; background-position: center top; }
+.welcome-gift strong { display: block; font-size: 14px; color: #fff3d4; }
+.welcome-gift span { display: block; margin-top: 3px; font-size: 11px; line-height: 1.45; color: #a7c4d2; }
+.welcome-note { margin: 14px 0 12px; color: #9fd8e8; font-size: 11px; }
+.welcome-confirm {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  color: #2a2006;
+  font-size: 16px;
+  font-weight: 900;
+  background: linear-gradient(145deg, #ffe6a1, #ffc857);
+  box-shadow: 0 6px 18px rgb(255 200 87 / 28%);
+}
+.welcome-confirm:active { transform: translateY(1px); }
 .toast {
   position: absolute;
   z-index: 20;
@@ -472,3 +690,32 @@ canvas { display: block; width: 100%; height: 100%; }
 @media (max-height: 600px) {
   .shop-preview { height: 188px; }
 }
+
+/* 成就任务：按高度从低到高排列，达成未领的档位用金边提示。 */
+.achievement-tip { margin: 12px 0 0; color: #9fb8c2; font-size: 12px; }
+.achievement-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.achievement-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: #1d3a47;
+}
+.achievement-row.ready { border-color: #ffc857; background: #244352; }
+.achievement-row.done { opacity: .62; }
+.achievement-row div { display: grid; gap: 4px; }
+.achievement-row strong { font-size: 14px; }
+.achievement-row span { color: #a9c6d6; font-size: 12px; }
+.achievement-row button {
+  min-width: 66px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #2a2006;
+  background: #ffc857;
+  font-size: 12px;
+  font-weight: 800;
+}
+.achievement-row button:disabled { color: #9fb8c2; background: #36505c; }

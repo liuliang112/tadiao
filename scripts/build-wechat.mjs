@@ -2,26 +2,32 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import process from "node:process";
 import sharp from "sharp";
-import { BACKGROUNDS as BACKGROUND_CATALOG } from "../src/catalog.js";
+import { BACKGROUNDS as BACKGROUND_CATALOG, CARGO_ART, CRANES as CRANE_CATALOG } from "../src/catalog.js";
 
-const CARGO = [
-  "wood", "neon", "rescue", "gold", "glass", "orbital",
-  "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
+const CARGO = CARGO_ART;
+// 与 CRANE_ART 同序；从目录里已有的旧素材名补齐后 7 套（目录名为展示名，
+// 素材名由 generate-cranes.mjs 定义），保证新增塔吊一定被打进产物。
+const CRANES = [
+  "sakura", "abyss", "jade", "glacier", "nebula",
+  "steampunk", "nano", "volt", "phoenix",
 ];
-const CRANES = ["industrial", "blacksteel", "neon", "royal", "lunar", "skyhook", "solar", "orbital"];
+if (CRANES.length !== CRANE_CATALOG.length) {
+  throw new Error(`塔吊素材数量(${CRANES.length})与目录(${CRANE_CATALOG.length})不一致`);
+}
 const BACKGROUNDS = BACKGROUND_CATALOG.map((item) => item.id);
 const PLANETS = ["earth", "moon", "mars"];
 const TRAFFIC = ["bird", "plane", "ufo", "lander"];
 
 const outdir = "dist-wechat";
+let previousConfig = {};
+try {
+  previousConfig = JSON.parse(await readFile(`${outdir}/project.config.json`, "utf8"));
+} catch {
+  // 第一次构建还没有工程配置。
+}
 let appid = process.env.WECHAT_APP_ID || "";
-if (!appid) {
-  try {
-    const previous = JSON.parse(await readFile(`${outdir}/project.config.json`, "utf8"));
-    if (previous.appid && previous.appid !== "touristappid") appid = previous.appid;
-  } catch {
-    // 第一次构建还没有工程配置。
-  }
+if (!appid && previousConfig.appid && previousConfig.appid !== "touristappid") {
+  appid = previousConfig.appid;
 }
 if (!appid) appid = "touristappid";
 await mkdir(`${outdir}/open-data`, { recursive: true });
@@ -55,11 +61,12 @@ await writeFile(
 );
 
 await writeFile(`${outdir}/project.config.json`, JSON.stringify({
+  ...previousConfig,
   appid,
   projectname: "stack-to-the-sky",
   compileType: "game",
   cloudfunctionRoot: "cloudfunctions/",
-  setting: { es6: true, minified: false, urlCheck: false },
+  setting: { ...previousConfig.setting, es6: true, minified: false, urlCheck: false },
 }, null, 2));
 
 await cp("wechat/open-data/index.js", `${outdir}/open-data/index.js`);
@@ -73,14 +80,20 @@ async function packArtwork(root) {
   const art = `${root}/art`;
   await rm(art, { recursive: true, force: true });
   await mkdir(art, { recursive: true });
+  // 分享卡片单独压缩：原图 1000x800 真彩 PNG 约 640KB，微信主包按 4MB 封顶，
+  // 缩放 + 调色板量化后约 110KB，肉眼几乎无差别，却直接省下半兆空间。
+  await sharp("public/art/share-card.png")
+    .resize({ width: 700, withoutEnlargement: true })
+    .png({ palette: true, quality: 96, effort: 10 })
+    .toFile(`${art}/share-card.png`);
   await Promise.all([
     ...CARGO.map((name) => sharp(`public/art/cargo-${name}.png`)
       .resize({ width: 256, height: 192, fit: "inside" })
-      .png({ compressionLevel: 9, palette: false })
+      .png({ palette: true, quality: 96, effort: 10 })
       .toFile(`${art}/cargo-${name}.png`)),
     ...CRANES.map((name) => sharp(`public/art/crane-${name}.png`)
       .resize({ width: 540, withoutEnlargement: true })
-      .png({ compressionLevel: 9, palette: false })
+      .png({ palette: true, quality: 96, effort: 10 })
       .toFile(`${art}/crane-${name}.png`)),
     ...BACKGROUNDS.map((name) => sharp(`public/art/background-${name}.jpg`)
       .resize({ width: 540, withoutEnlargement: true })
@@ -92,7 +105,36 @@ async function packArtwork(root) {
       .toFile(`${art}/planet-${name}.jpg`)),
     ...TRAFFIC.map((name) => sharp(`public/art/traffic-${name}.png`)
       .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
-      .png({ compressionLevel: 9, palette: false })
+      .png({ palette: true, quality: 96, effort: 10 })
       .toFile(`${art}/traffic-${name}.png`)),
+    sharp("public/art/phoenix-sprite.png")
+      .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/phoenix-sprite.png`),
+    sharp("public/art/phoenix-blaze-sprite.png")
+      .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/phoenix-blaze-sprite.png`),
+    sharp("public/art/ice-phoenix-sprite.png")
+      .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/ice-phoenix-sprite.png`),
+    sharp("public/art/ice-phoenix-grand-sprite.png")
+      .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/ice-phoenix-grand-sprite.png`),
+    sharp("public/art/phoenix-grand-sprite.png")
+      .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/phoenix-grand-sprite.png`),
+    sharp("public/art/ufo-aliens-sprite.png")
+      .resize({ width: 480, height: 320, fit: "inside", withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/ufo-aliens-sprite.png`),
+    ...["ice-phoenix-up-sprite.png", "ice-phoenix-down-sprite.png"].map((name) =>
+      sharp(`public/art/${name}`)
+        .resize({ width: 320, height: 320, fit: "inside", withoutEnlargement: true })
+        .png({ palette: true, quality: 96, effort: 10 })
+        .toFile(`${art}/${name}`)),
   ]);
 }

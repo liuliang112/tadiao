@@ -12,15 +12,18 @@
       <canvas id="game" aria-label="塔吊叠叠乐游戏画面"></canvas>
 
       <section id="home-panel" class="screen home-screen">
-        <header class="topbar">
-          <div class="brand-mark">叠</div>
-          <div class="wallet"><span>螺母</span><strong id="bolt-balance">100</strong></div>
-        </header>
+        <div class="home-floating-bar">
+          <div class="home-bolt-chip"><span class="bolt-dot"></span><span>螺母</span><strong id="bolt-balance">100</strong></div>
+          <button id="daily-share-button" class="daily-share-chip" type="button">
+            <span class="share-gift">◆</span><span class="daily-share-text">每日分享一次 · 今日可领 +100 螺母</span>
+          </button>
+        </div>
         <div class="home-bottom">
           <p class="home-line"><strong>塔吊叠叠乐</strong><span><span id="best-height">0 层</span> · <span id="current-skin-name">工地原木</span></span></p>
           <button id="start-button" class="primary-action">开始吊装</button>
           <div class="home-links">
             <button id="shop-button" type="button">工坊</button>
+            <button id="achievements-button" type="button">成就</button>
             <button id="rank-button" type="button">好友榜</button>
             <button id="settings-button" type="button">设置</button>
           </div>
@@ -45,6 +48,16 @@
           <div><p class="eyebrow">FRIENDS</p><h2>好友榜</h2></div>
         </header>
         <ol id="rank-list" class="rank-list"></ol>
+      </section>
+
+      <section id="achievements-panel" class="screen rank-screen hidden">
+        <header class="shop-header">
+          <button id="achievements-back" class="round-button" type="button" aria-label="返回">‹</button>
+          <div><p class="eyebrow">MILESTONES</p><h2>成就任务</h2></div>
+          <div class="wallet"><span>螺母</span><strong id="achievement-bolt-balance">100</strong></div>
+        </header>
+        <p class="achievement-tip">到达指定高度即可领奖，每件奖励只领一次</p>
+        <ul id="achievement-list" class="achievement-list"></ul>
       </section>
 
       <section id="shop-panel" class="screen shop-screen hidden">
@@ -94,7 +107,20 @@
 
       <div id="game-hud" class="game-controls hidden">
         <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
+        <div class="demo-tools">
+          <button id="auto-button" class="demo-tool" type="button">▶ 自动演示</button>
+          <button id="scene-button" class="demo-tool" type="button">场景跳转</button>
+        </div>
         <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="scene-panel" class="scene-panel hidden">
+        <header class="scene-header">
+          <h3>场景跳转</h3>
+          <button id="scene-close" class="round-button" type="button" aria-label="关闭">×</button>
+        </header>
+        <p class="scene-tip">跳到对应高度，快速查看高空与各场景的塔身、特效表现</p>
+        <div id="scene-list" class="scene-list"></div>
       </div>
 
       <div id="exchange-dialog" class="exchange-dialog hidden">
@@ -106,6 +132,27 @@
             <button id="exchange-cancel" type="button">再想想</button>
             <button id="exchange-confirm" type="button">确认兑换</button>
           </div>
+        </div>
+      </div>
+
+      <div id="welcome-dialog" class="welcome-dialog hidden">
+        <div class="welcome-card">
+          <div class="welcome-crown">◆</div>
+          <p class="eyebrow">FIRST LOGIN · 新人启程礼</p>
+          <h2>欢迎登塔，工程师！</h2>
+          <p class="welcome-sub">首次登录即领顶级装备，直接开吊不需等待</p>
+          <div class="welcome-gifts">
+            <div class="welcome-gift">
+              <div class="welcome-thumb" id="welcome-gift-crane"></div>
+              <div><strong>顶级塔吊 ×1</strong><span>雷霆风暴 · 蓝白电击连锁落点</span></div>
+            </div>
+            <div class="welcome-gift">
+              <div class="welcome-thumb" id="welcome-gift-skin"></div>
+              <div><strong>顶级箱皮 ×1</strong><span>量子磁箱 · 幽蓝磁力光纹</span></div>
+            </div>
+          </div>
+          <p class="welcome-note">领取后自动装备「雷霆风暴」塔吊与「量子磁箱」</p>
+          <button id="welcome-confirm" class="welcome-confirm" type="button">确定领取，立即解锁</button>
         </div>
       </div>
 

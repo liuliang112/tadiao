@@ -52,6 +52,84 @@ for (const [source, output] of transparentAssets) {
   await sharp(data, { raw: info }).png().toFile(path.join(outputRoot, output));
 }
 
+// 烈焰凤凰命中素材：从用户给的参考图去掉浅色底和顶部独立准星，保留原画火羽层次。
+{
+  const { data, info } = await sharp("src/assets/phoenix-reference.png")
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const min = Math.min(r, g, b);
+    const max = Math.max(r, g, b);
+    if (min > 210 && max - min < 45) data[i + 3] = 0;
+    else if (min > 188 && max - min < 70) data[i + 3] = Math.max(0, Math.min(255, Math.round((225 - min) * 7)));
+    // 参考图顶部有一个独立红色准星，不属于凤凰本体，直接透明掉。
+    if (Math.floor(i / 4 / info.width) < 100) data[i + 3] = 0;
+  }
+  await sharp(data, { raw: info })
+    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize({ width: 256, height: 256, fit: "inside", withoutEnlargement: true })
+    .png()
+    .toFile(path.join(outputRoot, "phoenix-sprite.png"));
+}
+
+// 冰凤凰虚影素材：用户参考图重绘稿。背景是浅白渐变，采用「从画面边缘 flood fill」
+// 只清除与边缘连通的浅色背景，保留羽毛内部的高光雪花，最后裁到实际 bbox。
+{
+  const { data, info } = await sharp("src/assets/ice-phoenix-reference.png")
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const isBackground = (pixel) => {
+    const r = data[pixel];
+    const g = data[pixel + 1];
+    const b = data[pixel + 2];
+    const min = Math.min(r, g, b);
+    const max = Math.max(r, g, b);
+    return min > 212 && max - min < 38;
+  };
+  const visited = new Uint8Array(width * height);
+  const queue = [];
+  const push = (x, y) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const p = y * width + x;
+    if (visited[p] || !isBackground(p * 4)) return;
+    visited[p] = 1;
+    queue.push(p);
+  };
+  for (let x = 0; x < width; x += 1) { push(x, 0); push(x, height - 1); }
+  for (let y = 0; y < height; y += 1) { push(0, y); push(width - 1, y); }
+  for (let head = 0; head < queue.length; head += 1) {
+    const p = queue[head];
+    const x = p % width;
+    const y = Math.floor(p / width);
+    data[p * 4 + 3] = 0;
+    push(x - 1, y); push(x + 1, y); push(x, y - 1); push(x, y + 1);
+  }
+  await sharp(data, { raw: info })
+    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize({ width: 384, height: 384, fit: "inside", withoutEnlargement: true })
+    .png()
+    .toFile(path.join(outputRoot, "ice-phoenix-sprite.png"));
+}
+
+// 冰凤凰扇翅动画帧：基于同一张冰凤凰重绘的上振翅 / 下振翅姿态。
+// 源图已去白底，这里只统一裁边与尺寸，保证三帧循环时不会跳位。
+for (const [source, name] of [
+  ["ice-phoenix-up.png", "ice-phoenix-up-sprite.png"],
+  ["ice-phoenix-down.png", "ice-phoenix-down-sprite.png"],
+]) {
+  await sharp(path.join("src", "assets", source))
+    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize({ width: 384, height: 384, fit: "inside", withoutEnlargement: true })
+    .png()
+    .toFile(path.join(outputRoot, name));
+}
+
 const cargoNames = ["dragon-relic", "reactor", "jade-palace", "orbital-pod"];
 for (let index = 0; index < cargoNames.length; index += 1) {
   await sharp(path.join(outputRoot, "premium-cargo-skins.png"))
