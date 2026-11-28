@@ -304,7 +304,6 @@
       id: "wood",
       name: "\u5DE5\u5730\u539F\u6728",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u56DB\u89D2\u91D1\u5C5E\u6263\u8F7B\u8F7B\u8F6E\u6D41\u4E00\u95EA",
       fill: "#b77b44",
       edge: "#704624",
       accent: "#e0a765",
@@ -319,7 +318,6 @@
       id: "festival",
       name: "\u6551\u63F4\u7EA2\u7BB1",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u7BB1\u9762\u4E00\u76CF\u6162\u6162\u4EAE\u8D77\u7684\u8B66\u793A\u706F",
       fill: "#b93632",
       edge: "#6e1d21",
       accent: "#f4ca68",
@@ -334,7 +332,6 @@
       id: "midnight",
       name: "\u5348\u591C\u9713\u8679",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u7BB1\u9762\u516D\u76CF\u9519\u5F00\u95EA\u7684\u9713\u8679",
       fill: "#24324d",
       edge: "#11182a",
       accent: "#62e5dc",
@@ -349,7 +346,6 @@
       id: "gold",
       name: "\u7194\u94F8\u91D1",
       rank: "\u4E2D\u7EA7",
-      tagline: "\u7BB1\u9762\u4E00\u9053\u6765\u56DE\u626B\u8FC7\u7684\u7194\u91D1\u5149",
       fill: "#c89936",
       edge: "#73501e",
       accent: "#fff0a6",
@@ -364,7 +360,6 @@
       id: "glass",
       name: "\u4E91\u7AEF\u73BB\u7483",
       rank: "\u4E2D\u7EA7",
-      tagline: "\u7BB1\u9762\u626B\u8FC7\u7684\u4E00\u9053\u73BB\u7483\u9AD8\u5149",
       fill: "#8bcbd2",
       edge: "#397c8b",
       accent: "#e7ffff",
@@ -379,7 +374,6 @@
       id: "frost",
       name: "\u51B0\u6676\u7BB1\u5B50",
       rank: "\u4E2D\u7EA7",
-      tagline: "\u51B0\u6676\u6846\u8D34\u8FB9\uFF0C\u843D\u7A33\u70B8\u5F00\u51B0\u73AF\u548C\u51B0\u68F1\u62A4\u76FE",
       fill: "#b7e4f2",
       edge: "#2f6f8c",
       accent: "#f4fdff",
@@ -394,7 +388,6 @@
       id: "reactor",
       name: "\u5371\u9669\u54C1\u6A59\u7BB1",
       rank: "\u4E2D\u7EA7",
-      tagline: "\u7BB1\u9762\u4E24\u76CF\u4EA4\u66FF\u4EAE\u7684\u53CD\u5E94\u706F",
       fill: "#252b2e",
       edge: "#111619",
       accent: "#4be7ef",
@@ -408,7 +401,6 @@
       id: "cosmos",
       name: "\u661F\u9645\u8D27\u8231",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u7BB1\u9762\u5747\u5300\u8F6C\u5708\u7684\u661F\u70B9",
       fill: "#e8edf0",
       edge: "#667583",
       accent: "#7cd7ee",
@@ -423,7 +415,6 @@
       id: "dragonRelic",
       name: "\u6DF1\u6D77\u538B\u529B\u8231",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u7BB1\u9762\u5347\u8D77\u7684\u6C14\u6CE1\u548C\u547C\u5438\u706F",
       fill: "#171512",
       edge: "#a57a27",
       accent: "#d9c26b",
@@ -437,7 +428,6 @@
       id: "mech",
       name: "\u673A\u7532\u6838\u5FC3",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u7BB1\u9762\u4E00\u5708\u6269\u5F00\u7684\u8109\u51B2",
       fill: "#40515f",
       edge: "#18242d",
       accent: "#ff815d",
@@ -452,7 +442,6 @@
       id: "dragon",
       name: "\u91CF\u5B50\u78C1\u7BB1",
       rank: "\u9876\u7EA7",
-      tagline: "\u7BB1\u9762\u8F6C\u8FC7\u7684\u78C1\u573A\u5F27",
       fill: "#612d73",
       edge: "#281233",
       accent: "#ffcb63",
@@ -467,7 +456,6 @@
       id: "jadePalace",
       name: "\u6708\u9762\u8865\u7ED9\u8231",
       rank: "\u9876\u7EA7",
-      tagline: "\u7BB1\u9762\u4E0A\u4E0B\u626B\u8FC7\u7684\u4E00\u6761\u5149",
       fill: "#427a58",
       edge: "#1d432e",
       accent: "#e4c66e",
@@ -481,7 +469,6 @@
       id: "orbitalPod",
       name: "\u78B3\u7EA4\u7EF4\u91CF\u5B50\u7BB1",
       rank: "\u9876\u7EA7",
-      tagline: "\u7BB1\u9762\u8F6C\u7740\u7684\u5149\u73AF\u548C\u6838\u5FC3",
       fill: "#e8ecec",
       edge: "#4d5a62",
       accent: "#45cfff",
@@ -495,7 +482,6 @@
       id: "pharaoh",
       name: "\u6CD5\u8001\u91D1\u68FA",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u5723\u7532\u866B\u6D41\u8F6C\u9752\u91D1\u5E7D\u5149",
       fill: "#c9a13a",
       edge: "#5a4110",
       accent: "#7fe3ec",
@@ -509,7 +495,6 @@
       id: "rune",
       name: "\u5965\u672F\u7B26\u6587\u7BB1",
       rank: "\u9876\u7EA7",
-      tagline: "\u7B26\u6587\u9635\u7F13\u7F13\u65CB\u8F6C\uFF0C\u6C34\u6676\u8109\u51B2",
       fill: "#1e2c4a",
       edge: "#0a1024",
       accent: "#8fb4ff",
@@ -525,7 +510,6 @@
       id: "sakura",
       name: "\u6A31\u82B1\u5DE5\u574A",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u82B1\u74E3\u7ED5\u5854\u8EAB\uFF0C\u82B1\u74E3\u6846\u7784\u51C6\uFF0C\u843D\u7A33\u7EFD\u6A31\u82B1\u98D8\u74E3",
       fill: "#e2aebd",
       edge: "#3c1f2c",
       accent: "#ffc9da",
@@ -538,7 +522,6 @@
       id: "abyss",
       name: "\u6DF1\u6D77\u52D8\u63A2",
       rank: "\u4F4E\u7EA7",
-      tagline: "\u58F0\u5450\u7ED5\u5854\u8EAB\uFF0C\u540C\u5FC3\u6846\u7784\u51C6\uFF0C\u843D\u7A33\u8361\u6C34\u6CE2\u5192\u6C14\u6CE1\u6E38\u9C7C",
       fill: "#2b6e7a",
       edge: "#08202c",
       accent: "#4fe3d0",
@@ -551,7 +534,6 @@
       id: "jade",
       name: "\u7FE1\u7FE0\u56ED\u6797",
       rank: "\u4E2D\u7EA7",
-      tagline: "\u7389\u96FE\u7AF9\u5F71\u7ED5\u5854\u8EAB\uFF0C\u56DE\u7EB9\u6846\u7784\u51C6\uFF0C\u843D\u7A33\u7EFD\u7389\u74A7\u8212\u7AF9\u53F6\u817E\u7389\u9F99",
       fill: "#3a8a63",
       edge: "#08261a",
       accent: "#ffd977",
@@ -564,7 +546,6 @@
       id: "glacier",
       name: "\u6781\u5730\u51B0\u5DDD",
       rank: "\u7A00\u6709",
-      tagline: "\u96EA\u6676\u51B0\u96FE\u7ED5\u5854\u8EAB\uFF0C\u516D\u89D2\u51B0\u68F1\u6846\u7784\u51C6\uFF0C\u843D\u7A33\u70B8\u8D77\u516D\u6839\u51B0\u523A\u4E0E\u51B0\u6676\u62A4\u76FE",
       fill: "#a8d3e3",
       edge: "#16303d",
       accent: "#8fe4ff",
@@ -578,7 +559,6 @@
       name: "\u661F\u4E91\u8FDC\u5F81",
       rank: "\u9876\u7EA7",
       topTier: true,
-      tagline: "\u661F\u5C18\u7ED5\u5854\u8EAB\uFF0C\u661F\u8292\u6846\u7784\u51C6\uFF0C\u5854\u9876\u5C04\u51FA\u661F\u80FD\u7EBF\u51FB\u7BB1\uFF0C\u9ED1\u6D1E\u541E\u661F\u540E\u5FEB\u901F\u584C\u9677",
       fill: "#5b3a8c",
       edge: "#0d0722",
       accent: "#9d86f0",
@@ -592,7 +572,6 @@
       name: "\u84B8\u6C7D\u94C1\u5E08",
       rank: "\u9876\u7EA7",
       topTier: true,
-      tagline: "\u9F7F\u8F6E\u84B8\u6C7D\u7ED5\u5854\u8EAB\uFF0C\u5854\u9876\u9EC4\u94DC\u70AE\u53E3\u5B9E\u65F6\u5BF9\u51C6\u7BB1\u5B50\uFF0C\u6BCF\u6B21\u843D\u7BB1\u53D1\u5C04\u7A7A\u6C14\u70AE\uFF0C\u4E94\u8FDE\u5B8C\u7F8E\u84C4\u6210\u9501\u5B9A\u8D85\u7EA7\u5927\u70AE",
       fill: "#9a7436",
       edge: "#241708",
       accent: "#d8a24a",
@@ -605,7 +584,6 @@
       id: "nano",
       name: "\u7EB3\u7C73\u9690\u8005",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u516D\u8FB9\u626B\u63CF\u7F51\u683C\u7ED5\u5854\u8EAB\uFF0C\u5168\u606F\u6821\u51C6\u73AF\u7784\u51C6\uFF0C\u843D\u7A33\u7EB3\u7C73\u8702\u7FA4\u5C55\u5F00\u529B\u573A\u626B\u51FA PERFECT",
       fill: "#2a3238",
       edge: "#05090b",
       accent: "#39e6cf",
@@ -619,7 +597,6 @@
       name: "\u96F7\u9706\u98CE\u66B4",
       rank: "\u9876\u7EA7",
       topTier: true,
-      tagline: "\u9759\u6001\u7535\u6D41\u7ED5\u5854\uFF0C\u84DD\u767D\u7535\u51FB\u51C6\u661F\uFF0C\u843D\u7A33\u5199\u5B9E\u84DD\u767D\u95EA\u7535\u591A\u7EA7\u5206\u53C9\u70B8\u5F00\u843D\u70B9",
       fill: "#335a6b",
       edge: "#071318",
       accent: "#bfe9ff",
@@ -632,7 +609,6 @@
       id: "phoenix",
       name: "\u70C8\u7130\u51E4\u51F0",
       rank: "\u7A00\u6709",
-      tagline: "\u51E4\u51F0\u6697\u7EB9\u6696\u5149\u7ED5\u5854\u8EAB\uFF0C\u7EA2\u91D1\u51C6\u661F\u7784\u51C6\uFF0C\u843D\u7A33\u7EA2\u91D1\u706B\u51E4\u957F\u9888\u53F3\u7FFC\u5C3E\u7FBD\u5377\u6210\u706B\u73AF",
       fill: "#8f2417",
       edge: "#1c0603",
       accent: "#ff9a3c",
@@ -645,7 +621,6 @@
       id: "blacksteel",
       name: "\u9ED1\u94A2\u7194\u7089",
       rank: "\u7A00\u6709",
-      tagline: "\u9ED1\u94A2\u5854\u8EAB\u7194\u6E23\u6EDA\u843D\uFF0C\u706B\u94B3\u51C6\u661F\uFF0C\u843D\u7A33\u8FF8\u953B\u6253\u706B\u661F",
       fill: "#2b2f34",
       edge: "#0c0f12",
       accent: "#ff4d29",
@@ -658,7 +633,6 @@
       id: "aureate",
       name: "\u938F\u91D1\u5723\u6BBF",
       rank: "\u9AD8\u7EA7",
-      tagline: "\u767D\u91D1\u5854\u8EAB\u91D1\u5C18\u6D6E\u52A8\uFF0C\u65E5\u5195\u51C6\u661F\uFF0C\u843D\u7A33\u7EFD\u5723\u8F89\u65E5\u5195",
       fill: "#e8d8b4",
       edge: "#7a5c2e",
       accent: "#ffd77a",
@@ -824,7 +798,7 @@
   var CRANE_ART = CRANES.map((item) => item.art || item.id);
   var CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
   var CRANE_LAYOUTS = Array.from({ length: CRANE_ART.length }, () => ({ ...CRANE_FRAME }));
-  var CRANE_TOP_INK = [98, 82, 80, 140, 81, 71, 73, 101, 43, 94, 91];
+  var CRANE_TOP_INK = [72, 82, 80, 140, 81, 71, 73, 101, 43, 94, 91];
   var AIR_CANNON_MUZZLE = { x: 280, y: 112 };
   var AIR_CANNON_BARREL = 34;
   var CRANE_SIGNATURE_FX = /* @__PURE__ */ new Set([
@@ -9001,6 +8975,7 @@
   // src/wechat-ui.js
   var W2 = 390;
   var H2 = 693;
+  var DEMO_TOOLS_ENABLED = false;
   var TABS = [
     ["skins", "\u7BB1\u5B50"],
     ["cranes", "\u5854\u540A"],
@@ -9240,6 +9215,7 @@
     }
     // 游戏内演示工具：自动演示开关 + 场景跳转入口，均位于底部松钩区两侧，避免遮挡塔身。
     drawPlayTools(ctx) {
+      if (!DEMO_TOOLS_ENABLED) return;
       const y = 626;
       this.button(ctx, 12, y, 104, 40, this.game.autoMode ? "\u505C\u6B62\u81EA\u52A8" : "\u81EA\u52A8\u6F14\u793A");
       this.button(ctx, 124, y, 104, 40, "\u573A\u666F\u8DF3\u8F6C");
@@ -9273,7 +9249,7 @@
     }
     drawHome(ctx) {
       const top = this.game.chromeShift();
-      const boltY = 96 + top;
+      const boltY = 144 + top;
       this.panel(ctx, 272, boltY, 100, 28, 14, "rgba(8,24,33,.62)");
       ctx.strokeStyle = "rgba(255,255,255,.14)";
       ctx.lineWidth = 1;
@@ -9867,7 +9843,7 @@
           }
           return;
         }
-        if (y >= 626 && y < 666) {
+        if (DEMO_TOOLS_ENABLED && y >= 626 && y < 666) {
           if (x >= 12 && x <= 116) {
             startMusic();
             this.game.toggleAuto();

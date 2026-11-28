@@ -20,6 +20,9 @@ import {
 
 const W = 390;
 const H = 693;
+// 自动演示 / 场景跳转是开发测试入口，手机试玩时默认屏蔽：不绘制按钮，也不响应触摸热区。
+// 内部 API（toggleAuto / jumpToScene）仍保留，需要调试时把这里改为 true 即可。
+const DEMO_TOOLS_ENABLED = false;
 const TABS = [
   ["skins", "箱子"],
   ["cranes", "塔吊"],
@@ -283,6 +286,7 @@ export class WechatUI {
 
   // 游戏内演示工具：自动演示开关 + 场景跳转入口，均位于底部松钩区两侧，避免遮挡塔身。
   drawPlayTools(ctx) {
+    if (!DEMO_TOOLS_ENABLED) return;
     const y = 626;
     this.button(ctx, 12, y, 104, 40, this.game.autoMode ? "停止自动" : "自动演示");
     this.button(ctx, 124, y, 104, 40, "场景跳转");
@@ -318,7 +322,7 @@ export class WechatUI {
   drawHome(ctx) {
     const top = this.game.chromeShift();
     // 塔臂末端的右下方浮动胶囊：螺母在上、每日分享在下，替代顶部 logo/钱包和底部黄条。
-    const boltY = 96 + top;
+    const boltY = 144 + top;
     this.panel(ctx, 272, boltY, 100, 28, 14, "rgba(8,24,33,.62)");
     ctx.strokeStyle = "rgba(255,255,255,.14)";
     ctx.lineWidth = 1;
@@ -908,7 +912,7 @@ export class WechatUI {
         }
         return;
       }
-      if (y >= 626 && y < 666) {
+      if (DEMO_TOOLS_ENABLED && y >= 626 && y < 666) {
         if (x >= 12 && x <= 116) {
           startMusic();
           this.game.toggleAuto();

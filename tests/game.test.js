@@ -641,9 +641,20 @@ test("home layout and in-game HUD use the new lightweight composition", () => {
   assert.match(gameSource, /const BOOM_Y = 74;/);
   assert.match(gameSource, /const boomBase = idle \? Math\.max\(42, BOOM_Y\) : BOOM_Y/);
   // 塔帽/火焰不能被画布上沿裁掉：按素材顶部像素给投影留出安全边距。
-  assert.match(gameSource, /const CRANE_TOP_INK = \[/);
+  // 樱花工坊塔帽用五瓣樱花替代旧尖顶；素材顶部像素变小，留白值同步为 72。
+  assert.match(gameSource, /const CRANE_TOP_INK = \[72, /);
+  const craneArt = fs.readFileSync(path.join(here, "../scripts/generate-signature-cranes.mjs"), "utf8");
+  assert.match(craneArt, /function sakuraCrest\(cx, cy, t\)/);
+  assert.match(craneArt, /sakuraCrest\(206, 104, t\)/);
   assert.match(gameSource, /const destY = Math\.max\(boomBase \+ lift - boomY \* scale, 8 \+ lift - topInk \* scale\)/);
-  assert.match(ui, /const boltY = 96 \+ top/);
+  // 首页胶囊下移到塔臂末端太阳能板下方，避免与星云等末端装饰垂片重叠。
+  assert.match(css, /\.home-floating-bar[\s\S]*?top: 22%/);
+  assert.match(ui, /const boltY = 144 \+ top/);
+  // 手机试玩屏蔽两个测试入口：网页工具条默认 hidden；微信端常量关闭绘制与触摸热区。
+  assert.match(html, /<div class="demo-tools hidden">/);
+  assert.match(ui, /const DEMO_TOOLS_ENABLED = false;/);
+  assert.match(ui, /if \(!DEMO_TOOLS_ENABLED\) return;/);
+  assert.match(ui, /if \(DEMO_TOOLS_ENABLED && y >= 626 && y < 666\) \{/);
   // 层数 + 区域从顶部横条挪到右侧竖排仪表卡；塔身平衡条已移除。
   assert.match(gameSource, /右侧竖排仪表/);
   assert.match(gameSource, /const cardX = W - cardW - 12/);

@@ -106,11 +106,12 @@ canvas { display: block; width: 100%; height: 100%; }
   font-size: calc(14px * var(--s));
   font-weight: 600;
 }
-/* 首页浮动胶囊：塔臂加长后贴到塔臂末端的右下方，螺母在上、每日分享在下。 */
+/* 首页浮动胶囊：塔臂加长后贴到塔臂末端的右下方，螺母在上、每日分享在下。
+   top 下移到塔臂末端太阳能板下方（≈22% / 153px），避免与垂下的太阳能板重叠。 */
 .home-floating-bar {
   position: absolute;
   z-index: 6;
-  top: 15%;
+  top: 22%;
   left: auto;
   right: calc(14px * var(--s));
   display: flex;

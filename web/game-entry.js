@@ -492,7 +492,7 @@ function renderSkins() {
     card.innerHTML = `
       <div class="skin-swatch shape-${skin.shape}" style="${spriteStyle}"></div>
       <div class="product-meta">
-        <div><span class="rank-line" data-rank="${skin.rank || ""}">${skin.rank || ""}</span><strong>${skin.name}</strong><span>${skin.tagline}</span><span class="unlock-line">${unlockText(skin, owned)}</span></div>
+        <div><span class="rank-line" data-rank="${skin.rank || ""}">${skin.rank || ""}</span><strong>${skin.name}</strong><span class="unlock-line">${unlockText(skin, owned)}</span></div>
         <span class="price">${productStatus(skin, owned, equippedSkin === skin.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
@@ -527,7 +527,7 @@ function renderCranes() {
     card.innerHTML = `
       <div class="crane-swatch artwork-swatch" style="background-image:url(${craneArtworkUrl(crane.spriteIndex)})"></div>
       <div class="product-meta">
-        <div><span class="rank-line" data-rank="${crane.rank || ""}">${crane.rank || ""}</span><strong>${crane.name}</strong><span>${crane.tagline}</span><span class="unlock-line">${unlockText(crane, owned)}</span></div>
+        <div><span class="rank-line" data-rank="${crane.rank || ""}">${crane.rank || ""}</span><strong>${crane.name}</strong><span class="unlock-line">${unlockText(crane, owned)}</span></div>
         <span class="price">${productStatus(crane, owned, equippedCrane === crane.id)}</span>
       </div>`;
     card.addEventListener("click", () => {

@@ -117,7 +117,26 @@ function hexPoints(cx, cy, r) {
   }).join(" ");
 }
 
-// 樱花工坊：竹木双弦桁架 + 梅花节点 + 飞檐塔帽 + 木质悬窗舱。
+// 樱花花冠：五片顶端带凹口的花瓣 + 花蕊，作为樱花工坊塔帽顶饰，替代旧的小尖顶。
+function sakuraCrest(cx, cy, t) {
+  const petal = "M0 5 C-13-5 -21-20 -12-29 Q-6-33 0-25 Q6-33 12-29 C21-20 13-5 0 5Z";
+  const inner = "M0 1 C-8-5 -13-15 -7-22 Q0-26 0-19 Q7-26 7-22 C13-15 8-5 0 1Z";
+  return `
+    ${times(5, (i) => `<g transform="translate(${cx} ${cy}) rotate(${i * 72})">
+      ${path(petal, "url(#body)", t.edge, 2.2)}
+      ${path(inner, t.accent, "none", 0, 'opacity=".55"')}
+    </g>`)}
+    ${circle(cx, cy, 7, t.accent, t.edge, 1.8)}
+    ${times(6, (i) => {
+      const a = (Math.PI * 2 * i) / 6 - Math.PI / 2;
+      const ex = cx + Math.cos(a) * 13;
+      const ey = cy + Math.sin(a) * 13;
+      return `${line(cx + Math.cos(a) * 3, cy + Math.sin(a) * 3, ex, ey, t.edge, 1.3)}`
+        + `${circle(ex, ey, 2, t.accent2, t.edge, 0.9)}`;
+    })}`;
+}
+
+// 樱花工坊：竹木双弦桁架 + 梅花节点 + 樱花飞檐塔帽 + 木质悬窗舱。
 function sakura(t) {
   const mast = `
     ${panel(150, 150, 56, 1110, 6, "url(#bodyH)", t.edge, 3.5)}
@@ -148,11 +167,9 @@ function sakura(t) {
   const cap = `
     ${path("M150 154h112l-16-12H166z", "url(#body)", t.edge, 3)}
     ${path("M158 142h96l-18-14H176z", t.light, t.edge, 2.6)}
-    ${path("M172 128h68l-14-12H186z", t.metal, t.edge, 2.4)}
-    ${path("M188 116h36l-10-9h-16z", t.light, t.edge, 2.2)}
-    ${circle(206, 104, 4.5, t.accent, t.edge, 1.8)}
     ${hi(162, 140, 246, 140, 1.4, ".55")}
-    ${times(3, (i) => `<path d="M${172 + i * 32} 148l-6 8 12 0z" fill="${t.accent}" stroke="${t.edge}" stroke-width="1.4"/>`)}`;
+    ${times(3, (i) => `<path d="M${172 + i * 32} 148l-6 8 12 0z" fill="${t.accent}" stroke="${t.edge}" stroke-width="1.4"/>`)}
+    ${sakuraCrest(206, 104, t)}`;
   const cabin = `
     ${path("M182 244h74l-10-14h-54z", t.light, t.edge, 2.6)}
     ${path("M186 246h66v72l-14 22h-38l-14-22z", "url(#body)", t.edge, 3.4)}
