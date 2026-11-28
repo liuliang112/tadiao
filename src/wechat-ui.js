@@ -6,6 +6,7 @@ import {
   CRANES,
   SKINS,
   WELCOME_GIFT,
+  sortByRank,
   backgroundById,
   craneById,
   skinById,
@@ -91,6 +92,8 @@ export class WechatUI {
     setSfxEnabled(this.sfxOn);
     setMusicEnabled(this.musicOn);
     this.game.hooks.onPaint = (ctx) => this.draw(ctx);
+    // 旧存档里 equippedSkin 可能指向已下架的箱皮（熔火锻箱/鎏金圣殿箱），回退到免费套。
+    if (!SKINS.some((item) => item.id === this.equippedSkin)) this.equippedSkin = "wood";
     this.game.setSkin(this.equippedSkin);
     // 旧存档里 equippedCrane 可能指向已下架的塔吊，回退到免费套。
     if (!CRANES.some((item) => item.id === this.equippedCrane)) this.equippedCrane = CRANES[0].id;
@@ -191,8 +194,8 @@ export class WechatUI {
   }
 
   items() {
-    if (this.tab === "skins") return SKINS;
-    if (this.tab === "cranes") return CRANES;
+    if (this.tab === "skins") return sortByRank(SKINS);
+    if (this.tab === "cranes") return sortByRank(CRANES);
     if (this.tab === "backgrounds") return BACKGROUNDS;
     return COIN_PACKS;
   }
@@ -365,7 +368,7 @@ export class WechatUI {
     ctx.fillText("塔吊叠叠乐", 20, panelTop + 22);
     ctx.textAlign = "right";
     ctx.font = "12px sans-serif";
-    ctx.fillText(`${this.bestClean} 层 · ${skinById(this.equippedSkin).name}`, 370, panelTop + 21);
+    ctx.fillText(`${this.bestClean} 层 · ${craneById(this.equippedCrane).name}`, 370, panelTop + 21);
     this.button(ctx, 20, panelTop + 32, 350, 48, "开始吊装", true);
     // 四个入口改成有底色的实体按钮，高度与字号加大，避免小字挤在面板底部。
     ["成就", "工坊", "好友榜", "设置"].forEach((label, index) => {
@@ -534,7 +537,9 @@ export class WechatUI {
     ctx.stroke();
     this.drawProductArt(ctx, item, x + 8, y + 8, 156, 82);
     ctx.textAlign = "left";
-    ctx.fillStyle = item.rank === "顶级" ? "#ffc857" : item.rank === "高级" ? "#7eb6ff" : "#8cd6ad";
+    ctx.fillStyle = item.rank === "顶级" ? "#ffc857"
+      : item.rank === "稀有" ? "#d7a6ff"
+        : item.rank === "高级" ? "#7eb6ff" : "#8cd6ad";
     ctx.font = "bold 9px sans-serif";
     ctx.fillText(item.rank || item.label || "吊钩币", x + 10, y + 104);
     ctx.fillStyle = "#fff";

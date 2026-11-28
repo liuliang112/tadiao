@@ -1,4 +1,4 @@
-import { BACKGROUNDS, CARGO_ART, backgroundById, craneById, skinById } from "./catalog.js";
+import { BACKGROUNDS, CARGO_ART, CRANES, backgroundById, craneById, skinById } from "./catalog.js";
 
 const W = 390;
 const H = 693;
@@ -21,21 +21,24 @@ const ROPE_ANCHOR_X = 196;
 const ROPE_ANCHOR_Y = BOOM_Y + 8;
 const MAST_LEFT = 6;
 const JIB_RIGHT = Math.round(ROPE_ANCHOR_X + Math.sin(MAX_SWING_ANGLE) * ROPE_LENGTH + 46);
-// 与 catalog 的 CRANES 同序：按命中特效表现力从入门到顶级排列，樱花开局免费。
-// 只保留 10 套签名塔吊（独立的塔帽/驾驶室/塔身/吊臂造型），统一坐标契约。
-const CRANE_ART = [
-  "sakura", "abyss", "jade", "glacier", "nebula",
-  "steampunk", "nano", "volt", "phoenix",
-];
+// 素材名一律从目录派生：art 字段用于「展示 id 与素材文件名不同」的情况，
+// 一套塔吊一类素材，新增/下架只改 catalog.js，不再各处硬编码名单。
+const CRANE_ART = CRANES.map((item) => item.art || item.id);
 const CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
 const CRANE_LAYOUTS = Array.from({ length: CRANE_ART.length }, () => ({ ...CRANE_FRAME }));
+// 黑钢塔臂 y≈168 接近统一契约，沿用默认值即可。
+// 鎏金圣殿已重做为同一套程序化扁平素材，也回到统一契约，不再需要旧写实图的单独校准。
 // 各素材最上方的实际像素（从透明 PNG 的 alpha bbox 测得）。塔臂高度固定后，
 // 顶部装饰不能顶破画布上沿：投影时按这个值给塔帽留出安全边距。
-const CRANE_TOP_INK = [105, 108, 104, 102, 99, 98, 95, 96, 76];
+const CRANE_TOP_INK = [98, 82, 80, 140, 81, 71, 73, 101, 43, 94, 91];
+// 蒸汽铁师塔顶气压炮：素材里白色炮口椭圆的中心（720x1280 源图坐标）。
+// 动态炮管从这里接出去旋转瞄准，保证「同一门炮在动」，不是浮空特效。
+const AIR_CANNON_MUZZLE = { x: 280, y: 112 };
+const AIR_CANNON_BARREL = 34;
 // 有专属三层特效的塔吊；特效只在渲染阶段绘制，绝不参与落点判定或任何数值计算。
 const CRANE_SIGNATURE_FX = new Set([
   "glacier", "sakura", "abyss", "volt", "jade", "nebula",
-  "steampunk", "phoenix", "nano",
+  "steampunk", "phoenix", "nano", "blacksteel", "aureate",
 ]);
 // 三层特效配置：ambient 常驻 / aim 瞄准 / impact 命中。全部为纯视觉参数。
 // 常驻层只作用左侧塔身带（x<70），不进入中部箱子堆叠区；瞄准层只在箱子外围（中心留空）；
@@ -44,12 +47,14 @@ const CRANE_FX = {
   glacier: { ambient: "frostMist", aim: "iceFrame", impact: "iceBurst", rope: "#9fdcf0", glow: "#dff6ff" },
   sakura:  { ambient: "petalDrift", aim: "petalFrame", impact: "petalBurst", rope: "#e6aebd", glow: "#ffe6ef" },
   abyss:   { ambient: "sonarMist", aim: "sonarFrame", impact: "sonarBurst", rope: "#62c9c4", glow: "#c9fff5" },
-  volt:    { ambient: "staticArc", aim: "voltFrame", impact: "voltBurst", rope: "#4b3f86", glow: "#bfe9ff" },
+  volt:    { ambient: "staticArc", aim: "voltFrame", impact: "voltBurst", rope: "#2c5666", glow: "#bfe9ff" },
   jade:    { ambient: "leafDrift", aim: "leafFrame", impact: "leafBurst", rope: "#7cc49a", glow: "#dff6df" },
   nebula:  { ambient: "starMist", aim: "starFrame", impact: "starBurst", rope: "#7fb6c9", glow: "#bff0ff" },
-  steampunk: { ambient: "gearMist", aim: "brassLockFrame", impact: "steamBurst", rope: "#a17e42", glow: "#ffe0a0" },
+  steampunk: { ambient: "airMist", aim: "airRing", impact: "airImpact", rope: "#a17e42", glow: "#ffe0a0" },
   phoenix: { ambient: "emberGlow", aim: "phoenixFrame", impact: "phoenixBurst", rope: "#c9482a", glow: "#ffd05a" },
   nano:    { ambient: "holoGrid", aim: "holoFrame", impact: "holoBurst", rope: "#2f9c96", glow: "#7dfff0" },
+  blacksteel:{ ambient: "forgeEmbers", aim: "forgeTongs", impact: "forgeHammer", rope: "#5a2018", glow: "#ff8a4a" },
+  aureate: { ambient: "goldDust", aim: "haloFrame", impact: "sanctumBurst", rope: "#8a6c35", glow: "#ffe9a8" },
 };
 
 // 连击庆祝主题：每套塔吊用自己的主色/高光色与专属符号形状，取代旧的公共青/金/紫光环。
@@ -64,6 +69,8 @@ const COMBO_THEME = {
   nano:     { main: "#5fe6d6", hot: "#dcfffa", motif: "hex" },
   volt:     { main: "#8fd0ff", hot: "#f0faff", motif: "bolt" },
   phoenix:  { main: "#ffb03a", hot: "#fff0c2", motif: "feather" },
+  blacksteel:{ main: "#ff5a2e", hot: "#ffe0a8", motif: "forgeSlag" }, // 专属符号，不复用公共 spark；区分靠符号本身，不靠转速
+  aureate:  { main: "#ffd77a", hot: "#fff8dc", motif: "crown" },
 };
 
 // 把 #rgb / #rrggbb 转成 rgba(...)，供连击光环做透明度渐变。
@@ -336,6 +343,8 @@ export class StackGame {
     this.craneFx = null;
     // 10 连虚影用独立的短生命周期，避免自动演示下一次落箱覆盖 craneFx 后看不到。
     this.comboPhantom = null;
+    // 蒸汽铁师气压炮：独立生命周期，命中锚定刚落稳的箱子。
+    this.airCannon = null;
     this.landingText = "";
     this.landingTextTime = 0;
     this.frostShield = 0;
@@ -529,6 +538,7 @@ export class StackGame {
     this.dropBox = null;
     this.craneFx = null;
     this.comboPhantom = null;
+    this.airCannon = null;
     this.combo = 0;
     this.feedback = null;
     this.zoneBanner = null;
@@ -648,6 +658,10 @@ export class StackGame {
     if (this.comboPhantom) {
       this.comboPhantom.life -= dt;
       if (this.comboPhantom.life <= 0) this.comboPhantom = null;
+    }
+    if (this.airCannon) {
+      this.airCannon.life += dt;
+      if (this.airCannon.life >= this.airCannon.total) this.airCannon = null;
     }
     if (this.ufoEncounter) {
       this.ufoEncounter.life += dt;
@@ -806,6 +820,18 @@ export class StackGame {
         this.message = "高度目标完成";
         this.emit("onChallenge", { ...this.challenge, score: this.score });
       }
+    }
+    // 蒸汽铁师：每次落箱发一枚小气压炮；五连完美升级为「锁定」超级大炮。
+    // 大炮替代同一次小炮，不叠加两发，避免同帧互相盖住。
+    if (this.craneStyle.id === "steampunk") {
+      const superShot = ratio <= 0.08 && this.combo % 5 === 0;
+      this.airCannon = {
+        life: 0,
+        total: superShot ? 1.6 : 0.72,
+        kind: superShot ? "super" : "small",
+        blockIndex: this.craneFx.blockIndex,
+        blockX: this.craneFx.blockX,
+      };
     }
     this.showLandingFeedback(ratio);
     if (this.height === 1) this.message = "落得越准，塔身越稳";
@@ -967,6 +993,8 @@ export class StackGame {
     this.drawCraneAim(ctx);
     this.drawFrostShield(ctx);
     this.drawCraneFx(ctx);
+    // 蒸汽铁师的气压炮：压在塔吊/箱子上、HUD 之下。
+    this.drawAirCannon(ctx);
     this.drawComboPhantomSweep(ctx);
     this.drawLandingWord(ctx);
     this.drawHud(ctx);
@@ -1005,8 +1033,25 @@ export class StackGame {
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       return;
     }
-    ctx.fillStyle = this.backgroundStyle?.top || "#8ec8ee";
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // 高空：胶囊安全区与宽高比留白原本只填一层纯色，和下方渐变星空形成硬分界
+    // （真机看起来就是顶部一块黑）。这里用与 drawAltitudeSky 同一组颜色和同一段
+    // 屏幕映射铺满整块画布，视口上方先铺起始色，保证逻辑 y=0 处无缝衔接。
+    const zone = getZone(this.height);
+    const inSpace = this.height >= ALTITUDE.orbit;
+    const usePurchasedSky = !inSpace && this.height < ALTITUDE.clouds && this.backgroundStyle?.id !== "daybreak";
+    const topColor = usePurchasedSky ? this.backgroundStyle?.top : zone.top;
+    const bottomColor = inSpace ? "#05070f" : zone.bottom;
+    const viewTopPx = (this.viewOffsetY || 0) * dpr;
+    if (viewTopPx > 0) {
+      ctx.fillStyle = topColor;
+      ctx.fillRect(0, 0, this.canvas.width, viewTopPx);
+    }
+    const gradient = ctx.createLinearGradient(0, viewTopPx, 0, this.canvas.height);
+    gradient.addColorStop(0, topColor);
+    gradient.addColorStop(0.58, usePurchasedSky ? this.backgroundStyle?.bottom : zone.bottom);
+    gradient.addColorStop(1, bottomColor);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, viewTopPx, this.canvas.width, this.canvas.height - viewTopPx);
   }
 
   drawSky(ctx) {
@@ -2189,10 +2234,472 @@ export class StackGame {
       ctx.moveTo(x, y - s);
       ctx.lineTo(x, y + s);
       ctx.stroke();
+    } else if (motif === "spark") {
+      // 锻打火星：四芒火花，中心留一点白热。
+      ctx.moveTo(x, y - s * 1.5); ctx.lineTo(x + s * 0.32, y - s * 0.3);
+      ctx.lineTo(x + s * 1.5, y); ctx.lineTo(x + s * 0.32, y + s * 0.3);
+      ctx.lineTo(x, y + s * 1.5); ctx.lineTo(x - s * 0.32, y + s * 0.3);
+      ctx.lineTo(x - s * 1.5, y); ctx.lineTo(x - s * 0.32, y - s * 0.3);
+      ctx.closePath(); ctx.fill();
+    } else if (motif === "crown") {
+      // 圣殿冠冕：三尖冠＋底缘，金辉主题。
+      ctx.moveTo(x - s, y + s * 0.7);
+      ctx.lineTo(x - s, y - s * 0.6);
+      ctx.lineTo(x - s * 0.4, y - s * 0.05);
+      ctx.lineTo(x, y - s * 1.1);
+      ctx.lineTo(x + s * 0.4, y - s * 0.05);
+      ctx.lineTo(x + s, y - s * 0.6);
+      ctx.lineTo(x + s, y + s * 0.7);
+      ctx.closePath(); ctx.fill();
+    } else if (motif === "air") {
+      // 压缩空气涡环：侧向椭圆环＋中心留空，白色气旋主题。
+      ctx.ellipse(x, y, s, s * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y, s * 0.55, s * 0.34, 0, 0, Math.PI * 2);
+      ctx.stroke();
     } else {
       ctx.arc(x, y, s * 0.8, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // 温度插值：heat=1 白热 → heat=0 淬火后的青黑钢，供黑钢锻造叙事共用。
+  forgeHeatColor(hot, cold, heat) {
+    const h = Math.max(0, Math.min(1, heat));
+    const r = Math.round(cold[0] + (hot[0] - cold[0]) * h);
+    const g = Math.round(cold[1] + (hot[1] - cold[1]) * h);
+    const b = Math.round(cold[2] + (hot[2] - cold[2]) * h);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // 锤头砸中箱面的撞击火花：白热接触闪光 + 放射状火星，一眼看懂是「锤子砸下去」。
+  // 刻意不画横向弧线（旧版像一条凭空冒出的橙线）。heat 控制火星亮度与冷却。
+  drawForgeImpactMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
+    if (alpha <= 0.002) return;
+    const h = Math.max(0, Math.min(1, heat));
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalAlpha = alpha;
+    // 接触点白热闪光：一小团亮斑，不是一条线。
+    const flash = ctx.createRadialGradient(x, y, 0.5, x, y, size * 1.25);
+    flash.addColorStop(0, `rgba(255,255,246,${(0.98 * h).toFixed(3)})`);
+    flash.addColorStop(0.3, `rgba(255,208,130,${(0.7 * h).toFixed(3)})`);
+    flash.addColorStop(0.62, `rgba(255,112,40,${(0.3 * h).toFixed(3)})`);
+    flash.addColorStop(1, "rgba(150,36,8,0)");
+    ctx.fillStyle = flash;
+    ctx.beginPath(); ctx.ellipse(x, y, size * 1.25 * spread, size * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+    // 放射状火星：从接触点向外迸射，上半球为主（锤击溅射方向），末端带亮点。
+    for (let i = 0; i < 9; i += 1) {
+      const a = -Math.PI + (i / 8) * Math.PI;
+      const r0 = size * (0.35 + (i % 3) * 0.12);
+      const r1 = size * (1.1 + (i % 2) * 0.55) * spread;
+      const ex = x + Math.cos(a) * r1;
+      const ey = y + Math.sin(a) * r1 * 0.7;
+      ctx.strokeStyle = this.forgeHeatColor([255, 140, 60], [90, 120, 130], h);
+      ctx.lineWidth = Math.max(1, size * 0.09);
+      ctx.globalAlpha = alpha * h * (0.55 + (i % 3) * 0.18);
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.7);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      ctx.fillStyle = "#fff3d0";
+      ctx.beginPath(); ctx.arc(ex, ey, Math.max(1, size * 0.07), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 淬火蒸汽：白热钢遇冷的那一刻，两侧"滋"地喷出白色蒸汽刃，随后翻卷上升消散。
+  // 用竖向拉长的软蒸汽团(scale 椭圆渐变)，而不是一团圆灰雾——其余塔吊都是"发光"，
+  // 只有黑钢是"冒汽"，这是它独有的物理质感。
+  drawForgeQuench(ctx, x, y, size, alpha, progress) {
+    if (alpha <= 0.002) return;
+    ctx.save();
+    const rise = Math.max(0, Math.min(1, progress));
+    // ① 淬火瞬间：钢口两侧横向喷出的两股蒸汽刃，快进快出。
+    if (rise < 0.36) {
+      const burst = Math.min(1, rise / 0.1) * Math.max(0, (0.36 - rise) / 0.26);
+      for (const dir of [-1, 1]) {
+        const px = x + dir * size * (0.45 + rise * 1.6);
+        const py = y - size * 0.12 - rise * size * 0.34;
+        const rx = size * (0.7 + rise * 1.3);
+        const ry = size * (0.16 + rise * 0.16);
+        const a = alpha * burst * 0.72;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(250,253,255,${a.toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(224,238,248,${(a * 0.4).toFixed(3)})`);
+        g.addColorStop(1, "rgba(210,230,242,0)");
+        ctx.fillStyle = g;
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    // ② 上升蒸汽：八团竖向拉长的软蒸汽错落翻卷，越高越大越淡。
+    const puffs = 8;
+    for (let i = 0; i < puffs; i += 1) {
+      const q = (i + 0.5) / puffs;
+      const local = Math.max(0, Math.min(1, (rise - q * 0.24) / (1 - q * 0.24)));
+      if (local <= 0) continue;
+      const drift = Math.sin(i * 2.6 + rise * 3.2) * size * (0.22 + q * 0.7);
+      const px = x + drift;
+      const py = y - size * (0.12 + q * 1.9) - local * size * 1.4;
+      const rx = size * (0.36 + q * 0.62 + local * 0.4);
+      const ry = size * (0.5 + q * 0.85 + local * 0.65);
+      const a = alpha * (1 - local) * (1 - local) * (0.52 - q * 0.2);
+      if (a <= 0.004) continue;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(rx, ry);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(248,252,255,${a.toFixed(3)})`);
+      g.addColorStop(0.5, `rgba(216,234,246,${(a * 0.45).toFixed(3)})`);
+      g.addColorStop(1, "rgba(200,222,238,0)");
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // 蒸汽里未熄的余烬：随淬火推进向上飘、逐渐熄灭。
+    ctx.fillStyle = "#ff9a4a";
+    for (let i = 0; i < 4; i += 1) {
+      const ember = Math.max(0, 1 - rise * 1.5);
+      if (ember <= 0.02) break;
+      const px = x + Math.sin(i * 3.1 + rise * 4) * size * 0.8;
+      const py = y - size * (0.3 + rise * (0.8 + i * 0.25));
+      ctx.globalAlpha = alpha * ember * 0.85;
+      ctx.beginPath(); ctx.arc(px, py, 1 + (i % 2) * 0.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 每 5 次锤击的加强：一记重锤把箱面砸出一圈又粗又亮的强气浪，向四周扩散。
+  // 12 段近连续的厚气流带（波锋白热→橙红→透明渐变）+ 波前厚弧 + 翻卷气流 + 径向推力线
+  // + 触发瞬间白核 + 滞后余波 + 掀起的火星，做出"空气被锤头狠狠推开"的体积感。
+  // 刻意不做细的均匀闭合发光环：靠厚度、翻卷、明暗与分段缺口区分于其他塔吊的"光圈"。
+  // progress 0→1 扩散殆尽，alpha 由命中层按生命周期淡入淡出。只消费传入参数。
+  drawForgeShockwave(ctx, x, y, progress, alpha) {
+    if (alpha <= 0.002 || progress <= 0 || progress >= 1) return;
+    const p = Math.max(0, Math.min(1, progress));
+    const ease = 1 - (1 - p) * (1 - p);       // 先猛后缓的冲击波锋面
+    const r = 16 + ease * 150;                // 波前半径 16 → 166，扩散更远
+    const band = 62 * (1 - p * 0.48) + 12;    // 气浪厚度 74 → 42，粗大厚实
+    const fade = alpha * (1 - p * 0.32);      // 消散更慢，后期仍明显
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.68);                       // 沿箱面透视压扁，但保留体积
+
+    const rin = Math.max(3, r - band);
+    const rout = r + band * 0.42;
+
+    // ① 一圈粗厚的气流带：12 段近连续（每段留极小缺口），白热波锋在外、橙红在内。
+    const segs = 12;
+    for (let i = 0; i < segs; i += 1) {
+      const a0 = (Math.PI * 2 * i) / segs + 0.012 + p * 0.1;
+      const a1 = a0 + (Math.PI * 2 / segs) * 0.94;
+      const wob = 1 + Math.sin(i * 2.1 + p * 4) * 0.06;
+      const rinI = rin * wob;
+      const routI = rout * wob;
+      const g = ctx.createRadialGradient(0, 0, rinI, 0, 0, routI);
+      g.addColorStop(0, `rgba(255,96,32,${(fade * 0.18).toFixed(3)})`);
+      g.addColorStop(0.28, `rgba(255,140,56,${(fade * 0.78).toFixed(3)})`);
+      g.addColorStop(0.62, `rgba(255,226,170,${(fade * 0.96).toFixed(3)})`);
+      g.addColorStop(0.86, `rgba(255,252,240,${fade.toFixed(3)})`);
+      g.addColorStop(1, "rgba(255,246,222,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, routI, a0, a1);
+      ctx.arc(0, 0, rinI, a1, a0, true);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ② 波前锋面：厚白热弧压在外缘，是空气壁最亮的部分。
+    ctx.lineCap = "round";
+    for (let i = 0; i < 9; i += 1) {
+      const a0 = (Math.PI * 2 * i) / 9 + 0.06 + p * 0.16;
+      const a1 = a0 + (Math.PI * 2 / 9) * 0.62;
+      ctx.strokeStyle = `rgba(255,253,246,${(fade * 0.95).toFixed(3)})`;
+      ctx.lineWidth = Math.max(2, 12 * (1 - p * 0.6));
+      ctx.beginPath();
+      ctx.arc(0, 0, rout - band * 0.08, a0, a1);
+      ctx.stroke();
+    }
+
+    // ③ 翻卷气流：外缘厚弧向内回卷，制造翻滚层次，避免平滑光圈。
+    for (let i = 0; i < 7; i += 1) {
+      const a = (Math.PI * 2 * i) / 7 + p * 0.5;
+      ctx.strokeStyle = `rgba(255,214,166,${(fade * 0.7).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.5, 5 * (1 - p * 0.5));
+      ctx.beginPath();
+      ctx.arc(0, 0, rout + band * 0.14, a - 0.34, a + 0.18);
+      ctx.stroke();
+    }
+
+    // ④ 径向推力线：只在气流段的后缘冲出细线，长短不齐，不做等距车轮辐条。
+    for (let i = 0; i < 9; i += 1) {
+      if (i % 3 === 1) continue; // 留空档，打散规整感
+      const a = (Math.PI * 2 * i) / 9 + 0.1 + p * 0.2 + Math.sin(i * 4.3) * 0.09;
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      const reach = (0.45 + (i % 3) * 0.22) * band;
+      ctx.strokeStyle = `rgba(255,190,120,${(fade * 0.5).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1, 2.6 * (1 - p * 0.5));
+      ctx.beginPath();
+      ctx.moveTo(c * (r - reach * 0.5), s * (r - reach * 0.5));
+      ctx.lineTo(c * (r + reach * 0.6), s * (r + reach * 0.6));
+      ctx.stroke();
+    }
+
+    // ⑤ 触发瞬间白核：刚炸开时中心一团白热闪光，随后被气浪带推开。
+    if (p < 0.32) {
+      const k = 1 - p / 0.32;
+      const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, band * 1.5);
+      rg.addColorStop(0, `rgba(255,255,250,${(alpha * k * 0.95).toFixed(3)})`);
+      rg.addColorStop(0.5, `rgba(255,232,190,${(alpha * k * 0.5).toFixed(3)})`);
+      rg.addColorStop(1, "rgba(255,180,110,0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, band * 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // ⑥ 滞后余波：慢半拍的第二圈（分段），让这一锤很重、有余响。
+    const p2 = Math.max(0, p - 0.2);
+    if (p2 > 0) {
+      const r2 = 16 + (1 - (1 - p2) * (1 - p2)) * 180;
+      ctx.strokeStyle = `rgba(255,232,196,${(alpha * (1 - p2) * 0.5).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1, 6 * (1 - p2));
+      for (let i = 0; i < 8; i += 1) {
+        const a0 = (Math.PI * 2 * i) / 8 + p2 * 0.25;
+        ctx.beginPath(); ctx.arc(0, 0, r2, a0, a0 + 0.5); ctx.stroke();
+      }
+    }
+
+    // ⑦ 被气浪掀起的火星：沿外缘抛出，说明气浪是砸出来的。
+    ctx.fillStyle = `rgba(255,224,170,${(fade * 0.95).toFixed(3)})`;
+    for (let i = 0; i < 12; i += 1) {
+      const a = (Math.PI * 2 * i) / 12 + p * 0.6;
+      const rr = rout + Math.sin(i * 2.3) * band * 0.9;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, Math.max(1, 3.2 * (1 - p)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 打铁匠（黑钢熔炉专属）：站在箱子左侧，侧脸 profile 朝右方（对着箱子）抡大锤砸箱。
+  // 可爱精致风：圆润身形、大眼高光、蓬松络腮胡、护目镜+红头巾、围裙口袋、金属高光大锤。
+  // 统一深色描边 + 渐变 + 高光，避免粗糙色块。只消费传入参数，不读游戏状态。
+  // x,y=脚底站位，size=身高，swing 0=举锤 1=砸到箱口。
+  drawForgeSmith(ctx, x, y, size, alpha, swing) {
+    if (alpha <= 0.002) return;
+    const h = size;
+    const s = Math.min(1, Math.max(0, swing));
+    const ink = "#4a2c20";
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    // 站桩固定：只让手臂挥锤，身体不位移，避免挥锤时整个人穿进箱子。
+    ctx.translate(0, h * 0.012 * Math.sin(s * Math.PI));
+
+    const skin = "#e0a473";
+    const skinShade = "#c07f50";
+    const skinLight = "#f5c9a0";
+    const beard = "#8c4a2c";
+    const beardLight = "#b46a40";
+    const apronDark = "#6d4024";
+    const shirt = "#7a4636";
+    const pants = "#4a4a58";
+    const boot = "#232028";
+    const ironDark = "#39424c";
+    const leather = "#8c5230";
+    const gold = "#e8c46a";
+
+    const skinGrad = ctx.createLinearGradient(-h * 0.3, -h * 0.7, h * 0.3, 0);
+    skinGrad.addColorStop(0, skinLight);
+    skinGrad.addColorStop(1, skin);
+    const apronGrad = ctx.createLinearGradient(-h * 0.2, -h * 0.5, h * 0.2, -h * 0.1);
+    apronGrad.addColorStop(0, "#c08048");
+    apronGrad.addColorStop(1, "#a96a3c");
+    const ironGrad = ctx.createLinearGradient(-h * 0.1, -h * 0.15, h * 0.16, h * 0.15);
+    ironGrad.addColorStop(0, "#aeb8c2");
+    ironGrad.addColorStop(0.4, "#5b6672");
+    ironGrad.addColorStop(1, ironDark);
+
+    // 远侧腿 + 靴（色深）；近侧腿 + 圆头靴（侧步站稳）
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, h * 0.018);
+    ctx.fillStyle = "#3a3946";
+    this.roundRect(ctx, -h * 0.23, -h * 0.28, h * 0.21, h * 0.28, h * 0.05); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = boot;
+    this.roundRect(ctx, -h * 0.23, -h * 0.08, h * 0.24, h * 0.1, h * 0.035); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pants;
+    this.roundRect(ctx, h * 0.0, -h * 0.28, h * 0.22, h * 0.28, h * 0.05); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = boot;
+    this.roundRect(ctx, h * 0.0, -h * 0.08, h * 0.25, h * 0.1, h * 0.035); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.18)";
+    this.roundRect(ctx, h * 0.02, -h * 0.07, h * 0.12, h * 0.02, h * 0.01); ctx.fill();
+
+    // 躯干侧视：背在左略弓、胸在右鼓起，圆润轮廓 + 深色描边
+    ctx.fillStyle = shirt;
+    ctx.lineWidth = Math.max(1, h * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(-h * 0.2, -h * 0.62);
+    ctx.quadraticCurveTo(h * 0.16, -h * 0.66, h * 0.3, -h * 0.58);
+    ctx.quadraticCurveTo(h * 0.38, -h * 0.44, h * 0.29, -h * 0.26);
+    ctx.lineTo(-h * 0.18, -h * 0.24);
+    ctx.quadraticCurveTo(-h * 0.3, -h * 0.42, -h * 0.2, -h * 0.62);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = skinGrad;
+    ctx.beginPath();
+    ctx.ellipse(h * 0.14, -h * 0.55, h * 0.13, h * 0.09, -0.2, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // 皮围裙侧视前片：圆角 + 口袋 + 缝线 + 铜扣腰带
+    ctx.fillStyle = apronGrad;
+    ctx.beginPath();
+    ctx.moveTo(-h * 0.08, -h * 0.5);
+    ctx.lineTo(h * 0.24, -h * 0.5);
+    ctx.quadraticCurveTo(h * 0.3, -h * 0.32, h * 0.28, -h * 0.16);
+    ctx.lineTo(-h * 0.16, -h * 0.16);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = apronDark; ctx.lineWidth = Math.max(1, h * 0.014);
+    ctx.beginPath(); ctx.moveTo(0, -h * 0.46); ctx.lineTo(h * 0.02, -h * 0.18); ctx.stroke();
+    ctx.fillStyle = "#c08248";
+    this.roundRect(ctx, h * 0.04, -h * 0.36, h * 0.14, h * 0.12, h * 0.02); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = leather;
+    this.roundRect(ctx, -h * 0.13, -h * 0.34, h * 0.38, h * 0.07, h * 0.02); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = gold;
+    this.roundRect(ctx, h * 0.08, -h * 0.335, h * 0.06, h * 0.045, h * 0.01); ctx.fill(); ctx.stroke();
+
+    // 侧脸 profile（朝右）：后脑在左、额头/鼻尖/下巴在右，只画近侧一只大眼。
+    const hy = -h * 0.8;
+    const r = h * 0.2;
+    ctx.fillStyle = skinGrad;
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, h * 0.02);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.85, hy - r * 0.35);
+    ctx.quadraticCurveTo(-r * 1.05, hy - r * 1.1, -r * 0.1, hy - r * 1.12);
+    ctx.quadraticCurveTo(r * 0.65, hy - r * 1.05, r * 0.8, hy - r * 0.5);
+    ctx.quadraticCurveTo(r * 0.95, hy - r * 0.25, r * 0.92, hy - r * 0.08);
+    ctx.lineTo(r * 1.15, hy + r * 0.22);   // 鼻尖
+    ctx.lineTo(r * 0.88, hy + r * 0.36);   // 鼻下
+    ctx.quadraticCurveTo(r * 0.8, hy + r * 0.45, r * 0.78, hy + r * 0.6);
+    ctx.lineTo(r * 0.72, hy + r * 0.92);   // 下巴
+    ctx.quadraticCurveTo(r * 0.3, hy + r * 1.08, -r * 0.25, hy + r * 0.95);
+    ctx.quadraticCurveTo(-r * 0.95, hy + r * 0.75, -r * 1.0, hy + r * 0.05);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 耳朵（侧视在头中部偏后）
+    ctx.fillStyle = skinShade;
+    ctx.beginPath(); ctx.ellipse(-r * 0.15, hy + r * 0.2, r * 0.22, r * 0.3, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = skinLight;
+    ctx.beginPath(); ctx.ellipse(-r * 0.12, hy + r * 0.2, r * 0.1, r * 0.16, 0.2, 0, Math.PI * 2); ctx.fill();
+    // 大眼（白底 + 瞳孔 + 高光点，可爱）
+    ctx.fillStyle = "#fff9ee";
+    ctx.beginPath(); ctx.ellipse(r * 0.5, hy + r * 0.02, r * 0.2, r * 0.24, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#3b2a22";
+    ctx.beginPath(); ctx.arc(r * 0.56, hy + r * 0.04, r * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(r * 0.5, hy - r * 0.04, r * 0.045, 0, Math.PI * 2); ctx.fill();
+    // 腮红：圆润可爱的标志，淡粉半透明
+    ctx.fillStyle = "rgba(240,120,110,0.42)";
+    ctx.beginPath(); ctx.ellipse(r * 0.34, hy + r * 0.36, r * 0.16, r * 0.1, -0.2, 0, Math.PI * 2); ctx.fill();
+    // 粗眉 + 圆鼻头
+    ctx.strokeStyle = beard; ctx.lineWidth = h * 0.03;
+    ctx.beginPath(); ctx.moveTo(r * 0.28, hy - r * 0.32); ctx.quadraticCurveTo(r * 0.5, hy - r * 0.4, r * 0.72, hy - r * 0.24); ctx.stroke();
+    ctx.fillStyle = skinShade;
+    ctx.beginPath(); ctx.arc(r * 1.08, hy + r * 0.24, r * 0.1, 0, Math.PI * 2); ctx.fill();
+    // 蓬松络腮胡（侧视腮帮→下巴，分绺 + 浅棕高光）
+    ctx.fillStyle = beard;
+    ctx.strokeStyle = "#5e301c"; ctx.lineWidth = Math.max(1, h * 0.014);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.35, hy + r * 0.42);
+    ctx.quadraticCurveTo(-r * 0.5, hy + r * 0.85, -r * 0.1, hy + r * 1.02);
+    ctx.quadraticCurveTo(r * 0.45, hy + r * 1.18, r * 0.75, hy + r * 0.88);
+    ctx.quadraticCurveTo(r * 0.9, hy + r * 0.7, r * 0.78, hy + r * 0.52);
+    ctx.quadraticCurveTo(r * 0.5, hy + r * 0.68, r * 0.2, hy + r * 0.58);
+    ctx.quadraticCurveTo(-r * 0.1, hy + r * 0.5, -r * 0.35, hy + r * 0.42);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = beardLight; ctx.lineWidth = h * 0.016;
+    ctx.beginPath(); ctx.moveTo(-r * 0.15, hy + r * 0.62); ctx.quadraticCurveTo(r * 0.2, hy + r * 0.88, r * 0.55, hy + r * 0.82); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r * 0.3, hy + r * 0.72); ctx.quadraticCurveTo(r * 0.6, hy + r * 0.8, r * 0.72, hy + r * 0.66); ctx.stroke();
+    ctx.strokeStyle = "#5e301c"; ctx.lineWidth = h * 0.014;
+    ctx.beginPath(); ctx.moveTo(r * 0.72, hy + r * 0.5); ctx.quadraticCurveTo(r * 0.84, hy + r * 0.55, r * 0.9, hy + r * 0.48); ctx.stroke();
+    // 护目镜（侧视一只镜片 + 绕后脑皮带 + 蓝镜片反光）
+    ctx.strokeStyle = leather; ctx.lineWidth = h * 0.05;
+    ctx.beginPath(); ctx.moveTo(r * 0.3, hy - r * 0.82); ctx.quadraticCurveTo(-r * 0.4, hy - r * 1.05, -r * 0.92, hy - r * 0.5); ctx.stroke();
+    ctx.fillStyle = "#6b4326";
+    ctx.beginPath(); ctx.arc(r * 0.3, hy - r * 0.8, r * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#8fd4e8";
+    ctx.beginPath(); ctx.arc(r * 0.3, hy - r * 0.8, r * 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = gold; ctx.lineWidth = h * 0.018;
+    ctx.beginPath(); ctx.arc(r * 0.3, hy - r * 0.8, r * 0.32, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.beginPath(); ctx.ellipse(r * 0.22, hy - r * 0.9, r * 0.09, r * 0.05, -0.5, 0, Math.PI * 2); ctx.fill();
+    // 红头巾 + 后脑飘带（可爱点睛）
+    ctx.fillStyle = "#b8433a";
+    ctx.strokeStyle = "#7a2a24"; ctx.lineWidth = Math.max(1, h * 0.014);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.95, hy - r * 0.5);
+    ctx.quadraticCurveTo(-r * 0.9, hy - r * 1.18, 0, hy - r * 1.2);
+    ctx.quadraticCurveTo(r * 0.5, hy - r * 1.15, r * 0.6, hy - r * 0.9);
+    ctx.quadraticCurveTo(0, hy - r * 1.0, -r * 0.95, hy - r * 0.5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.9, hy - r * 0.55);
+    ctx.quadraticCurveTo(-r * 1.4, hy - r * 0.3, -r * 1.5, hy + r * 0.1);
+    ctx.quadraticCurveTo(-r * 1.15, hy - r * 0.15, -r * 0.8, hy - r * 0.35);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // 远侧臂（身后，色深圆润）
+    ctx.strokeStyle = ink; ctx.lineWidth = h * 0.12;
+    ctx.beginPath(); ctx.moveTo(-h * 0.12, -h * 0.56); ctx.lineTo(-h * 0.22, -h * 0.34); ctx.stroke();
+    ctx.strokeStyle = skinShade; ctx.lineWidth = h * 0.1;
+    ctx.beginPath(); ctx.moveTo(-h * 0.12, -h * 0.56); ctx.lineTo(-h * 0.22, -h * 0.34); ctx.stroke();
+
+    // 近侧挥锤臂 + 大铁锤：肩为支点，锤头从左上(-2.2)抡向右侧箱口(0.55)。
+    const shoulderX = h * 0.14;
+    const shoulderY = -h * 0.56;
+    const angle = -2.2 + s * 3.0;
+    const armLen = h * 0.26;
+    const grip = h * 0.14;
+    const blade = h * 0.3;
+    const hx = shoulderX + Math.cos(angle) * (armLen + blade);
+    const hammerY = shoulderY + Math.sin(angle) * (armLen + blade);
+    const gx = shoulderX + Math.cos(angle) * armLen;
+    const gy = shoulderY + Math.sin(angle) * armLen;
+    const gripX = shoulderX + Math.cos(angle) * (armLen - grip);
+    const gripY = shoulderY + Math.sin(angle) * (armLen - grip);
+    // 粗木锤柄（深描边 + 木色 + 高光）
+    ctx.strokeStyle = ink; ctx.lineWidth = h * 0.085;
+    ctx.beginPath(); ctx.moveTo(gripX, gripY); ctx.lineTo(hx + Math.cos(angle) * h * 0.06, hammerY + Math.sin(angle) * h * 0.06); ctx.stroke();
+    ctx.strokeStyle = "#8b5a34"; ctx.lineWidth = h * 0.065;
+    ctx.beginPath(); ctx.moveTo(gripX, gripY); ctx.lineTo(hx + Math.cos(angle) * h * 0.06, hammerY + Math.sin(angle) * h * 0.06); ctx.stroke();
+    // 肌肉臂：深描边打底 + 皮肤色覆盖，圆润泡泡臂
+    ctx.strokeStyle = ink; ctx.lineWidth = h * 0.21;
+    ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY); ctx.lineTo(gx, gy); ctx.stroke();
+    ctx.strokeStyle = skin; ctx.lineWidth = h * 0.18;
+    ctx.beginPath(); ctx.moveTo(shoulderX, shoulderY); ctx.lineTo(gx, gy); ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(gx, gy, h * 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, h * 0.016);
+    ctx.beginPath(); ctx.arc(gx, gy, h * 0.08, 0, Math.PI * 2); ctx.stroke();
+    // 方形大铁锤：金属渐变 + 高光棱面 + 白热锤面 + 描边
+    ctx.save();
+    ctx.translate(hx, hammerY);
+    ctx.rotate(angle);
+    ctx.fillStyle = ironGrad;
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, h * 0.018);
+    this.roundRect(ctx, -h * 0.1, -h * 0.15, h * 0.26, h * 0.3, h * 0.03); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    this.roundRect(ctx, -h * 0.06, -h * 0.12, h * 0.05, h * 0.24, h * 0.015); ctx.fill();
+    ctx.fillStyle = "#ff9a4a";
+    this.roundRect(ctx, h * 0.11, -h * 0.15, h * 0.07, h * 0.3, h * 0.02); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
   }
 
   drawCelebrationBirds(ctx) {
@@ -2549,7 +3056,7 @@ export class StackGame {
     }
 
     const isNeon = id === "neon";
-    const isBright = id === "lunar" || id === "solar";
+    const isBright = id === "aureate" || id === "solar";
     const section = isNeon ? 50 : id === "blacksteel" ? 58 : 54;
     const innerLeft = x + width * 0.27;
     const innerRight = x + width * 0.73;
@@ -2673,19 +3180,20 @@ export class StackGame {
       ctx.stroke();
       return;
     }
-    if (id === "lunar") {
-      pulley(14, 11, "#dce5e8", "#273640");
-      ctx.fillStyle = "#273640";
+    if (id === "aureate") {
+      pulley(15, 11, "#efe0b6", "#6b4f22");
+      ctx.fillStyle = "#6b4f22";
       this.roundRect(ctx, -5, -2, 10, 8, 2);
       ctx.fill();
-      ctx.strokeStyle = "#4fc7e8";
+      ctx.strokeStyle = "#ffd77a";
       ctx.lineWidth = 2;
+      // 冠冕形小钩，与鎏金圣殿主题呼应。
       ctx.beginPath();
-      ctx.moveTo(-4, 3);
-      ctx.lineTo(-2, 7);
-      ctx.lineTo(0, 5);
-      ctx.lineTo(2, 7);
-      ctx.lineTo(4, 3);
+      ctx.moveTo(-5, 4);
+      ctx.lineTo(-3, 7);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(3, 7);
+      ctx.lineTo(5, 4);
       ctx.stroke();
       return;
     }
@@ -2767,7 +3275,7 @@ export class StackGame {
     const id = this.craneStyle.id;
     if (id === "blacksteel") return { line: "#1a1f28", stripe: "#c4473a" };
     if (id === "royal") return { line: "#3a3124", stripe: "#e2c27a" };
-    if (id === "lunar") return { line: "#3e4c58", stripe: "#d5e4ee" };
+    if (id === "aureate") return { line: "#6b552c", stripe: "#ffe9a8" };
     if (id === "solar") return { line: "#5a4524", stripe: "#f0d48a" };
     if (id === "neon") return { line: "#243044", stripe: "#7ee7e2" };
     if (id === "skyhook") return { line: "#2c2644", stripe: "#c9a6e8" };
@@ -3055,6 +3563,11 @@ export class StackGame {
       ctx.restore();
       return;
     }
+    if (mode === "airRing") {
+      this.drawAirRingAim(ctx, reach, cfg.glow, t);
+      ctx.restore();
+      return;
+    }
     if (mode === "brassLockFrame") {
       this.drawBrassLockAim(ctx, reach, cfg.glow);
       ctx.restore();
@@ -3067,6 +3580,16 @@ export class StackGame {
     }
     if (mode === "holoFrame") {
       this.drawHoloAim(ctx, reach, cfg.glow, t);
+      ctx.restore();
+      return;
+    }
+    if (mode === "forgeTongs") {
+      this.drawForgeTongsAim(ctx, reach, cfg.glow);
+      ctx.restore();
+      return;
+    }
+    if (mode === "haloFrame") {
+      this.drawHaloAim(ctx, reach, cfg.glow);
       ctx.restore();
       return;
     }
@@ -3149,6 +3672,67 @@ export class StackGame {
         ctx.arc(px, py, mode === "iceFrame" ? 1.6 : 2.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    ctx.restore();
+  }
+
+  // 黑钢熔炉瞄准：两把火钳自左右向中心咬合，钳口带一点橙热，中心留空。静态，不读 worldTime。
+  drawForgeTongsAim(ctx, reach, glow) {
+    ctx.save();
+    ctx.strokeStyle = "#4b5155";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.85;
+    const jaw = reach * 0.34;
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * reach, jaw);
+      ctx.lineTo(sx * (reach - 18), jaw * 0.72);
+      ctx.lineTo(sx * (reach - 26), jaw * 0.36);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx * reach, -jaw);
+      ctx.lineTo(sx * (reach - 18), -jaw * 0.72);
+      ctx.lineTo(sx * (reach - 26), -jaw * 0.36);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.4;
+    ctx.globalAlpha = 0.7;
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(sx * (reach - 26), -jaw * 0.36);
+      ctx.lineTo(sx * (reach - 30), 0);
+      ctx.lineTo(sx * (reach - 26), jaw * 0.36);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 鎏金圣殿瞄准：半圈日冕刻度＋上方小冠尖，中心留空。静态，不读 worldTime。
+  drawHaloAim(ctx, reach, glow) {
+    ctx.save();
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.75;
+    for (let i = 0; i < 12; i += 1) {
+      const a = (Math.PI * 2 * i) / 12 - Math.PI / 2;
+      const inner = reach - (i % 3 === 0 ? 12 : 7);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner * 0.9);
+      ctx.lineTo(Math.cos(a) * (reach - 2), Math.sin(a) * (reach - 2) * 0.9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = 0.55;
+    for (const px of [-reach + 12, reach - 12]) {
+      ctx.beginPath();
+      ctx.moveTo(px - 5, -reach + 12);
+      ctx.lineTo(px, -reach + 5);
+      ctx.lineTo(px + 5, -reach + 12);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -3344,9 +3928,19 @@ export class StackGame {
     // 命中时从塔顶射向落点的「发射类」特效：用绝对坐标，translate 之前绘制。
     // 纯视觉、仅在前 0.3~0.5 秒出现、不读任何游戏状态。
     if (isSignature && fx.mode === "hit") {
-      if (id === "volt") this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
-      else if (id === "nebula") this.drawNebulaBeam(ctx, fxX, fxY, fx.life, stage);
-      else if (id === "steampunk") this.drawSteamBlast(ctx, fxX, fxY, fx.life);
+      // 五连完美：雷霆召天空雷云齐击、星云把黑洞扩到极限并现出星空；其余连击档走常规发射层。
+      // combo 在这里只是"第几次完美"的纯视觉开关，不参与落点/稳定性/分数任何判定。
+      const fifthPerfect = this.combo > 0 && this.combo % 5 === 0;
+      if (id === "volt") {
+        if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);
+        else this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
+      } else if (id === "nebula") {
+        if (fifthPerfect) this.drawNebulaCollapse(ctx, fxX, fxY, fx.life);
+        else this.drawNebulaBeam(ctx, fxX, fxY, fx.life, stage);
+      }
+      // 蒸汽铁师的塔顶发射交给气压炮 drawAirCannon，不再叠加高压蒸汽射流。
+      else if (id === "blacksteel") this.drawForgeStrike(ctx, fxX, fxY, fx.life, comboTier);
+      // 鎏金圣殿的塔顶圣光柱激光已按用户要求移除，落箱日冕 sanctumBurst 保留。
     }
     ctx.translate(fxX, fxY);
     ctx.strokeStyle = accent;
@@ -3529,7 +4123,15 @@ export class StackGame {
       const q = marks <= 1 ? 1 : i / (marks - 1);
       const p = trail[Math.min(trail.length - 1, Math.floor(q * (trail.length - 1)))];
       ctx.globalAlpha = 0.2 + q * 0.55;
-      this.drawComboMotif(ctx, theme.motif, p.x + Math.sin(t * 3 + i) * 3, p.y, (id === "phoenix" ? 3 : 2) + tier * 0.9);
+      if (id === "blacksteel") {
+        // 黑钢尾迹只留细长熔渣，不用四芒火星重复箱口锻缝。
+        ctx.fillStyle = theme.hot;
+        ctx.beginPath();
+        ctx.ellipse(p.x + Math.sin(t * 3 + i) * 3, p.y, 1.2 + tier * 0.4, 2.6 + tier * 0.8, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        this.drawComboMotif(ctx, theme.motif, p.x + Math.sin(t * 3 + i) * 3, p.y, (id === "phoenix" ? 3 : 2) + tier * 0.9);
+      }
     }
 
     // 凤凰专属：金色火焰丝沿轨迹升腾，让"金色弧线尾迹"一眼可辨。
@@ -3811,6 +4413,796 @@ export class StackGame {
     ctx.restore();
   }
 
+  // 雷霆五连完美大招：天空翻滚雷云聚成一片，五道粗闪电一起劈向箱面，落点大爆闪。
+  // 纯视觉，只接收 life 派生的进度，不读任何游戏状态；与常规 drawVoltBolt 互斥。
+  drawVoltStorm(ctx, landX, landY, life) {
+    if (life <= 0) return;
+    const p = Math.min(1, Math.max(0, 1 - life));
+    const rnd = (n) => {
+      const v = Math.sin(n * 127.1 + 0.7) * 43758.5453;
+      return v - Math.floor(v) - 0.5;
+    };
+    const cloudY = Math.max(78, BOOM_Y - 148);   // 雷云悬在箱子上方天空
+    const cloudX = landX;
+    const form = Math.min(1, p / 0.26);           // 雷云聚合
+    const strike = Math.max(0, Math.min(1, (p - 0.26) / 0.2)); // 齐击窗口
+    const fade = Math.min(1, Math.max(0, (1 - p) / 0.34));     // 收尾消散
+    ctx.save();
+
+    // ① 雷云：一大片翻滚的积雨云压在箱子上方天空。彻底重画为"云山堆叠"——
+    // 数十枚小而柔、自带顶亮底暗渐变的云团密集成层堆叠，下层宽暗、上层窄亮，
+    // 重叠处形成自然的明暗褶皱与蓬松团块，整体是一整片有体积的乌云，不显规则几何、
+    // 也不是一坨死黑。每团颜色随高度从深灰过渡到受光亮灰，云底压暗、云顶受光。
+    if (form > 0) {
+      const fw = form;
+      const botY = cloudY + 30 * fw;
+      const rnd2 = (n) => rnd(n) + 0.5; // 0..1
+
+      // 画一枚云团：顶部受光亮、中心本色、底部背光暗，边缘柔化融入相邻云团。
+      const puff = (cx, cy, r, shade) => {
+        const a = fade;
+        if (a <= 0.002) return;
+        // shade 0=最暗(云底) 1=最亮(云顶)：颜色从深灰蓝过渡到受光浅灰蓝
+        const base = [
+          Math.round(58 + shade * 104),
+          Math.round(64 + shade * 106),
+          Math.round(82 + shade * 108),
+        ];
+        const lift = base.map((v) => Math.min(255, v + 20));
+        const dark = base.map((v) => Math.max(0, v - 38));
+        const g = ctx.createRadialGradient(cx, cy - r * 0.55, r * 0.06, cx, cy + r * 0.05, r * 1.4);
+        g.addColorStop(0, `rgba(${lift[0]},${lift[1]},${lift[2]},${(0.92 * a).toFixed(3)})`);
+        g.addColorStop(0.4, `rgba(${base[0]},${base[1]},${base[2]},${(0.82 * a).toFixed(3)})`);
+        g.addColorStop(0.7, `rgba(${dark[0]},${dark[1]},${dark[2]},${(0.58 * a).toFixed(3)})`);
+        g.addColorStop(1, `rgba(${dark[0]},${dark[1]},${dark[2]},0)`);
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(cx, cy, r * 1.4, 0, Math.PI * 2); ctx.fill();
+      };
+
+      // 三层云山：每层沿 x 铺满，云团半径与明暗随层高变化；层内数量多、彼此重叠。
+      // 层参数：[中心y, 数量, 半径基准, 明暗]
+      const layers = [
+        [botY - 10 * fw, 14, 30, 0.06],   // 底层：宽、暗、压住云底
+        [cloudY + 2 * fw, 13, 32, 0.34],   // 中层：主体
+        [cloudY - 12 * fw, 12, 29, 0.58],  // 中上层
+        [cloudY - 24 * fw, 10, 24, 0.78],  // 上层：受光
+        [cloudY - 34 * fw, 7, 18, 0.94],   // 云顶：最亮的小云塔
+      ];
+      for (let L = 0; L < layers.length; L += 1) {
+        const [cy0, count, r0, shade] = layers[L];
+        for (let i = 0; i < count; i += 1) {
+          const t = count === 1 ? 0.5 : i / (count - 1);
+          const cx = cloudX + (t - 0.5) * (350 - L * 14) * fw + (rnd2(i * 7 + L * 31) - 0.5) * 30 * fw;
+          const cy = cy0 + (rnd2(i * 13 + L * 17) - 0.5) * 18 * fw;
+          const r = (r0 + (rnd2(i * 19 + L * 23) - 0.5) * 14) * fw;
+          // 两端云团略暗、略收，做出自然的云体边缘
+          const edgeDim = 1 - Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.35;
+          puff(cx, cy, r, Math.max(0, Math.min(1, shade * edgeDim)));
+        }
+      }
+
+      // 云底暗滚边：一排错落暗团压住下缘、两端淡出，闪电正从这里劈下。
+      for (let i = 0; i < 11; i += 1) {
+        const t = i / 10;
+        const cx = cloudX + (t - 0.5) * 340 * fw + (rnd2(i + 301) - 0.5) * 20 * fw;
+        const cy = botY + (rnd2(i + 311) - 0.5) * 8 * fw;
+        const r = (22 + (i % 4) * 6) * fw;
+        const edge = Math.sin(t * Math.PI);
+        if (edge <= 0.002) continue;
+        const g = ctx.createRadialGradient(cx, cy - r * 0.3, 2, cx, cy, r);
+        g.addColorStop(0, `rgba(40,46,62,${(0.6 * fade * edge).toFixed(3)})`);
+        g.addColorStop(1, "rgba(40,46,62,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 云内闷雷：云体深处偶尔透出的紫白微光，说明云在蓄电（克制点缀，不盖过乌云本色）。
+      const flick = Math.abs(Math.sin(p * 38)) * (p < 0.55 ? 1 : 0.3);
+      for (let i = 0; i < 3; i += 1) {
+        const cx = cloudX + rnd(i * 7 + 9) * 120 * fw;
+        const cy = cloudY + 8 + rnd(i * 5 + 2) * 10;
+        const rr = (26 + i * 10) * fw;
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+        g.addColorStop(0, `rgba(168,182,225,${(0.24 * flick * fade).toFixed(3)})`);
+        g.addColorStop(1, "rgba(120,140,200,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // 云底电离须：几缕暗灰垂丝，暗示乌云压得很低。
+      ctx.strokeStyle = `rgba(56,62,80,${(0.4 * fade).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 9; i += 1) {
+        const x0 = cloudX + (i - 4) * 34 * fw + rnd(i + 71) * 10;
+        const y0 = botY + 6 * fw;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x0 + rnd(i + 81) * 6, y0 + 10 + rnd(i + 91) * 12);
+        ctx.stroke();
+      }
+    }
+
+    // ② 五道粗闪电一起劈向箱面：起点沿云底分布、终点汇聚箱子，Z 字折返 + 分叉 + 白热核心。
+    if (strike > 0) {
+      const seed = Math.floor(p * 9);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let k = 0; k < 5; k += 1) {
+        const sx = cloudX + (k - 2) * 26 + rnd(k * 2 + seed) * 9;
+        const sy = cloudY + 12;
+        // 落点有近有远，避免五道等距平行落地。
+        const ex = landX + (k - 2) * 7 + rnd(k * 3 + seed) * 8;
+        const ey = landY;
+        const path = [{ x: sx, y: sy }];
+        const segs = 7 + (k % 3); // 折角数逐道不同
+        for (let q = 1; q < segs; q += 1) {
+          const f = q / segs;
+          // 折返方向由种子决定而非严格交替，幅度每段不等，做出真实 Z 字的乱折。
+          const flip = rnd(q * 17 + k * 31 + seed * 7) > 0 ? 1 : -1;
+          const zig = flip * (7 + Math.abs(rnd(k * 9 + q * 5 + seed)) * 22) * Math.sin(f * Math.PI);
+          path.push({
+            x: sx + (ex - sx) * f + zig,
+            y: sy + (ey - sy) * f + rnd(q * 13 + k * 7 + seed) * 6,
+          });
+        }
+        path.push({ x: ex, y: ey });
+        const trace = () => {
+          ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+          for (let i = 1; i < path.length; i += 1) ctx.lineTo(path[i].x, path[i].y);
+        };
+        // 侧分叉：每道两处、方向角度各异，越往下越细。
+        for (let br = 0; br < 2; br += 1) {
+          const bp = path[2 + br * 2];
+          if (!bp) continue;
+          const dir = (k + br) % 2 ? 1 : -1;
+          ctx.strokeStyle = "#7fb4ff"; ctx.lineWidth = br ? 1 : 1.5;
+          ctx.globalAlpha = fade * (br ? 0.5 : 0.7);
+          ctx.beginPath(); ctx.moveTo(bp.x, bp.y);
+          ctx.lineTo(bp.x + dir * (12 + rnd(k + br * 3) * 14), bp.y + 14);
+          ctx.lineTo(bp.x + dir * (20 + rnd(k + br * 5) * 18), bp.y + 28); ctx.stroke();
+        }
+        // 三层主干：外辉光 / 蓝紫中层 / 白热核心
+        ctx.globalAlpha = fade * 0.32; ctx.strokeStyle = "#3f57e0"; ctx.lineWidth = 9; ctx.shadowColor = "#6a86ff"; ctx.shadowBlur = 18; trace(); ctx.stroke();
+        ctx.globalAlpha = fade * 0.6; ctx.strokeStyle = "#8fbaff"; ctx.lineWidth = 4.2; ctx.shadowBlur = 9; trace(); ctx.stroke();
+        ctx.globalAlpha = fade; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.6; ctx.shadowBlur = 0; trace(); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // 全屏冷光：齐击瞬间照亮天空
+      if (strike < 0.5) {
+        ctx.fillStyle = `rgba(160,196,255,${(0.15 * fade * (1 - strike * 2)).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+    }
+
+    // ③ 落点：五道汇聚的大爆闪 + 双层冲击环 + 电离裂纹。
+    if (strike > 0.12) {
+      const bp = Math.min(1, (strike - 0.12) / 0.5);
+      const R = 26 + bp * 30;
+      const g = ctx.createRadialGradient(landX, landY, 0.5, landX, landY, R);
+      g.addColorStop(0, `rgba(255,255,255,${(fade * 0.95).toFixed(3)})`);
+      g.addColorStop(0.3, `rgba(150,205,255,${(fade * 0.6).toFixed(3)})`);
+      g.addColorStop(1, "rgba(120,160,255,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(landX, landY, R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(190,222,255,${(fade * 0.8).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      for (let r = 0; r < 2; r += 1) {
+        ctx.beginPath();
+        ctx.ellipse(landX, landY, 12 + r * 14 + bp * 30, (12 + r * 14 + bp * 30) * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 黑钢熔炉发射类加强：吊臂炉口倾倒一道受重力下垂的熔融钢流，砸中箱口爆出锻打热浪。
+  // 与 drawVoltBolt 同层（绝对坐标、translate 之前）；纯视觉，只接收 life/tier，不读任何游戏状态。
+  drawForgeStrike(ctx, landX, landY, life, tier = 0) {
+    const t = 1 - life;
+    if (t > 0.42) return;
+    const p = Math.min(1, Math.max(0, t / 0.42));
+    const sx = MAST_LEFT + 22;
+    const sy = BOOM_Y - 26;
+    const dx = landX - sx;
+    const dy = landY - sy;
+    // 控制点压低：熔流倾倒后自然下垂成弧，而不是一刀切斜线。
+    const cx = sx + dx * 0.55;
+    const cy = sy + dy * 0.35 + 44 + tier * 14;
+    const bez = (q) => {
+      const u = 1 - q;
+      return {
+        x: u * u * sx + 2 * u * q * cx + q * q * landX,
+        y: u * u * sy + 2 * u * q * cy + q * q * landY,
+      };
+    };
+    const flowHead = Math.min(1, p / 0.6);
+    const streamAlpha = Math.min(1, p / 0.04) * Math.min(1, (1 - p) / 0.28);
+    const rnd = (n) => {
+      const v = Math.sin(n * 91.7 + 13.3) * 43758.5;
+      return v - Math.floor(v);
+    };
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    // 熔流主体：多层描边，外暗红辉光 → 橙红 → 亮黄 → 白热核心。
+    if (flowHead > 0.01 && streamAlpha > 0.002) {
+      const layers = [
+        { w: 15 + tier * 4, c: "rgba(150,32,8,0.5)", blur: 18 },
+        { w: 8 + tier * 2.2, c: "#ff5a1e", blur: 10 },
+        { w: 3.6 + tier, c: "#ffc255", blur: 4 },
+        { w: 1.2, c: "#fff2c8", blur: 0 },
+      ];
+      for (const layer of layers) {
+        ctx.beginPath();
+        const steps = 18;
+        const end = Math.max(1, Math.floor(steps * flowHead));
+        for (let i = 0; i <= end; i += 1) {
+          const pt = bez(Math.min(flowHead, i / steps));
+          if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = layer.c;
+        ctx.lineWidth = layer.w;
+        ctx.globalAlpha = streamAlpha * (layer.blur ? 0.85 : 1);
+        ctx.shadowColor = layer.c;
+        ctx.shadowBlur = layer.blur;
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+      // 下坠熔滴：沿弧线加速滑落，越靠落点越亮。
+      const drops = tier === 2 ? 12 : tier === 1 ? 8 : 5;
+      ctx.fillStyle = "#ffe9a8";
+      for (let i = 0; i < drops; i += 1) {
+        const q = (p * 1.25 + i / drops + rnd(i) * 0.06) % 1;
+        if (q > flowHead) continue;
+        const pt = bez(q);
+        ctx.globalAlpha = streamAlpha * (0.35 + 0.65 * q);
+        ctx.beginPath();
+        ctx.arc(pt.x + (rnd(i + 20) - 0.5) * 5, pt.y, 0.9 + q * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 炉口火光
+      const emitter = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 14 + tier * 5);
+      emitter.addColorStop(0, "#fff4d0");
+      emitter.addColorStop(0.4, "rgba(255,120,40,0.7)");
+      emitter.addColorStop(1, "rgba(150,32,8,0)");
+      ctx.fillStyle = emitter;
+      ctx.globalAlpha = streamAlpha;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 14 + tier * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 落点只做「送料」：熔融钢流砸中白热钢口 → 遇冷翻卷淬火蒸汽 → 铁色冷却。
+    // 打铁匠由落箱命中层(drawSignatureFx)统一画一次，这里不重复画人/锤，避免同帧两个铁匠。
+    if (p > 0.34) {
+      const q = Math.min(1, (p - 0.34) / 0.66);
+      const impactSize = 15 + q * 16 + tier * 4;
+      const heat = 1 - Math.min(1, q / 0.7);
+      this.drawForgeQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
+      this.drawForgeImpactMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
+    }
+    // 炉火级：短促全屏暖闪
+    if (tier >= 1 && p < 0.16) {
+      ctx.fillStyle = `rgba(255,150,70,${((1 - p / 0.16) * (tier === 2 ? 0.14 : 0.07)).toFixed(3)})`;
+      ctx.globalAlpha = 1;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  }
+
+  // 蒸汽铁师瞄准：两道断续气环 + 四向气阀刻度，中心留空，不挡落点。
+  drawAirRingAim(ctx, reach, glow, t) {
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let k = 0; k < 2; k += 1) {
+      const r = reach * (0.82 + k * 0.16);
+      ctx.strokeStyle = k === 0 ? "#c8953f" : glow;
+      ctx.lineWidth = k === 0 ? 1.8 : 1;
+      ctx.globalAlpha = 0.55 - k * 0.18;
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = t * 0.6 + (Math.PI / 2) * i + k * 0.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, a0, a0 + 0.55);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = glow;
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 4; i += 1) {
+      const a = (Math.PI / 2) * i;
+      const x = Math.cos(a) * reach;
+      const y = Math.sin(a) * reach;
+      ctx.beginPath();
+      ctx.moveTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6);
+      ctx.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 蒸汽铁师：把素材里那枚白色炮口椭圆换算成屏幕坐标。
+  // 动态炮管从这里接出去，保证它始终和素材是同一门炮，而不是浮空特效。
+  airCannonMuzzle() {
+    const artwork = this.assets?.[`crane${this.craneStyle.spriteIndex}`];
+    const layout = artwork?.width ? this.craneArtworkLayout(artwork) : null;
+    if (!layout) return { x: MAST_LEFT + 22, y: BOOM_Y + this.chromeShift() - 26 };
+    const sourceScale = (artwork.naturalWidth || artwork.width) / 720;
+    return {
+      x: layout.destX + AIR_CANNON_MUZZLE.x * sourceScale * layout.scale,
+      y: layout.destY + AIR_CANNON_MUZZLE.y * sourceScale * layout.scale,
+    };
+  }
+
+  // 气压炮落点：与 drawCraneFx 同构，跟随相机与塔身倾角，轰在箱子上而不是空中。
+  airCannonLanding(fx, block) {
+    const localY = -(fx.blockIndex + 0.5) * BOX_H;
+    const cos = Math.cos(this.angle || 0);
+    const sin = Math.sin(this.angle || 0);
+    return {
+      x: W / 2 - this.cameraX + (fx.blockX ?? block.x) * cos - localY * sin,
+      y: GROUND + this.camera + (fx.blockX ?? block.x) * sin + localY * cos,
+    };
+  }
+
+  // 炮口追踪目标：发射时锚定刚落稳的箱子，平时锚定吊着的箱子；没有箱子时指向塔顶前方。
+  airCannonAim(targetX, targetY, barrelScale = 1) {
+    const pivot = this.airCannonMuzzle();
+    let tx = targetX;
+    let ty = targetY;
+    if (!Number.isFinite(tx) || !Number.isFinite(ty)) {
+      const box = this.aimBox();
+      if (box) {
+        tx = box.x;
+        ty = box.y;
+      } else {
+        tx = W * 0.62;
+        ty = GROUND + (this.camera || 0) - BOX * 2;
+      }
+    }
+    const dx = tx - pivot.x;
+    const dy = ty - pivot.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    return {
+      pivot,
+      target: { x: tx, y: ty },
+      angle: Math.atan2(dy, dx),
+      ux,
+      uy,
+      tip: {
+        x: pivot.x + ux * AIR_CANNON_BARREL * barrelScale,
+        y: pivot.y + uy * AIR_CANNON_BARREL * barrelScale,
+      },
+    };
+  }
+
+  // 常驻可旋转炮管：黄铜筒身 + 深孔炮膛 + 暖铜发光内环 + 旋转涡轮叶片，
+  // 炮口外溢体积白雾与朝目标流动的气带。charge 只改变亮度，不读写任何游戏状态。
+  // muzzleScale：炮口段在整炮缩放之上再放大的倍数（普通炮 1；超级炮 1.5）。
+  // barrelScale：整门炮的缩放（普通炮 1；五连超级炮 2，炮管变长变粗、炮口位置前移）。
+  //   炮口总放大 = barrelScale × muzzleScale = 2 × 1.5 = 3 倍，与"炮口放大 3 倍"一致；
+  //   但炮管同步变长变粗，比例协调，不会只剩一个大炮口挂在细短管上。
+  // focus：五连超级炮的炮口聚光强度（0=普通炮不做聚光）。
+  drawAirCannonBarrel(ctx, aim, charge = 0, muzzleScale = 1, focus = 0, barrelScale = 1) {
+    const t = this.worldTime || 0;
+    const { pivot, angle } = aim;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4.6);
+    const tip = AIR_CANNON_BARREL;
+    ctx.save();
+    ctx.translate(pivot.x, pivot.y);
+    ctx.rotate(angle);
+    ctx.scale(barrelScale, barrelScale); // 整门炮（铰接座→筒身→炮口）一起放大
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    // 铰接座盖住素材里原本朝右的白色炮口，避免看起来是两根炮管。
+    ctx.fillStyle = "#2a1b08";
+    ctx.strokeStyle = "#c8953f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#77501d";
+    ctx.beginPath();
+    ctx.ellipse(2, 0, 6, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 筒身与两道金属箍。
+    ctx.fillStyle = "#c8953f";
+    ctx.strokeStyle = "#38240f";
+    ctx.lineWidth = 2.4;
+    this.roundRect(ctx, 2, -10, tip - 8, 20, 5);
+    ctx.fill();
+    ctx.stroke();
+    for (const bx of [9, 20]) {
+      ctx.fillStyle = "#77501d";
+      this.roundRect(ctx, bx, -11, 4, 22, 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(243,205,120,0.6)";
+      ctx.fillRect(bx + 1, -9, 1, 18);
+    }
+    // 暖铜气室：筒身中段一小段发光腔体。
+    ctx.fillStyle = "rgba(255,205,110,0.75)";
+    this.roundRect(ctx, 12, -5, 10, 10, 3);
+    ctx.fill();
+    // —— 炮口段：五连超级炮时整体放大 muzzleScale 倍（以 tip 为中心，筒身不动）——
+    ctx.save();
+    ctx.translate(tip, 0);
+    ctx.scale(muzzleScale, muzzleScale);
+    ctx.translate(-tip, 0);
+    // 喇叭口外壳：比筒身更宽，真正像喷嘴而不是细管。
+    ctx.fillStyle = "#c8953f";
+    ctx.strokeStyle = "#38240f";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(tip - 8, -9);
+    ctx.lineTo(tip, -13);
+    ctx.lineTo(tip, 13);
+    ctx.lineTo(tip - 8, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#f1cf86";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(tip - 0.5, 0, 6, 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // 深孔炮膛：近黑内凹，中心更暗，让内环有「洞」的纵深。
+    const bore = ctx.createRadialGradient(tip - 1, 0, 1, tip, 0, 11);
+    bore.addColorStop(0, "#120b03");
+    bore.addColorStop(0.72, "#050300");
+    bore.addColorStop(1, "#3a260c");
+    ctx.fillStyle = bore;
+    ctx.beginPath();
+    ctx.ellipse(tip, 0, 5.2, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 暖铜内环：强发光但只有一圈，不做公共光圈。
+    ctx.shadowColor = "#ffc46b";
+    ctx.shadowBlur = 7 + charge * 6;
+    ctx.strokeStyle = `rgba(255,196,107,${(0.82 + pulse * 0.18).toFixed(3)})`;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(tip, 0, 4.4, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // 旋转涡轮叶片：内环内侧 6 段短弧随 worldTime 转，表现空气在炮膛里跑。
+    ctx.strokeStyle = "rgba(255,240,191,0.72)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 6; i += 1) {
+      const a = t * 2.4 + (Math.PI * 2 * i) / 6;
+      const px = tip + Math.cos(a) * 2.6;
+      const py = Math.sin(a) * 6;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + Math.cos(a + 1.2) * 1.8, py + Math.sin(a + 1.2) * 4);
+      ctx.stroke();
+    }
+    // 内孔暗芯：保证内环里是真的黑，不是实心色块。
+    ctx.fillStyle = "#050300";
+    ctx.beginPath();
+    ctx.ellipse(tip + 1.2, 0, 2.5, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 五连超级炮的炮口聚光：焦点在炮膛深处，多层向炮口收束的光锥 + 亮核，
+    // 只画在炮口内，不铺到筒身与天空。focus 0 时完全不画（普通炮无聚光）。
+    if (focus > 0) {
+      ctx.globalCompositeOperation = "lighter";
+      // 收束光锥：从炮口外沿向炮膛焦点汇聚的暖白光带（沿炮管轴向前方）。
+      for (let i = 0; i < 7; i += 1) {
+        const a = (Math.PI * 2 * i) / 7 + t * 0.6;
+        const ox = Math.cos(a) * 11;
+        const oy = Math.sin(a) * 14;
+        const beam = ctx.createLinearGradient(tip + ox, oy, tip + 2, 0);
+        beam.addColorStop(0, `rgba(255,236,190,0)`);
+        beam.addColorStop(1, `rgba(255,250,232,${(0.28 * focus * (0.7 + pulse * 0.3)).toFixed(3)})`);
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(tip + ox, oy - 1.6);
+        ctx.lineTo(tip + 2, -1.2);
+        ctx.lineTo(tip + 2, 1.2);
+        ctx.lineTo(tip + ox, oy + 1.6);
+        ctx.closePath(); ctx.fill();
+      }
+      // 焦点亮核：炮膛深处一团随 charge 变亮的白热光。
+      const coreR = 5 + charge * 3 + pulse * 1.2;
+      const core = ctx.createRadialGradient(tip, 0, 0.4, tip, 0, coreR);
+      core.addColorStop(0, `rgba(255,255,250,${(0.92 * focus).toFixed(3)})`);
+      core.addColorStop(0.45, `rgba(255,238,192,${(0.5 * focus).toFixed(3)})`);
+      core.addColorStop(1, "rgba(255,196,107,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.ellipse(tip, 0, coreR, coreR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    }
+    ctx.restore(); // 结束炮口段缩放
+    ctx.restore();
+
+    // —— 空气跑动：炮口周围体积白雾 + 朝目标流动的半透明气带 ——
+    ctx.save();
+    ctx.translate(aim.tip.x, aim.tip.y);
+    ctx.rotate(angle);
+    for (let i = 0; i < 12; i += 1) {
+      const life = (t * 0.38 + i / 12) % 1;
+      const side = i % 2 === 0 ? -1 : 1;
+      const a = side * (0.5 + (i % 3) * 0.35) + Math.sin(t * 0.9 + i) * 0.15;
+      const px = -8 - life * 16 + Math.cos(a) * (5 + life * 13);
+      const py = Math.sin(a) * (7 + life * 20);
+      const r = 5 + life * 13;
+      const puff = ctx.createRadialGradient(px, py, 0.5, px, py, r);
+      const alpha = 0.26 * (1 - life) * (0.75 + charge * 0.25);
+      puff.addColorStop(0, `rgba(246,252,252,${alpha.toFixed(3)})`);
+      puff.addColorStop(0.45, `rgba(224,236,232,${(alpha * 0.55).toFixed(3)})`);
+      puff.addColorStop(1, "rgba(200,220,216,0)");
+      ctx.fillStyle = puff;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 收缩环：从远处向炮口收拢，越近越小越亮。
+    for (let k = 0; k < 3; k += 1) {
+      const phase = (t * 1.35 + k / 3) % 1;
+      const d = 34 - phase * 26;
+      const r = 13 - phase * 7.5;
+      const alpha = 0.28 + 0.55 * Math.sin(Math.PI * phase);
+      ctx.strokeStyle = k === 0
+        ? `rgba(255,255,255,${alpha.toFixed(3)})`
+        : `rgba(255,214,150,${(alpha * 0.8).toFixed(3)})`;
+      ctx.lineWidth = k === 0 ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.ellipse(d, 0, r * 0.42, r, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // 朝箱子流动的半透明气带：3 条羽化梯形 + 沿气带跑的亮段。
+    for (let k = 0; k < 3; k += 1) {
+      const off = (k - 1) * 5;
+      const band = ctx.createLinearGradient(6, off, 72, off * 1.6);
+      band.addColorStop(0, `rgba(246,252,252,${(0.28 + charge * 0.25).toFixed(3)})`);
+      band.addColorStop(0.5, "rgba(230,240,236,0.12)");
+      band.addColorStop(1, "rgba(220,230,226,0)");
+      ctx.fillStyle = band;
+      ctx.beginPath();
+      ctx.moveTo(6, off - 3);
+      ctx.lineTo(72, off * 1.6 - 7);
+      ctx.lineTo(72, off * 1.6 + 7);
+      ctx.lineTo(6, off + 3);
+      ctx.closePath();
+      ctx.fill();
+      const flow = (t * 1.6 + k * 0.33) % 1;
+      const hx = 8 + flow * 58;
+      const hy = off * (1 - flow * 0.4);
+      ctx.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - flow)).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy - 2);
+      ctx.lineTo(hx + 7, hy);
+      ctx.lineTo(hx, hy + 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 五连超级大炮的锁定过程：瞄准虚线 + 四角准星收拢 + 中心十字 + 「锁定」字样。
+  drawAirCannonLock(ctx, sx, sy, landX, landY, q) {
+    const lock = Math.min(1, q / 0.72);
+    ctx.save();
+    ctx.globalAlpha = 0.3 + lock * 0.6;
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "#fff0cf";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(landX, landY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const r = 30 - lock * 12;
+    ctx.strokeStyle = "#ffd77a";
+    ctx.lineWidth = 2.2;
+    for (const sx2 of [-1, 1]) {
+      for (const sy2 of [-1, 1]) {
+        const x = landX + sx2 * r;
+        const y = landY + sy2 * r;
+        ctx.beginPath();
+        ctx.moveTo(x - sx2 * 8, y);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y - sy2 * 8);
+        ctx.stroke();
+      }
+    }
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(landX, landY, 6 + lock * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(landX - 12, landY);
+    ctx.lineTo(landX + 12, landY);
+    ctx.moveTo(landX, landY - 12);
+    ctx.lineTo(landX, landY + 12);
+    ctx.stroke();
+    if (lock > 0.72) {
+      ctx.globalAlpha = (lock - 0.72) / 0.28;
+      ctx.textAlign = "center";
+      ctx.font = "800 15px sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(60,36,8,0.85)";
+      ctx.strokeText("锁定", landX, landY - 40);
+      ctx.fillStyle = "#fff0cf";
+      ctx.fillText("锁定", landX, landY - 40);
+    }
+    ctx.restore();
+  }
+
+  // 蒸汽铁师气压炮：普通落箱小炮 + 五连完美锁定大炮。
+  // 全程为纯渲染：只读 life / kind / 锚定块索引与局部 x，不读写任何游戏状态。
+  drawAirCannon(ctx) {
+    if (this.craneStyle.id !== "steampunk") return;
+    const fx = this.airCannon;
+    const block = fx ? this.blocks?.[fx.blockIndex] : null;
+    const landing = fx && block ? this.airCannonLanding(fx, block) : null;
+    const landX = landing?.x ?? 0;
+    const landY = landing?.y ?? 0;
+    const box = this.aimBox();
+    const targetX = landing ? landX : box?.x;
+    const targetY = landing ? landY : box?.y;
+    // 炮管始终追踪目标：发射时锁定刚落稳的箱子，平时锁定吊着的箱子。
+    const isSuper = fx?.kind === "super";
+    // 五连超级炮：整门炮放大 2 倍（炮管变长变粗）、炮口再加 1.5 倍 = 炮口绝对 3 倍；
+    // 炮口位置随炮管前移，发射起点 aim.tip 跟着延伸，但 travelX/travelY 按 dx/dy 重算，命中落点不变。
+    const barrelScale = isSuper ? 2 : 1;
+    const aim = this.airCannonAim(targetX, targetY, barrelScale);
+    // 发射的空气炮也放大到 3 倍（普通炮 scale 0.6 → 超级炮 1.8）。
+    const scale = isSuper ? 1.8 : 0.6;
+    const chargeBoost = fx ? Math.min(1, fx.life / 0.16) : 0;
+    this.drawAirCannonBarrel(ctx, aim, chargeBoost, isSuper ? 1.5 : 1, isSuper ? 1 : 0, barrelScale);
+    if (!fx || !block) return;
+    const p = Math.min(1, Math.max(0, fx.life / fx.total));
+    const sx = aim.tip.x;
+    const sy = aim.tip.y;
+    const dx = landX - sx;
+    const dy = landY - sy;
+    const ang = aim.angle;
+    if (isSuper && p < 0.32) {
+      this.drawAirCannonLock(ctx, sx, sy, landX, landY, p / 0.32);
+    }
+    const rnd = (n) => {
+      const v = Math.sin(n * 127.1 + 8.3) * 43758.5;
+      return v - Math.floor(v);
+    };
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(scale, scale);
+    ctx.globalCompositeOperation = "source-over";
+    const travelX = dx / scale;
+    const travelY = dy / scale;
+    const chargeStart = isSuper ? 0.32 : 0;
+    const chargeEnd = isSuper ? 0.44 : 0.2;
+    const flyStart = isSuper ? 0.36 : 0.14;
+    const flyEnd = isSuper ? 0.76 : 0.56;
+    const impactStart = isSuper ? 0.72 : 0.48;
+
+    // —— 阶段一：炮口聚能，白雾向炮口收缩、气阀喷出细雾 ——
+    if (p >= chargeStart && p < chargeEnd + 0.08) {
+      const q = Math.min(1, (p - chargeStart) / (chargeEnd - chargeStart));
+      const charge = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 16 + q * 10);
+      charge.addColorStop(0, `rgba(255,255,255,${(0.55 + 0.35 * q).toFixed(3)})`);
+      charge.addColorStop(0.5, `rgba(255,222,170,${(0.22 + 0.2 * q).toFixed(3)})`);
+      charge.addColorStop(1, "rgba(255,210,140,0)");
+      ctx.fillStyle = charge;
+      ctx.globalAlpha = Math.min(1, q * 3);
+      ctx.beginPath();
+      ctx.arc(0, 0, 16 + q * 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff0cf";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i += 1) {
+        const a = (Math.PI * 2 * i) / 10 + q * 1.2;
+        ctx.globalAlpha = (1 - q) * 0.75;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * (32 - q * 18), Math.sin(a) * (32 - q * 18));
+        ctx.lineTo(Math.cos(a) * (9 + q * 4), Math.sin(a) * (9 + q * 4));
+        ctx.stroke();
+      }
+    }
+
+    // —— 阶段二：涡环气浪沿炮口→落点飞行 ——
+    if (p >= flyStart && p < flyEnd) {
+      const q = Math.min(1, (p - flyStart) / (flyEnd - flyStart));
+      const cx = travelX * q;
+      const cy = travelY * q;
+      const fade = Math.min(1, q * 6) * Math.min(1, (1 - q) * 4);
+      for (let i = 0; i < 9; i += 1) {
+        const bq = Math.max(0, q - i * 0.042);
+        const bx = travelX * bq + (rnd(i + 3) - 0.5) * 6;
+        const by = travelY * bq + (rnd(i + 9) - 0.5) * 6;
+        const r = 10 + i * 2.4;
+        const puff = ctx.createRadialGradient(bx, by, 0.5, bx, by, r);
+        puff.addColorStop(0, `rgba(255,255,255,${(0.62 * (1 - i / 10)).toFixed(3)})`);
+        puff.addColorStop(0.55, `rgba(255,236,210,${(0.34 * (1 - i / 10)).toFixed(3)})`);
+        puff.addColorStop(1, "rgba(255,220,180,0)");
+        ctx.fillStyle = puff;
+        ctx.globalAlpha = fade * (0.9 - i * 0.05);
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const shell = ctx.createRadialGradient(cx, cy, 1, cx, cy, 20);
+      shell.addColorStop(0, "rgba(255,255,255,1)");
+      shell.addColorStop(0.55, "rgba(255,240,214,0.95)");
+      shell.addColorStop(1, "rgba(255,190,110,0)");
+      ctx.fillStyle = shell;
+      ctx.globalAlpha = fade;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      for (let k = 0; k < 3; k += 1) {
+        const rr = 18 + k * 7 + q * 9;
+        ctx.strokeStyle = k === 0 ? "#ffffff" : k === 1 ? "rgba(255,214,150,0.9)" : "rgba(255,245,220,0.7)";
+        ctx.lineWidth = k === 0 ? 3.8 : 2;
+        ctx.globalAlpha = fade * (0.9 - k * 0.16);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rr * 0.42, rr, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // —— 阶段三：击中箱子炸开雾团＋同心冲击波＋四散气团 ——
+    if (p >= impactStart) {
+      const q = Math.min(1, (p - impactStart) / (1 - impactStart));
+      const fade = (1 - q) * Math.min(1, q * 10);
+      const reach = 26 + q * 74;
+      const bloom = ctx.createRadialGradient(travelX, travelY, 1, travelX, travelY, reach);
+      bloom.addColorStop(0, "rgba(255,255,255,1)");
+      bloom.addColorStop(0.35, "rgba(255,242,214,0.85)");
+      bloom.addColorStop(0.62, "rgba(255,196,110,0.42)");
+      bloom.addColorStop(1, "rgba(255,180,90,0)");
+      ctx.fillStyle = bloom;
+      ctx.globalAlpha = fade * 0.95;
+      ctx.beginPath();
+      ctx.ellipse(travelX, travelY, reach, reach * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      for (let k = 0; k < 3; k += 1) {
+        const kr = reach * (0.42 + k * 0.3);
+        ctx.lineWidth = k === 0 ? 4 - q * 2 : 2.4;
+        ctx.globalAlpha = fade * (0.95 - k * 0.16);
+        ctx.beginPath();
+        ctx.ellipse(travelX, travelY, kr, kr * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 12; i += 1) {
+        const a = (Math.PI * 2 * i) / 12 + rnd(i + 21) * 0.3;
+        const d = reach * (0.55 + (i % 3) * 0.22);
+        const px = travelX + Math.cos(a) * d;
+        const py = travelY + Math.sin(a) * d * 0.6 - q * 10;
+        const r = 3 + q * 5;
+        const wisp = ctx.createRadialGradient(px, py, 0.5, px, py, r);
+        wisp.addColorStop(0, "rgba(255,255,255,0.8)");
+        wisp.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = wisp;
+        ctx.globalAlpha = fade * 0.75;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 命中标签：小炮「气压炮！」、大炮「超级气压炮！」，让大动作有明确归属。
+      if (q < 0.55) {
+        ctx.globalAlpha = (1 - q / 0.55) * 0.95;
+        ctx.textAlign = "center";
+        ctx.font = "800 19px sans-serif";
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "rgba(70,40,8,0.85)";
+        const label = isSuper ? "超级气压炮！" : "气压炮！";
+        ctx.strokeText(label, travelX, travelY - reach * 0.55 - q * 12);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(label, travelX, travelY - reach * 0.55 - q * 12);
+      }
+    }
+    ctx.restore();
+  }
+
   drawNebulaBeam(ctx, landX, landY, life, tier = 0) {
     const t = 1 - life;
     if (t > 0.9) return;
@@ -4040,58 +5432,93 @@ export class StackGame {
     }
   }
 
-  // 蒸汽命中：塔顶蒸汽管向落点喷出高压蒸汽射流 + 飞散黄铜齿轮碎屑，落点白汽炸开。
-  // 纯视觉，只在前 0.5 秒出现，不读游戏状态。
-  drawSteamBlast(ctx, landX, landY, life) {
-    const t = 1 - life;
-    if (t > 0.5) return;
-    const p = Math.min(1, t / 0.5);
-    const startX = MAST_LEFT + 22;
-    const startY = BOOM_Y - 12;
-    const endY = landY - BOX * 0.3;
-    const alpha = Math.min(1, life / 0.3);
+  // 星云五连完美大招：黑洞极限扩大，内部浮现一片缓缓旋转的星空，随后整体慢慢消散。
+  // 纯视觉，只接收 life 派生的进度，不读任何游戏状态；与常规 drawNebulaBeam 互斥。
+  drawNebulaCollapse(ctx, landX, landY, life) {
+    if (life <= 0) return;
+    const p = Math.min(1, Math.max(0, 1 - life));
+    const cx = landX;
+    const cy = landY - BOX * 0.7;
+    const grow = Math.min(1, p / 0.3);              // 极限扩大
+    const ease = 1 - (1 - grow) * (1 - grow);
+    const vanish = Math.max(0, (p - 0.62) / 0.38);  // 慢慢消失
+    const R = 20 + ease * 118;                      // 半径 20 → 138，远超常规黑洞
+    const alpha = Math.min(1, p / 0.06) * (1 - vanish);
+    if (alpha <= 0.002) return;
     ctx.save();
+    ctx.translate(cx, cy);
+
+    // ① 吸积盘：两道倾斜旋转的光环，把注意力聚向即将张开的黑洞。
     ctx.lineCap = "round";
-    for (let i = 0; i < 9; i += 1) {
-      const q = Math.max(0, Math.min(1, p * 1.5 - i * 0.1));
-      if (q <= 0) continue;
-      const bx = startX + (landX - startX) * q + Math.sin(i * 2.3) * 6;
-      const by = startY + (endY - startY) * q + Math.cos(i * 1.7) * 5;
-      const r = 4 + q * 9 + (i % 3) * 2;
-      ctx.fillStyle = "#f2ece0";
-      ctx.globalAlpha = alpha * (1 - q * 0.5) * 0.4;
-      ctx.beginPath();
-      ctx.arc(bx, by, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.strokeStyle = "#d8a24a";
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 5; i += 1) {
-      const q = Math.max(0, Math.min(1, p * 1.6 - i * 0.12));
-      if (q <= 0) continue;
-      const gx = startX + (landX - startX) * q + Math.sin(i * 3) * 14;
-      const gy = startY + (endY - startY) * q - q * 20 + Math.cos(i * 2) * 8;
-      ctx.globalAlpha = alpha * (1 - q * 0.4);
+    for (let k = 0; k < 2; k += 1) {
       ctx.save();
-      ctx.translate(gx, gy);
-      ctx.rotate(i + p * 6);
-      ctx.beginPath();
-      for (let k = 0; k < 6; k += 1) {
-        const a = (Math.PI * 2 * k) / 6;
-        const px = Math.cos(a) * 4;
-        const py = Math.sin(a) * 4;
-        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.stroke();
+      ctx.rotate((k ? -1 : 1) * p * 2.6);
+      ctx.scale(1, 0.3 + k * 0.12);
+      ctx.strokeStyle = k ? `rgba(150,120,255,${(alpha * 0.55).toFixed(3)})` : `rgba(130,200,255,${(alpha * 0.7).toFixed(3)})`;
+      ctx.lineWidth = 3 + k;
+      ctx.shadowColor = "#9c7bff"; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(0, 0, R * (1.08 + k * 0.16), 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    ctx.strokeStyle = "#fbf6ea";
-    ctx.globalAlpha = alpha * 0.75;
-    ctx.lineWidth = 5 * (1 - p * 0.5);
-    ctx.beginPath();
-    ctx.ellipse(landX, endY, 10 + p * 34, (10 + p * 34) * 0.6, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // ② 引力透镜外晕：从蓝紫渐变到近黑的柔边，说明这是一处空间塌陷。
+    const halo = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.22);
+    halo.addColorStop(0, "rgba(8,4,28,0)");
+    halo.addColorStop(0.5, `rgba(110,70,220,${(alpha * 0.4).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(90,150,255,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.22, 0, Math.PI * 2); ctx.fill();
+
+    // ③ 黑洞内部星空：在圆形内裁切，画深空渐变 + 缓缓旋转的星点与星云带。
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.clip();
+    const deep = ctx.createRadialGradient(0, 0, 2, 0, 0, R);
+    deep.addColorStop(0, "#02010c");
+    deep.addColorStop(0.68, "#0a0524");
+    deep.addColorStop(1, "#201046");
+    ctx.fillStyle = deep;
+    ctx.fillRect(-R, -R, R * 2, R * 2);
+    // 内部星云带：几道半透明椭圆色雾，随进度缓慢转向。
+    const spin = p * 1.6;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.save();
+      ctx.rotate(spin * (i % 2 ? -1 : 1) * (0.6 + i * 0.2));
+      ctx.scale(1, 0.34);
+      const ng = ctx.createRadialGradient(0, 0, 4, 0, 0, R * 0.92);
+      ng.addColorStop(0, "rgba(150,110,255,0)");
+      ng.addColorStop(0.6, `rgba(${i === 1 ? "90,170,255" : "170,110,240"},${(alpha * 0.24).toFixed(3)})`);
+      ng.addColorStop(1, "rgba(120,90,220,0)");
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // 星点：越靠近扩大完成越亮，随星空一起慢慢淡出。
+    const starAlpha = alpha * Math.min(1, Math.max(0, (p - 0.2) / 0.2));
+    for (let i = 0; i < 54; i += 1) {
+      const ang = i * 2.399 + spin * (0.4 + (i % 4) * 0.12);
+      const rad = (0.12 + ((i * 37) % 100) / 100 * 0.84) * R;
+      const px = Math.cos(ang) * rad;
+      const py = Math.sin(ang) * rad;
+      const tw = 0.55 + 0.45 * Math.abs(Math.sin(p * 20 + i));
+      const size = (i % 9 === 0 ? 2.1 : 1.1) * (0.7 + tw * 0.5);
+      ctx.fillStyle = i % 5 === 0 ? `rgba(255,240,210,${(starAlpha * tw).toFixed(3)})` : `rgba(190,220,255,${(starAlpha * tw).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(px, py, size, 0, Math.PI * 2); ctx.fill();
+      if (i % 9 === 0) {
+        ctx.strokeStyle = `rgba(210,230,255,${(starAlpha * tw * 0.7).toFixed(3)})`;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(px - size * 2.4, py); ctx.lineTo(px + size * 2.4, py);
+        ctx.moveTo(px, py - size * 2.4); ctx.lineTo(px, py + size * 2.4);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // ④ 事件视界：亮环随扩大变薄、随消散变淡，给星空一个清晰边界。
+    ctx.strokeStyle = `rgba(214,198,255,${(alpha * 0.95).toFixed(3)})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 
@@ -4236,6 +5663,18 @@ export class StackGame {
         ctx.arc(px, py, 1.2, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (cfg.ambient === "airMist") {
+      // 蒸汽铁师常驻：塔身带几缕缓慢上浮的稀薄白雾，提示储气中；只在左侧塔身带。
+      ctx.fillStyle = glow;
+      for (let i = 0; i < 5; i += 1) {
+        const px = mastX + Math.sin(t * 0.5 + i * 1.7) * 12;
+        const life = (t * 0.22 + i / 5) % 1;
+        const py = 220 + life * 260;
+        ctx.globalAlpha = 0.16 * (1 - life);
+        ctx.beginPath();
+        ctx.arc(px, py, 3 + life * 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else if (cfg.ambient === "gearMist") {
       // 蒸汽铁师常驻：塔身旁两枚低速转动的齿轮 + 少量向上轻排的蒸汽，只在左侧塔身带。
       ctx.strokeStyle = "#d8a24a";
@@ -4332,6 +5771,47 @@ export class StackGame {
         ctx.globalAlpha = 0.45 * (1 - q * 0.5);
         ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
       }
+    } else if (cfg.ambient === "forgeEmbers") {
+      // 黑钢熔炉常驻：塔身带里几粒缓慢滴落的橙红熔渣，越落越暗。只贴塔身，不进堆叠区。
+      ctx.fillStyle = "#ff6a2c";
+      for (let i = 0; i < 5; i += 1) {
+        const q = (t * 0.13 + i / 5) % 1;
+        const px = mastX + Math.sin(t * 0.5 + i * 1.7) * 7;
+        const py = 262 + q * 158;
+        ctx.globalAlpha = 0.5 * (1 - q * 0.9);
+        ctx.beginPath();
+        ctx.arc(px, py, 1.1 + (i % 2) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#ffcf7a";
+      for (let i = 0; i < 3; i += 1) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 2.2);
+        ctx.globalAlpha = 0.06 + pulse * 0.1;
+        ctx.beginPath();
+        ctx.ellipse(mastX + 4, 286 + i * 62, 10, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (cfg.ambient === "goldDust") {
+      // 鎏金圣殿常驻：塔身带上浮的细金尘，暖色微光呼吸。与鎏金圣殿箱同语汇。
+      ctx.fillStyle = "#ffe9a8";
+      for (let i = 0; i < 6; i += 1) {
+        const q = (t * 0.1 + i / 6) % 1;
+        const px = mastX + Math.sin(t * 0.55 + i * 1.5) * 10;
+        const py = 450 - q * 180;
+        ctx.globalAlpha = 0.32 * (1 - q * 0.65);
+        ctx.beginPath();
+        ctx.arc(px, py, 0.8 + (i % 3) * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = "#ffd77a";
+      ctx.lineWidth = 0.9;
+      ctx.globalAlpha = 0.12;
+      for (let i = 0; i < 3; i += 1) {
+        const gy = 290 + i * 58;
+        ctx.beginPath();
+        ctx.arc(mastX + 12, gy, 14, -0.8, 0.8);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -4355,7 +5835,9 @@ export class StackGame {
     // 凤凰例外：不画任何环绕环与环绕符号——那看起来是"一圈三角形火圈"，
     // 用户要的是凤凰身上冒火，所以凤凰只有本体火焰＋白热光＋上升火星。
     const isBlazeBody = id === "phoenix";
-    if (!isBlazeBody) {
+    // 黑钢熔炉由 drawForgeImpactMark 统一画白热锻缝，不再叠公共环＋四芒符号。
+    const hasOwnImpactMark = id === "blacksteel";
+    if (!isBlazeBody && !hasOwnImpactMark) {
       for (let k = 0; k < 2; k += 1) {
         const r = (32 + k * 18 + progress * 48) * scale;
         ctx.lineWidth = (3 + level * 1.6 - k * 1.1) * fade;
@@ -4452,7 +5934,8 @@ export class StackGame {
     ctx.strokeStyle = theme.hot;
 
     // 1 次完美：只留一个落点小信号，不铺满画面。
-    if (stage === 1) {
+    // 黑钢例外：落箱命中已经有撞击火花，连击层不再画第二个，避免重复。
+    if (stage === 1 && id !== "blacksteel") {
       ctx.globalAlpha = fade * 0.9;
       this.drawComboMotif(ctx, theme.motif, 0, -BOX * 0.34, 2.6);
     }
@@ -4488,7 +5971,15 @@ export class StackGame {
         const px = Math.sin(spin + i * 1.3) * 2.4;
         const py = topY - length * q;
         ctx.globalAlpha = fade * (0.7 - q * 0.2);
-        this.drawComboMotif(ctx, theme.motif, px, py, 1.4 + q * 1.4);
+        if (id === "blacksteel") {
+          ctx.fillStyle = theme.hot;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 1.1 + q * 0.8, 2.2 + q * 1.2, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = theme.main;
+        } else {
+          this.drawComboMotif(ctx, theme.motif, px, py, 1.4 + q * 1.4);
+        }
       }
       ctx.fillStyle = theme.main;
     }
@@ -4730,6 +6221,30 @@ export class StackGame {
         ctx.globalAlpha = fade * 0.85;
         ctx.stroke();
       }
+    } else if (id === "blacksteel") {
+      // 黑钢熔炉：连击越高钢口越宽、淬火蒸汽越猛；打铁匠本身由落箱命中层画一次，
+      // 这里只叠加更宽的锻缝与更盛的汽，不重复画人/锤，也不铺环与四芒。
+      const markSize = (14 + progress * 10) * reach;
+      const heat = 1 - Math.min(1, Math.max(0, (progress - 0.2) / 0.55));
+      this.drawForgeQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
+      this.drawForgeImpactMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
+    } else if (id === "aureate") {
+      // 鎏金圣殿：金色日冕环由箱心荡开，小冠尖沿环巡游，与鎏金圣殿箱同语汇。
+      ctx.strokeStyle = theme.main;
+      ctx.fillStyle = theme.hot;
+      for (let ring = 0; ring < (strong ? 3 : 2); ring += 1) {
+        const r = (22 + ring * 16 + progress * 12) * reach;
+        ctx.lineWidth = ring === 0 ? 2.2 : 1;
+        ctx.globalAlpha = fade * (0.75 - ring * 0.18);
+        ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      const crowns = strong ? 8 : 5;
+      for (let i = 0; i < crowns; i += 1) {
+        const a = spin * 0.5 + (i * Math.PI * 2) / crowns;
+        const r = (32 + (i % 2) * 14) * reach;
+        ctx.globalAlpha = fade * 0.8;
+        this.drawComboMotif(ctx, "crown", Math.cos(a) * r, Math.sin(a) * r * 0.54, 2 * reach);
+      }
     }
     // 10 连专属虚影：常规游戏由独立生命周期绘制；静态预览直接走这里。
     // 凤凰例外：不做飞天虚影，10 连质变就是上面停在箱顶的浴火形态。
@@ -4968,7 +6483,15 @@ export class StackGame {
         const px = x - 28 + i * 9;
         const py = y + Math.sin(q * Math.PI + i * 0.7) * 8;
         ctx.globalAlpha = alpha * (0.5 + 0.5 * Math.sin((i / 7) * Math.PI));
-        this.drawComboMotif(ctx, theme.motif, px, py, 2.2 + (i % 3) * 0.8);
+        if (id === "blacksteel") {
+          ctx.fillStyle = theme.hot;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 1.4 + (i % 3) * 0.4, 3.2 + (i % 2) * 1.2, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = theme.main;
+        } else {
+          this.drawComboMotif(ctx, theme.motif, px, py, 2.2 + (i % 3) * 0.8);
+        }
       }
     }
     ctx.restore();
@@ -5253,6 +6776,20 @@ export class StackGame {
         ctx.arc(Math.cos(a) * sr, Math.sin(a) * sr, 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (impact === "airImpact") {
+      // 蒸汽铁师常规命中：箱口一小团压缩空气炸开＋单层气环；大炮留给独立事件。
+      const ring = 14 + progress * 26;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4 * (1 - progress * 0.6);
+      ctx.globalAlpha = fade * 0.7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, ring, ring * 0.58, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = glow;
+      ctx.globalAlpha = fade * 0.3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12 + progress * 20, 0, Math.PI * 2);
+      ctx.fill();
     } else if (impact === "steamBurst") {
       // 蒸汽铁师命中：黄铜压力表亮起 + 落点喷出一圈蒸汽环 + 弹出的小齿轮碎屑。
       const ring = 16 + progress * 32;
@@ -5384,6 +6921,60 @@ export class StackGame {
       ctx.textAlign = "center";
       ctx.fillStyle = "#d8fff8";
       ctx.fillText("PERFECT", 0, -hex * 0.72 - 8);
+    } else if (impact === "forgeHammer") {
+      // 黑钢熔炉：一个打铁匠站在箱子左侧，侧脸朝箱，抡大锤砸在箱面上沿。
+      // 撞击火花与锤头落点重合（不是凭空一条弧线），随后淬火冒汽收锤。
+      const strikeX = -BOX * 0.16;
+      const strikeY = -BOX * 0.5;   // 箱子上表面
+      const heat = 1 - Math.min(1, Math.max(0, (progress - 0.3) / 0.5));
+      // 加强 = 每 5 次锤击砸出一圈强气浪向四周扩散，不再靠连击档位把火花放大。
+      // height 只作为"锤击计数"触发节奏，不参与落点、稳定性、分数等任何判定。
+      const everyFifth = this.height > 0 && this.height % 5 === 0;
+      // ③ 淬火蒸汽：锤落之后(0.34+)从撞击点翻卷上升。
+      if (progress > 0.34) {
+        const q = (progress - 0.34) / 0.66;
+        this.drawForgeQuench(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
+      }
+      // ① 撞击火花：锤头接触箱面瞬间(0.3)最亮，之后冷却熄灭。
+      if (progress > 0.26) {
+        const spark = 22 + Math.min(1, (progress - 0.26) / 0.08) * 18;
+        this.drawForgeImpactMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
+      }
+      // 每 5 次这一锤格外重：接触瞬间炸开一圈强气浪向四周扩散。
+      if (everyFifth && progress > 0.3) {
+        const wp = (progress - 0.3) / 0.7;
+        this.drawForgeShockwave(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
+      }
+      // 打铁匠：0~0.14 举锤蓄力，0.14~0.34 抡下砸中箱面，0.34~0.95 收势退场。
+      if (progress < 0.95) {
+        const swing = Math.min(1, Math.max(0, (progress - 0.14) / 0.2));
+        const smithAlpha = fade * Math.min(1, (progress + 0.04) / 0.1) * Math.min(1, (0.95 - progress) / 0.22);
+        this.drawForgeSmith(ctx, -BOX * 0.78, -BOX * 0.3, 92, smithAlpha, swing);
+      }
+    } else if (impact === "sanctumBurst") {
+      // 鎏金圣殿：箱面绽开金色日冕光环 + 小冠尖上升，与鎏金圣殿箱联动。
+      const reach = 24 + progress * 40;
+      const bloom = ctx.createRadialGradient(0, 0, 2, 0, 0, reach);
+      bloom.addColorStop(0, "rgba(255,252,228,0.95)");
+      bloom.addColorStop(0.5, "rgba(255,215,122,0.4)");
+      bloom.addColorStop(1, "rgba(170,120,40,0)");
+      ctx.fillStyle = bloom;
+      ctx.globalAlpha = fade * 0.7;
+      ctx.beginPath(); ctx.ellipse(0, 0, reach, reach * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = glow;
+      for (let i = 0; i < 3; i += 1) {
+        const r = reach * (0.48 + i * 0.28);
+        ctx.lineWidth = i === 0 ? 2.2 : 1;
+        ctx.globalAlpha = fade * (0.7 - i * 0.18);
+        ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.58, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = "#fff8dc";
+      for (let i = 0; i < 8; i += 1) {
+        const a = (Math.PI * 2 * i) / 8 + progress * 0.3;
+        const d = reach * (0.42 + (i % 2) * 0.24);
+        ctx.globalAlpha = fade * 0.8;
+        this.drawComboMotif(ctx, "crown", Math.cos(a) * d, Math.sin(a) * d * 0.5 - progress * 12, 1.6);
+      }
     }
     ctx.restore();
   }
@@ -5656,13 +7247,16 @@ export class StackGame {
     ctx.strokeStyle = theme.hot;
 
     // 沿吊臂流动的主题符号：让塔吊本身"活着"，而不是只在落箱瞬间冒特效。
-    const count = tier === 2 ? 11 : tier === 1 ? 8 : 5;
-    for (let i = 0; i < count; i += 1) {
-      const q = (t * 0.12 + i / count) % 1;
-      const x = x0 + (x1 - x0) * q;
-      const y = boomY - 5 + Math.sin(t * 2 + i * 1.7) * 5;
-      ctx.globalAlpha = (0.24 + tier * 0.12) * (1 - Math.abs(q - 0.5) * 0.55);
-      this.drawComboMotif(ctx, theme.motif, x, y, 2.4 + tier * 0.7);
+    // 黑钢熔炉例外：已有下方专属暗红熔渣，再叠公共四芒火星会和箱顶锻缝重复。
+    if (id !== "blacksteel") {
+      const count = tier === 2 ? 11 : tier === 1 ? 8 : 5;
+      for (let i = 0; i < count; i += 1) {
+        const q = (t * 0.12 + i / count) % 1;
+        const x = x0 + (x1 - x0) * q;
+        const y = boomY - 5 + Math.sin(t * 2 + i * 1.7) * 5;
+        ctx.globalAlpha = (0.24 + tier * 0.12) * (1 - Math.abs(q - 0.5) * 0.55);
+        this.drawComboMotif(ctx, theme.motif, x, y, 2.4 + tier * 0.7);
+      }
     }
 
     // 吊钩处不再画公共光环/环绕符号：外层的圈子会干扰落点判断，
@@ -5702,6 +7296,28 @@ export class StackGame {
         ctx.lineTo(x + 9, boomY - 8);
         ctx.stroke();
       }
+    } else if (id === "blacksteel") {
+      // 黑钢熔炉：吊臂上滚过几粒暗红熔渣，吊钩一点橙热。
+      ctx.fillStyle = "#ff5a2e";
+      for (let i = 0; i < (tier === 2 ? 5 : 3); i += 1) {
+        const x = x0 + ((t * 0.11 + i / 5) % 1) * (x1 - x0);
+        const y = boomY - 7 + Math.sin(t * 1.2 + i) * 2;
+        ctx.globalAlpha = 0.3 + 0.24 * Math.abs(Math.sin(t + i));
+        ctx.beginPath(); ctx.arc(x, y, 1.6 + (i % 2) * 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 0.24;
+      ctx.beginPath(); ctx.arc(hook.x, hook.hookY, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (id === "aureate") {
+      // 鎏金圣殿：吊臂上滑过几枚金色小冠尖，吊钩留一点金辉。
+      ctx.fillStyle = "#ffe9a8";
+      for (let i = 0; i < (tier === 2 ? 5 : 3); i += 1) {
+        const x = x0 + ((t * 0.08 + i / 5) % 1) * (x1 - x0);
+        const y = boomY - 8 + Math.sin(t * 1.1 + i) * 3;
+        ctx.globalAlpha = 0.3 + 0.22 * Math.sin(t + i);
+        this.drawComboMotif(ctx, "crown", x, y, 2.4);
+      }
+      ctx.globalAlpha = 0.24;
+      ctx.beginPath(); ctx.arc(hook.x, hook.hookY, 2.2, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }

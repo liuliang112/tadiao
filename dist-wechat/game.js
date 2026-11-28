@@ -285,6 +285,20 @@
     "pharaoh",
     "rune"
   ];
+  var RANK_ORDER = ["\u4F4E\u7EA7", "\u4E2D\u7EA7", "\u9AD8\u7EA7", "\u7A00\u6709", "\u9876\u7EA7"];
+  var TOP_TIER_CRANE_IDS = ["volt", "steampunk", "nebula"];
+  function sortByRank(items) {
+    return [...items].sort((a, b) => {
+      const rankGap = RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank);
+      if (rankGap) return rankGap;
+      if (a.rank === "\u9876\u7EA7" && b.rank === "\u9876\u7EA7") {
+        const aOrder = TOP_TIER_CRANE_IDS.indexOf(a.id);
+        const bOrder = TOP_TIER_CRANE_IDS.indexOf(b.id);
+        if (aOrder !== -1 && bOrder !== -1) return aOrder - bOrder;
+      }
+      return a.price - b.price;
+    });
+  }
   var SKINS = [
     {
       id: "wood",
@@ -549,8 +563,7 @@
     {
       id: "glacier",
       name: "\u6781\u5730\u51B0\u5DDD",
-      rank: "\u9876\u7EA7",
-      topTier: true,
+      rank: "\u7A00\u6709",
       tagline: "\u96EA\u6676\u51B0\u96FE\u7ED5\u5854\u8EAB\uFF0C\u516D\u89D2\u51B0\u68F1\u6846\u7784\u51C6\uFF0C\u843D\u7A33\u70B8\u8D77\u516D\u6839\u51B0\u523A\u4E0E\u51B0\u6676\u62A4\u76FE",
       fill: "#a8d3e3",
       edge: "#16303d",
@@ -577,8 +590,9 @@
     {
       id: "steampunk",
       name: "\u84B8\u6C7D\u94C1\u5E08",
-      rank: "\u9AD8\u7EA7",
-      tagline: "\u9F7F\u8F6E\u84B8\u6C7D\u7ED5\u5854\u8EAB\uFF0C\u9EC4\u94DC\u9501\u5B9A\u5708\u7784\u51C6\uFF0C\u5854\u9876\u55B7\u9AD8\u538B\u84B8\u6C7D\u5C04\u6D41\u6E85\u9F7F\u8F6E\u5C51",
+      rank: "\u9876\u7EA7",
+      topTier: true,
+      tagline: "\u9F7F\u8F6E\u84B8\u6C7D\u7ED5\u5854\u8EAB\uFF0C\u5854\u9876\u9EC4\u94DC\u70AE\u53E3\u5B9E\u65F6\u5BF9\u51C6\u7BB1\u5B50\uFF0C\u6BCF\u6B21\u843D\u7BB1\u53D1\u5C04\u7A7A\u6C14\u70AE\uFF0C\u4E94\u8FDE\u5B8C\u7F8E\u84C4\u6210\u9501\u5B9A\u8D85\u7EA7\u5927\u70AE",
       fill: "#9a7436",
       edge: "#241708",
       accent: "#d8a24a",
@@ -590,15 +604,15 @@
     {
       id: "nano",
       name: "\u7EB3\u7C73\u9690\u8005",
-      rank: "\u9876\u7EA7",
+      rank: "\u9AD8\u7EA7",
       tagline: "\u516D\u8FB9\u626B\u63CF\u7F51\u683C\u7ED5\u5854\u8EAB\uFF0C\u5168\u606F\u6821\u51C6\u73AF\u7784\u51C6\uFF0C\u843D\u7A33\u7EB3\u7C73\u8702\u7FA4\u5C55\u5F00\u529B\u573A\u626B\u51FA PERFECT",
       fill: "#2a3238",
       edge: "#05090b",
       accent: "#39e6cf",
       spriteIndex: 6,
       currency: "nuts",
-      unlock: 108,
-      price: 5e4
+      unlock: 100,
+      price: 4e4
     },
     {
       id: "volt",
@@ -606,8 +620,8 @@
       rank: "\u9876\u7EA7",
       topTier: true,
       tagline: "\u9759\u6001\u7535\u6D41\u7ED5\u5854\uFF0C\u84DD\u767D\u7535\u51FB\u51C6\u661F\uFF0C\u843D\u7A33\u5199\u5B9E\u84DD\u767D\u95EA\u7535\u591A\u7EA7\u5206\u53C9\u70B8\u5F00\u843D\u70B9",
-      fill: "#4a3a86",
-      edge: "#0a0820",
+      fill: "#335a6b",
+      edge: "#071318",
       accent: "#bfe9ff",
       spriteIndex: 7,
       currency: "nuts",
@@ -617,8 +631,7 @@
     {
       id: "phoenix",
       name: "\u70C8\u7130\u51E4\u51F0",
-      rank: "\u9876\u7EA7",
-      topTier: true,
+      rank: "\u7A00\u6709",
       tagline: "\u51E4\u51F0\u6697\u7EB9\u6696\u5149\u7ED5\u5854\u8EAB\uFF0C\u7EA2\u91D1\u51C6\u661F\u7784\u51C6\uFF0C\u843D\u7A33\u7EA2\u91D1\u706B\u51E4\u957F\u9888\u53F3\u7FFC\u5C3E\u7FBD\u5377\u6210\u706B\u73AF",
       fill: "#8f2417",
       edge: "#1c0603",
@@ -627,6 +640,32 @@
       currency: "nuts",
       unlock: 210,
       price: 125e3
+    },
+    {
+      id: "blacksteel",
+      name: "\u9ED1\u94A2\u7194\u7089",
+      rank: "\u7A00\u6709",
+      tagline: "\u9ED1\u94A2\u5854\u8EAB\u7194\u6E23\u6EDA\u843D\uFF0C\u706B\u94B3\u51C6\u661F\uFF0C\u843D\u7A33\u8FF8\u953B\u6253\u706B\u661F",
+      fill: "#2b2f34",
+      edge: "#0c0f12",
+      accent: "#ff4d29",
+      spriteIndex: 9,
+      currency: "nuts",
+      unlock: 240,
+      price: 155e3
+    },
+    {
+      id: "aureate",
+      name: "\u938F\u91D1\u5723\u6BBF",
+      rank: "\u9AD8\u7EA7",
+      tagline: "\u767D\u91D1\u5854\u8EAB\u91D1\u5C18\u6D6E\u52A8\uFF0C\u65E5\u5195\u51C6\u661F\uFF0C\u843D\u7A33\u7EFD\u5723\u8F89\u65E5\u5195",
+      fill: "#e8d8b4",
+      edge: "#7a5c2e",
+      accent: "#ffd77a",
+      spriteIndex: 10,
+      currency: "nuts",
+      unlock: 180,
+      price: 9e4
     }
   ];
   var BACKGROUNDS = [
@@ -782,20 +821,12 @@
   var ROPE_ANCHOR_Y = BOOM_Y + 8;
   var MAST_LEFT = 6;
   var JIB_RIGHT = Math.round(ROPE_ANCHOR_X + Math.sin(MAX_SWING_ANGLE) * ROPE_LENGTH + 46);
-  var CRANE_ART = [
-    "sakura",
-    "abyss",
-    "jade",
-    "glacier",
-    "nebula",
-    "steampunk",
-    "nano",
-    "volt",
-    "phoenix"
-  ];
+  var CRANE_ART = CRANES.map((item) => item.art || item.id);
   var CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
   var CRANE_LAYOUTS = Array.from({ length: CRANE_ART.length }, () => ({ ...CRANE_FRAME }));
-  var CRANE_TOP_INK = [105, 108, 104, 102, 99, 98, 95, 96, 76];
+  var CRANE_TOP_INK = [98, 82, 80, 140, 81, 71, 73, 101, 43, 94, 91];
+  var AIR_CANNON_MUZZLE = { x: 280, y: 112 };
+  var AIR_CANNON_BARREL = 34;
   var CRANE_SIGNATURE_FX = /* @__PURE__ */ new Set([
     "glacier",
     "sakura",
@@ -805,18 +836,22 @@
     "nebula",
     "steampunk",
     "phoenix",
-    "nano"
+    "nano",
+    "blacksteel",
+    "aureate"
   ]);
   var CRANE_FX = {
     glacier: { ambient: "frostMist", aim: "iceFrame", impact: "iceBurst", rope: "#9fdcf0", glow: "#dff6ff" },
     sakura: { ambient: "petalDrift", aim: "petalFrame", impact: "petalBurst", rope: "#e6aebd", glow: "#ffe6ef" },
     abyss: { ambient: "sonarMist", aim: "sonarFrame", impact: "sonarBurst", rope: "#62c9c4", glow: "#c9fff5" },
-    volt: { ambient: "staticArc", aim: "voltFrame", impact: "voltBurst", rope: "#4b3f86", glow: "#bfe9ff" },
+    volt: { ambient: "staticArc", aim: "voltFrame", impact: "voltBurst", rope: "#2c5666", glow: "#bfe9ff" },
     jade: { ambient: "leafDrift", aim: "leafFrame", impact: "leafBurst", rope: "#7cc49a", glow: "#dff6df" },
     nebula: { ambient: "starMist", aim: "starFrame", impact: "starBurst", rope: "#7fb6c9", glow: "#bff0ff" },
-    steampunk: { ambient: "gearMist", aim: "brassLockFrame", impact: "steamBurst", rope: "#a17e42", glow: "#ffe0a0" },
+    steampunk: { ambient: "airMist", aim: "airRing", impact: "airImpact", rope: "#a17e42", glow: "#ffe0a0" },
     phoenix: { ambient: "emberGlow", aim: "phoenixFrame", impact: "phoenixBurst", rope: "#c9482a", glow: "#ffd05a" },
-    nano: { ambient: "holoGrid", aim: "holoFrame", impact: "holoBurst", rope: "#2f9c96", glow: "#7dfff0" }
+    nano: { ambient: "holoGrid", aim: "holoFrame", impact: "holoBurst", rope: "#2f9c96", glow: "#7dfff0" },
+    blacksteel: { ambient: "forgeEmbers", aim: "forgeTongs", impact: "forgeHammer", rope: "#5a2018", glow: "#ff8a4a" },
+    aureate: { ambient: "goldDust", aim: "haloFrame", impact: "sanctumBurst", rope: "#8a6c35", glow: "#ffe9a8" }
   };
   var COMBO_THEME = {
     sakura: { main: "#ff9ec4", hot: "#fff0f6", motif: "petal" },
@@ -827,7 +862,10 @@
     steampunk: { main: "#e0a94e", hot: "#fff0cf", motif: "gear" },
     nano: { main: "#5fe6d6", hot: "#dcfffa", motif: "hex" },
     volt: { main: "#8fd0ff", hot: "#f0faff", motif: "bolt" },
-    phoenix: { main: "#ffb03a", hot: "#fff0c2", motif: "feather" }
+    phoenix: { main: "#ffb03a", hot: "#fff0c2", motif: "feather" },
+    blacksteel: { main: "#ff5a2e", hot: "#ffe0a8", motif: "forgeSlag" },
+    // 专属符号，不复用公共 spark；区分靠符号本身，不靠转速
+    aureate: { main: "#ffd77a", hot: "#fff8dc", motif: "crown" }
   };
   function themeRgba(hex, alpha) {
     const raw = String(hex || "").replace("#", "");
@@ -1080,6 +1118,7 @@
       this.mascotText = "";
       this.craneFx = null;
       this.comboPhantom = null;
+      this.airCannon = null;
       this.landingText = "";
       this.landingTextTime = 0;
       this.frostShield = 0;
@@ -1259,6 +1298,7 @@
       this.dropBox = null;
       this.craneFx = null;
       this.comboPhantom = null;
+      this.airCannon = null;
       this.combo = 0;
       this.feedback = null;
       this.zoneBanner = null;
@@ -1360,6 +1400,10 @@
       if (this.comboPhantom) {
         this.comboPhantom.life -= dt;
         if (this.comboPhantom.life <= 0) this.comboPhantom = null;
+      }
+      if (this.airCannon) {
+        this.airCannon.life += dt;
+        if (this.airCannon.life >= this.airCannon.total) this.airCannon = null;
       }
       if (this.ufoEncounter) {
         this.ufoEncounter.life += dt;
@@ -1499,6 +1543,16 @@
           this.message = "\u9AD8\u5EA6\u76EE\u6807\u5B8C\u6210";
           this.emit("onChallenge", { ...this.challenge, score: this.score });
         }
+      }
+      if (this.craneStyle.id === "steampunk") {
+        const superShot = ratio <= 0.08 && this.combo % 5 === 0;
+        this.airCannon = {
+          life: 0,
+          total: superShot ? 1.6 : 0.72,
+          kind: superShot ? "super" : "small",
+          blockIndex: this.craneFx.blockIndex,
+          blockX: this.craneFx.blockX
+        };
       }
       this.showLandingFeedback(ratio);
       if (this.height === 1) this.message = "\u843D\u5F97\u8D8A\u51C6\uFF0C\u5854\u8EAB\u8D8A\u7A33";
@@ -1643,6 +1697,7 @@
       this.drawCraneAim(ctx);
       this.drawFrostShield(ctx);
       this.drawCraneFx(ctx);
+      this.drawAirCannon(ctx);
       this.drawComboPhantomSweep(ctx);
       this.drawLandingWord(ctx);
       this.drawHud(ctx);
@@ -1666,7 +1721,7 @@
       ctx.restore();
     }
     paintScreenBackdrop(ctx) {
-      var _a6;
+      var _a6, _b, _c;
       const artwork = this.assets[`background${this.backgroundStyle.spriteIndex}`];
       const dpr = this.pixelRatio || 1;
       const destX = Math.round((this.viewOffsetX || 0) * dpr);
@@ -1680,8 +1735,22 @@
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
         return;
       }
-      ctx.fillStyle = ((_a6 = this.backgroundStyle) == null ? void 0 : _a6.top) || "#8ec8ee";
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      const zone = getZone(this.height);
+      const inSpace = this.height >= ALTITUDE.orbit;
+      const usePurchasedSky = !inSpace && this.height < ALTITUDE.clouds && ((_a6 = this.backgroundStyle) == null ? void 0 : _a6.id) !== "daybreak";
+      const topColor = usePurchasedSky ? (_b = this.backgroundStyle) == null ? void 0 : _b.top : zone.top;
+      const bottomColor = inSpace ? "#05070f" : zone.bottom;
+      const viewTopPx = (this.viewOffsetY || 0) * dpr;
+      if (viewTopPx > 0) {
+        ctx.fillStyle = topColor;
+        ctx.fillRect(0, 0, this.canvas.width, viewTopPx);
+      }
+      const gradient = ctx.createLinearGradient(0, viewTopPx, 0, this.canvas.height);
+      gradient.addColorStop(0, topColor);
+      gradient.addColorStop(0.58, usePurchasedSky ? (_c = this.backgroundStyle) == null ? void 0 : _c.bottom : zone.bottom);
+      gradient.addColorStop(1, bottomColor);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, viewTopPx, this.canvas.width, this.canvas.height - viewTopPx);
     }
     drawSky(ctx) {
       const zone = getZone(this.height);
@@ -2806,10 +2875,554 @@
         ctx.moveTo(x, y - s);
         ctx.lineTo(x, y + s);
         ctx.stroke();
+      } else if (motif === "spark") {
+        ctx.moveTo(x, y - s * 1.5);
+        ctx.lineTo(x + s * 0.32, y - s * 0.3);
+        ctx.lineTo(x + s * 1.5, y);
+        ctx.lineTo(x + s * 0.32, y + s * 0.3);
+        ctx.lineTo(x, y + s * 1.5);
+        ctx.lineTo(x - s * 0.32, y + s * 0.3);
+        ctx.lineTo(x - s * 1.5, y);
+        ctx.lineTo(x - s * 0.32, y - s * 0.3);
+        ctx.closePath();
+        ctx.fill();
+      } else if (motif === "crown") {
+        ctx.moveTo(x - s, y + s * 0.7);
+        ctx.lineTo(x - s, y - s * 0.6);
+        ctx.lineTo(x - s * 0.4, y - s * 0.05);
+        ctx.lineTo(x, y - s * 1.1);
+        ctx.lineTo(x + s * 0.4, y - s * 0.05);
+        ctx.lineTo(x + s, y - s * 0.6);
+        ctx.lineTo(x + s, y + s * 0.7);
+        ctx.closePath();
+        ctx.fill();
+      } else if (motif === "air") {
+        ctx.ellipse(x, y, s, s * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(x, y, s * 0.55, s * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
       } else {
         ctx.arc(x, y, s * 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    // 温度插值：heat=1 白热 → heat=0 淬火后的青黑钢，供黑钢锻造叙事共用。
+    forgeHeatColor(hot, cold, heat) {
+      const h = Math.max(0, Math.min(1, heat));
+      const r = Math.round(cold[0] + (hot[0] - cold[0]) * h);
+      const g = Math.round(cold[1] + (hot[1] - cold[1]) * h);
+      const b = Math.round(cold[2] + (hot[2] - cold[2]) * h);
+      return `rgb(${r},${g},${b})`;
+    }
+    // 锤头砸中箱面的撞击火花：白热接触闪光 + 放射状火星，一眼看懂是「锤子砸下去」。
+    // 刻意不画横向弧线（旧版像一条凭空冒出的橙线）。heat 控制火星亮度与冷却。
+    drawForgeImpactMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
+      if (alpha <= 2e-3) return;
+      const h = Math.max(0, Math.min(1, heat));
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.globalAlpha = alpha;
+      const flash = ctx.createRadialGradient(x, y, 0.5, x, y, size * 1.25);
+      flash.addColorStop(0, `rgba(255,255,246,${(0.98 * h).toFixed(3)})`);
+      flash.addColorStop(0.3, `rgba(255,208,130,${(0.7 * h).toFixed(3)})`);
+      flash.addColorStop(0.62, `rgba(255,112,40,${(0.3 * h).toFixed(3)})`);
+      flash.addColorStop(1, "rgba(150,36,8,0)");
+      ctx.fillStyle = flash;
+      ctx.beginPath();
+      ctx.ellipse(x, y, size * 1.25 * spread, size * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 9; i += 1) {
+        const a = -Math.PI + i / 8 * Math.PI;
+        const r0 = size * (0.35 + i % 3 * 0.12);
+        const r1 = size * (1.1 + i % 2 * 0.55) * spread;
+        const ex = x + Math.cos(a) * r1;
+        const ey = y + Math.sin(a) * r1 * 0.7;
+        ctx.strokeStyle = this.forgeHeatColor([255, 140, 60], [90, 120, 130], h);
+        ctx.lineWidth = Math.max(1, size * 0.09);
+        ctx.globalAlpha = alpha * h * (0.55 + i % 3 * 0.18);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.7);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.fillStyle = "#fff3d0";
+        ctx.beginPath();
+        ctx.arc(ex, ey, Math.max(1, size * 0.07), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 淬火蒸汽：白热钢遇冷的那一刻，两侧"滋"地喷出白色蒸汽刃，随后翻卷上升消散。
+    // 用竖向拉长的软蒸汽团(scale 椭圆渐变)，而不是一团圆灰雾——其余塔吊都是"发光"，
+    // 只有黑钢是"冒汽"，这是它独有的物理质感。
+    drawForgeQuench(ctx, x, y, size, alpha, progress) {
+      if (alpha <= 2e-3) return;
+      ctx.save();
+      const rise = Math.max(0, Math.min(1, progress));
+      if (rise < 0.36) {
+        const burst = Math.min(1, rise / 0.1) * Math.max(0, (0.36 - rise) / 0.26);
+        for (const dir of [-1, 1]) {
+          const px = x + dir * size * (0.45 + rise * 1.6);
+          const py = y - size * 0.12 - rise * size * 0.34;
+          const rx = size * (0.7 + rise * 1.3);
+          const ry = size * (0.16 + rise * 0.16);
+          const a = alpha * burst * 0.72;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.scale(rx, ry);
+          const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          g.addColorStop(0, `rgba(250,253,255,${a.toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(224,238,248,${(a * 0.4).toFixed(3)})`);
+          g.addColorStop(1, "rgba(210,230,242,0)");
+          ctx.fillStyle = g;
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+      const puffs = 8;
+      for (let i = 0; i < puffs; i += 1) {
+        const q = (i + 0.5) / puffs;
+        const local = Math.max(0, Math.min(1, (rise - q * 0.24) / (1 - q * 0.24)));
+        if (local <= 0) continue;
+        const drift = Math.sin(i * 2.6 + rise * 3.2) * size * (0.22 + q * 0.7);
+        const px = x + drift;
+        const py = y - size * (0.12 + q * 1.9) - local * size * 1.4;
+        const rx = size * (0.36 + q * 0.62 + local * 0.4);
+        const ry = size * (0.5 + q * 0.85 + local * 0.65);
+        const a = alpha * (1 - local) * (1 - local) * (0.52 - q * 0.2);
+        if (a <= 4e-3) continue;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(rx, ry);
+        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, `rgba(248,252,255,${a.toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(216,234,246,${(a * 0.45).toFixed(3)})`);
+        g.addColorStop(1, "rgba(200,222,238,0)");
+        ctx.fillStyle = g;
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = "#ff9a4a";
+      for (let i = 0; i < 4; i += 1) {
+        const ember = Math.max(0, 1 - rise * 1.5);
+        if (ember <= 0.02) break;
+        const px = x + Math.sin(i * 3.1 + rise * 4) * size * 0.8;
+        const py = y - size * (0.3 + rise * (0.8 + i * 0.25));
+        ctx.globalAlpha = alpha * ember * 0.85;
+        ctx.beginPath();
+        ctx.arc(px, py, 1 + i % 2 * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 每 5 次锤击的加强：一记重锤把箱面砸出一圈又粗又亮的强气浪，向四周扩散。
+    // 12 段近连续的厚气流带（波锋白热→橙红→透明渐变）+ 波前厚弧 + 翻卷气流 + 径向推力线
+    // + 触发瞬间白核 + 滞后余波 + 掀起的火星，做出"空气被锤头狠狠推开"的体积感。
+    // 刻意不做细的均匀闭合发光环：靠厚度、翻卷、明暗与分段缺口区分于其他塔吊的"光圈"。
+    // progress 0→1 扩散殆尽，alpha 由命中层按生命周期淡入淡出。只消费传入参数。
+    drawForgeShockwave(ctx, x, y, progress, alpha) {
+      if (alpha <= 2e-3 || progress <= 0 || progress >= 1) return;
+      const p = Math.max(0, Math.min(1, progress));
+      const ease = 1 - (1 - p) * (1 - p);
+      const r = 16 + ease * 150;
+      const band = 62 * (1 - p * 0.48) + 12;
+      const fade = alpha * (1 - p * 0.32);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(1, 0.68);
+      const rin = Math.max(3, r - band);
+      const rout = r + band * 0.42;
+      const segs = 12;
+      for (let i = 0; i < segs; i += 1) {
+        const a0 = Math.PI * 2 * i / segs + 0.012 + p * 0.1;
+        const a1 = a0 + Math.PI * 2 / segs * 0.94;
+        const wob = 1 + Math.sin(i * 2.1 + p * 4) * 0.06;
+        const rinI = rin * wob;
+        const routI = rout * wob;
+        const g = ctx.createRadialGradient(0, 0, rinI, 0, 0, routI);
+        g.addColorStop(0, `rgba(255,96,32,${(fade * 0.18).toFixed(3)})`);
+        g.addColorStop(0.28, `rgba(255,140,56,${(fade * 0.78).toFixed(3)})`);
+        g.addColorStop(0.62, `rgba(255,226,170,${(fade * 0.96).toFixed(3)})`);
+        g.addColorStop(0.86, `rgba(255,252,240,${fade.toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,246,222,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, routI, a0, a1);
+        ctx.arc(0, 0, rinI, a1, a0, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.lineCap = "round";
+      for (let i = 0; i < 9; i += 1) {
+        const a0 = Math.PI * 2 * i / 9 + 0.06 + p * 0.16;
+        const a1 = a0 + Math.PI * 2 / 9 * 0.62;
+        ctx.strokeStyle = `rgba(255,253,246,${(fade * 0.95).toFixed(3)})`;
+        ctx.lineWidth = Math.max(2, 12 * (1 - p * 0.6));
+        ctx.beginPath();
+        ctx.arc(0, 0, rout - band * 0.08, a0, a1);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 7; i += 1) {
+        const a = Math.PI * 2 * i / 7 + p * 0.5;
+        ctx.strokeStyle = `rgba(255,214,166,${(fade * 0.7).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1.5, 5 * (1 - p * 0.5));
+        ctx.beginPath();
+        ctx.arc(0, 0, rout + band * 0.14, a - 0.34, a + 0.18);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 9; i += 1) {
+        if (i % 3 === 1) continue;
+        const a = Math.PI * 2 * i / 9 + 0.1 + p * 0.2 + Math.sin(i * 4.3) * 0.09;
+        const c = Math.cos(a);
+        const s = Math.sin(a);
+        const reach = (0.45 + i % 3 * 0.22) * band;
+        ctx.strokeStyle = `rgba(255,190,120,${(fade * 0.5).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1, 2.6 * (1 - p * 0.5));
+        ctx.beginPath();
+        ctx.moveTo(c * (r - reach * 0.5), s * (r - reach * 0.5));
+        ctx.lineTo(c * (r + reach * 0.6), s * (r + reach * 0.6));
+        ctx.stroke();
+      }
+      if (p < 0.32) {
+        const k = 1 - p / 0.32;
+        const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, band * 1.5);
+        rg.addColorStop(0, `rgba(255,255,250,${(alpha * k * 0.95).toFixed(3)})`);
+        rg.addColorStop(0.5, `rgba(255,232,190,${(alpha * k * 0.5).toFixed(3)})`);
+        rg.addColorStop(1, "rgba(255,180,110,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(0, 0, band * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const p2 = Math.max(0, p - 0.2);
+      if (p2 > 0) {
+        const r2 = 16 + (1 - (1 - p2) * (1 - p2)) * 180;
+        ctx.strokeStyle = `rgba(255,232,196,${(alpha * (1 - p2) * 0.5).toFixed(3)})`;
+        ctx.lineWidth = Math.max(1, 6 * (1 - p2));
+        for (let i = 0; i < 8; i += 1) {
+          const a0 = Math.PI * 2 * i / 8 + p2 * 0.25;
+          ctx.beginPath();
+          ctx.arc(0, 0, r2, a0, a0 + 0.5);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = `rgba(255,224,170,${(fade * 0.95).toFixed(3)})`;
+      for (let i = 0; i < 12; i += 1) {
+        const a = Math.PI * 2 * i / 12 + p * 0.6;
+        const rr = rout + Math.sin(i * 2.3) * band * 0.9;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, Math.max(1, 3.2 * (1 - p)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // 打铁匠（黑钢熔炉专属）：站在箱子左侧，侧脸 profile 朝右方（对着箱子）抡大锤砸箱。
+    // 可爱精致风：圆润身形、大眼高光、蓬松络腮胡、护目镜+红头巾、围裙口袋、金属高光大锤。
+    // 统一深色描边 + 渐变 + 高光，避免粗糙色块。只消费传入参数，不读游戏状态。
+    // x,y=脚底站位，size=身高，swing 0=举锤 1=砸到箱口。
+    drawForgeSmith(ctx, x, y, size, alpha, swing) {
+      if (alpha <= 2e-3) return;
+      const h = size;
+      const s = Math.min(1, Math.max(0, swing));
+      const ink = "#4a2c20";
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.translate(0, h * 0.012 * Math.sin(s * Math.PI));
+      const skin = "#e0a473";
+      const skinShade = "#c07f50";
+      const skinLight = "#f5c9a0";
+      const beard = "#8c4a2c";
+      const beardLight = "#b46a40";
+      const apronDark = "#6d4024";
+      const shirt = "#7a4636";
+      const pants = "#4a4a58";
+      const boot = "#232028";
+      const ironDark = "#39424c";
+      const leather = "#8c5230";
+      const gold = "#e8c46a";
+      const skinGrad = ctx.createLinearGradient(-h * 0.3, -h * 0.7, h * 0.3, 0);
+      skinGrad.addColorStop(0, skinLight);
+      skinGrad.addColorStop(1, skin);
+      const apronGrad = ctx.createLinearGradient(-h * 0.2, -h * 0.5, h * 0.2, -h * 0.1);
+      apronGrad.addColorStop(0, "#c08048");
+      apronGrad.addColorStop(1, "#a96a3c");
+      const ironGrad = ctx.createLinearGradient(-h * 0.1, -h * 0.15, h * 0.16, h * 0.15);
+      ironGrad.addColorStop(0, "#aeb8c2");
+      ironGrad.addColorStop(0.4, "#5b6672");
+      ironGrad.addColorStop(1, ironDark);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, h * 0.018);
+      ctx.fillStyle = "#3a3946";
+      this.roundRect(ctx, -h * 0.23, -h * 0.28, h * 0.21, h * 0.28, h * 0.05);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = boot;
+      this.roundRect(ctx, -h * 0.23, -h * 0.08, h * 0.24, h * 0.1, h * 0.035);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pants;
+      this.roundRect(ctx, h * 0, -h * 0.28, h * 0.22, h * 0.28, h * 0.05);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = boot;
+      this.roundRect(ctx, h * 0, -h * 0.08, h * 0.25, h * 0.1, h * 0.035);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      this.roundRect(ctx, h * 0.02, -h * 0.07, h * 0.12, h * 0.02, h * 0.01);
+      ctx.fill();
+      ctx.fillStyle = shirt;
+      ctx.lineWidth = Math.max(1, h * 0.02);
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.2, -h * 0.62);
+      ctx.quadraticCurveTo(h * 0.16, -h * 0.66, h * 0.3, -h * 0.58);
+      ctx.quadraticCurveTo(h * 0.38, -h * 0.44, h * 0.29, -h * 0.26);
+      ctx.lineTo(-h * 0.18, -h * 0.24);
+      ctx.quadraticCurveTo(-h * 0.3, -h * 0.42, -h * 0.2, -h * 0.62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = skinGrad;
+      ctx.beginPath();
+      ctx.ellipse(h * 0.14, -h * 0.55, h * 0.13, h * 0.09, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = apronGrad;
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.08, -h * 0.5);
+      ctx.lineTo(h * 0.24, -h * 0.5);
+      ctx.quadraticCurveTo(h * 0.3, -h * 0.32, h * 0.28, -h * 0.16);
+      ctx.lineTo(-h * 0.16, -h * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = apronDark;
+      ctx.lineWidth = Math.max(1, h * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.46);
+      ctx.lineTo(h * 0.02, -h * 0.18);
+      ctx.stroke();
+      ctx.fillStyle = "#c08248";
+      this.roundRect(ctx, h * 0.04, -h * 0.36, h * 0.14, h * 0.12, h * 0.02);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = leather;
+      this.roundRect(ctx, -h * 0.13, -h * 0.34, h * 0.38, h * 0.07, h * 0.02);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = gold;
+      this.roundRect(ctx, h * 0.08, -h * 0.335, h * 0.06, h * 0.045, h * 0.01);
+      ctx.fill();
+      ctx.stroke();
+      const hy = -h * 0.8;
+      const r = h * 0.2;
+      ctx.fillStyle = skinGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, h * 0.02);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.85, hy - r * 0.35);
+      ctx.quadraticCurveTo(-r * 1.05, hy - r * 1.1, -r * 0.1, hy - r * 1.12);
+      ctx.quadraticCurveTo(r * 0.65, hy - r * 1.05, r * 0.8, hy - r * 0.5);
+      ctx.quadraticCurveTo(r * 0.95, hy - r * 0.25, r * 0.92, hy - r * 0.08);
+      ctx.lineTo(r * 1.15, hy + r * 0.22);
+      ctx.lineTo(r * 0.88, hy + r * 0.36);
+      ctx.quadraticCurveTo(r * 0.8, hy + r * 0.45, r * 0.78, hy + r * 0.6);
+      ctx.lineTo(r * 0.72, hy + r * 0.92);
+      ctx.quadraticCurveTo(r * 0.3, hy + r * 1.08, -r * 0.25, hy + r * 0.95);
+      ctx.quadraticCurveTo(-r * 0.95, hy + r * 0.75, -r * 1, hy + r * 0.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = skinShade;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.15, hy + r * 0.2, r * 0.22, r * 0.3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = skinLight;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.12, hy + r * 0.2, r * 0.1, r * 0.16, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff9ee";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.5, hy + r * 0.02, r * 0.2, r * 0.24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3b2a22";
+      ctx.beginPath();
+      ctx.arc(r * 0.56, hy + r * 0.04, r * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(r * 0.5, hy - r * 0.04, r * 0.045, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(240,120,110,0.42)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.34, hy + r * 0.36, r * 0.16, r * 0.1, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = beard;
+      ctx.lineWidth = h * 0.03;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.28, hy - r * 0.32);
+      ctx.quadraticCurveTo(r * 0.5, hy - r * 0.4, r * 0.72, hy - r * 0.24);
+      ctx.stroke();
+      ctx.fillStyle = skinShade;
+      ctx.beginPath();
+      ctx.arc(r * 1.08, hy + r * 0.24, r * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = beard;
+      ctx.strokeStyle = "#5e301c";
+      ctx.lineWidth = Math.max(1, h * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.35, hy + r * 0.42);
+      ctx.quadraticCurveTo(-r * 0.5, hy + r * 0.85, -r * 0.1, hy + r * 1.02);
+      ctx.quadraticCurveTo(r * 0.45, hy + r * 1.18, r * 0.75, hy + r * 0.88);
+      ctx.quadraticCurveTo(r * 0.9, hy + r * 0.7, r * 0.78, hy + r * 0.52);
+      ctx.quadraticCurveTo(r * 0.5, hy + r * 0.68, r * 0.2, hy + r * 0.58);
+      ctx.quadraticCurveTo(-r * 0.1, hy + r * 0.5, -r * 0.35, hy + r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = beardLight;
+      ctx.lineWidth = h * 0.016;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.15, hy + r * 0.62);
+      ctx.quadraticCurveTo(r * 0.2, hy + r * 0.88, r * 0.55, hy + r * 0.82);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.3, hy + r * 0.72);
+      ctx.quadraticCurveTo(r * 0.6, hy + r * 0.8, r * 0.72, hy + r * 0.66);
+      ctx.stroke();
+      ctx.strokeStyle = "#5e301c";
+      ctx.lineWidth = h * 0.014;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.72, hy + r * 0.5);
+      ctx.quadraticCurveTo(r * 0.84, hy + r * 0.55, r * 0.9, hy + r * 0.48);
+      ctx.stroke();
+      ctx.strokeStyle = leather;
+      ctx.lineWidth = h * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.3, hy - r * 0.82);
+      ctx.quadraticCurveTo(-r * 0.4, hy - r * 1.05, -r * 0.92, hy - r * 0.5);
+      ctx.stroke();
+      ctx.fillStyle = "#6b4326";
+      ctx.beginPath();
+      ctx.arc(r * 0.3, hy - r * 0.8, r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#8fd4e8";
+      ctx.beginPath();
+      ctx.arc(r * 0.3, hy - r * 0.8, r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = h * 0.018;
+      ctx.beginPath();
+      ctx.arc(r * 0.3, hy - r * 0.8, r * 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.beginPath();
+      ctx.ellipse(r * 0.22, hy - r * 0.9, r * 0.09, r * 0.05, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#b8433a";
+      ctx.strokeStyle = "#7a2a24";
+      ctx.lineWidth = Math.max(1, h * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, hy - r * 0.5);
+      ctx.quadraticCurveTo(-r * 0.9, hy - r * 1.18, 0, hy - r * 1.2);
+      ctx.quadraticCurveTo(r * 0.5, hy - r * 1.15, r * 0.6, hy - r * 0.9);
+      ctx.quadraticCurveTo(0, hy - r * 1, -r * 0.95, hy - r * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.9, hy - r * 0.55);
+      ctx.quadraticCurveTo(-r * 1.4, hy - r * 0.3, -r * 1.5, hy + r * 0.1);
+      ctx.quadraticCurveTo(-r * 1.15, hy - r * 0.15, -r * 0.8, hy - r * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = h * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.12, -h * 0.56);
+      ctx.lineTo(-h * 0.22, -h * 0.34);
+      ctx.stroke();
+      ctx.strokeStyle = skinShade;
+      ctx.lineWidth = h * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(-h * 0.12, -h * 0.56);
+      ctx.lineTo(-h * 0.22, -h * 0.34);
+      ctx.stroke();
+      const shoulderX = h * 0.14;
+      const shoulderY = -h * 0.56;
+      const angle = -2.2 + s * 3;
+      const armLen = h * 0.26;
+      const grip = h * 0.14;
+      const blade = h * 0.3;
+      const hx = shoulderX + Math.cos(angle) * (armLen + blade);
+      const hammerY = shoulderY + Math.sin(angle) * (armLen + blade);
+      const gx = shoulderX + Math.cos(angle) * armLen;
+      const gy = shoulderY + Math.sin(angle) * armLen;
+      const gripX = shoulderX + Math.cos(angle) * (armLen - grip);
+      const gripY = shoulderY + Math.sin(angle) * (armLen - grip);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = h * 0.085;
+      ctx.beginPath();
+      ctx.moveTo(gripX, gripY);
+      ctx.lineTo(hx + Math.cos(angle) * h * 0.06, hammerY + Math.sin(angle) * h * 0.06);
+      ctx.stroke();
+      ctx.strokeStyle = "#8b5a34";
+      ctx.lineWidth = h * 0.065;
+      ctx.beginPath();
+      ctx.moveTo(gripX, gripY);
+      ctx.lineTo(hx + Math.cos(angle) * h * 0.06, hammerY + Math.sin(angle) * h * 0.06);
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = h * 0.21;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+      ctx.strokeStyle = skin;
+      ctx.lineWidth = h * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, shoulderY);
+      ctx.lineTo(gx, gy);
+      ctx.stroke();
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.arc(gx, gy, h * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, h * 0.016);
+      ctx.beginPath();
+      ctx.arc(gx, gy, h * 0.08, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(hx, hammerY);
+      ctx.rotate(angle);
+      ctx.fillStyle = ironGrad;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = Math.max(1, h * 0.018);
+      this.roundRect(ctx, -h * 0.1, -h * 0.15, h * 0.26, h * 0.3, h * 0.03);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      this.roundRect(ctx, -h * 0.06, -h * 0.12, h * 0.05, h * 0.24, h * 0.015);
+      ctx.fill();
+      ctx.fillStyle = "#ff9a4a";
+      this.roundRect(ctx, h * 0.11, -h * 0.15, h * 0.07, h * 0.3, h * 0.02);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
     }
     drawCelebrationBirds(ctx) {
       for (let i = 0; i < 5; i += 1) {
@@ -3150,7 +3763,7 @@
         return;
       }
       const isNeon = id === "neon";
-      const isBright = id === "lunar" || id === "solar";
+      const isBright = id === "aureate" || id === "solar";
       const section = isNeon ? 50 : id === "blacksteel" ? 58 : 54;
       const innerLeft = x + width * 0.27;
       const innerRight = x + width * 0.73;
@@ -3269,19 +3882,19 @@
         ctx.stroke();
         return;
       }
-      if (id === "lunar") {
-        pulley(14, 11, "#dce5e8", "#273640");
-        ctx.fillStyle = "#273640";
+      if (id === "aureate") {
+        pulley(15, 11, "#efe0b6", "#6b4f22");
+        ctx.fillStyle = "#6b4f22";
         this.roundRect(ctx, -5, -2, 10, 8, 2);
         ctx.fill();
-        ctx.strokeStyle = "#4fc7e8";
+        ctx.strokeStyle = "#ffd77a";
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(-4, 3);
-        ctx.lineTo(-2, 7);
-        ctx.lineTo(0, 5);
-        ctx.lineTo(2, 7);
-        ctx.lineTo(4, 3);
+        ctx.moveTo(-5, 4);
+        ctx.lineTo(-3, 7);
+        ctx.lineTo(0, 4);
+        ctx.lineTo(3, 7);
+        ctx.lineTo(5, 4);
         ctx.stroke();
         return;
       }
@@ -3362,7 +3975,7 @@
       const id = this.craneStyle.id;
       if (id === "blacksteel") return { line: "#1a1f28", stripe: "#c4473a" };
       if (id === "royal") return { line: "#3a3124", stripe: "#e2c27a" };
-      if (id === "lunar") return { line: "#3e4c58", stripe: "#d5e4ee" };
+      if (id === "aureate") return { line: "#6b552c", stripe: "#ffe9a8" };
       if (id === "solar") return { line: "#5a4524", stripe: "#f0d48a" };
       if (id === "neon") return { line: "#243044", stripe: "#7ee7e2" };
       if (id === "skyhook") return { line: "#2c2644", stripe: "#c9a6e8" };
@@ -3635,6 +4248,11 @@
         ctx.restore();
         return;
       }
+      if (mode === "airRing") {
+        this.drawAirRingAim(ctx, reach, cfg.glow, t);
+        ctx.restore();
+        return;
+      }
       if (mode === "brassLockFrame") {
         this.drawBrassLockAim(ctx, reach, cfg.glow);
         ctx.restore();
@@ -3647,6 +4265,16 @@
       }
       if (mode === "holoFrame") {
         this.drawHoloAim(ctx, reach, cfg.glow, t);
+        ctx.restore();
+        return;
+      }
+      if (mode === "forgeTongs") {
+        this.drawForgeTongsAim(ctx, reach, cfg.glow);
+        ctx.restore();
+        return;
+      }
+      if (mode === "haloFrame") {
+        this.drawHaloAim(ctx, reach, cfg.glow);
         ctx.restore();
         return;
       }
@@ -3738,6 +4366,65 @@
           ctx.arc(px, py, mode === "iceFrame" ? 1.6 : 2.2, 0, Math.PI * 2);
           ctx.fill();
         }
+      }
+      ctx.restore();
+    }
+    // 黑钢熔炉瞄准：两把火钳自左右向中心咬合，钳口带一点橙热，中心留空。静态，不读 worldTime。
+    drawForgeTongsAim(ctx, reach, glow) {
+      ctx.save();
+      ctx.strokeStyle = "#4b5155";
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = 0.85;
+      const jaw = reach * 0.34;
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * reach, jaw);
+        ctx.lineTo(sx * (reach - 18), jaw * 0.72);
+        ctx.lineTo(sx * (reach - 26), jaw * 0.36);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(sx * reach, -jaw);
+        ctx.lineTo(sx * (reach - 18), -jaw * 0.72);
+        ctx.lineTo(sx * (reach - 26), -jaw * 0.36);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.4;
+      ctx.globalAlpha = 0.7;
+      for (const sx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(sx * (reach - 26), -jaw * 0.36);
+        ctx.lineTo(sx * (reach - 30), 0);
+        ctx.lineTo(sx * (reach - 26), jaw * 0.36);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 鎏金圣殿瞄准：半圈日冕刻度＋上方小冠尖，中心留空。静态，不读 worldTime。
+    drawHaloAim(ctx, reach, glow) {
+      ctx.save();
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = "round";
+      ctx.globalAlpha = 0.75;
+      for (let i = 0; i < 12; i += 1) {
+        const a = Math.PI * 2 * i / 12 - Math.PI / 2;
+        const inner = reach - (i % 3 === 0 ? 12 : 7);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner * 0.9);
+        ctx.lineTo(Math.cos(a) * (reach - 2), Math.sin(a) * (reach - 2) * 0.9);
+        ctx.stroke();
+      }
+      ctx.fillStyle = glow;
+      ctx.globalAlpha = 0.55;
+      for (const px of [-reach + 12, reach - 12]) {
+        ctx.beginPath();
+        ctx.moveTo(px - 5, -reach + 12);
+        ctx.lineTo(px, -reach + 5);
+        ctx.lineTo(px + 5, -reach + 12);
+        ctx.closePath();
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -3926,9 +4613,14 @@
       }
       ctx.save();
       if (isSignature && fx.mode === "hit") {
-        if (id === "volt") this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
-        else if (id === "nebula") this.drawNebulaBeam(ctx, fxX, fxY, fx.life, stage);
-        else if (id === "steampunk") this.drawSteamBlast(ctx, fxX, fxY, fx.life);
+        const fifthPerfect = this.combo > 0 && this.combo % 5 === 0;
+        if (id === "volt") {
+          if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);
+          else this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
+        } else if (id === "nebula") {
+          if (fifthPerfect) this.drawNebulaCollapse(ctx, fxX, fxY, fx.life);
+          else this.drawNebulaBeam(ctx, fxX, fxY, fx.life, stage);
+        } else if (id === "blacksteel") this.drawForgeStrike(ctx, fxX, fxY, fx.life, comboTier);
       }
       ctx.translate(fxX, fxY);
       ctx.strokeStyle = accent;
@@ -4106,7 +4798,14 @@
         const q = marks <= 1 ? 1 : i / (marks - 1);
         const p = trail[Math.min(trail.length - 1, Math.floor(q * (trail.length - 1)))];
         ctx.globalAlpha = 0.2 + q * 0.55;
-        this.drawComboMotif(ctx, theme.motif, p.x + Math.sin(t * 3 + i) * 3, p.y, (id === "phoenix" ? 3 : 2) + tier * 0.9);
+        if (id === "blacksteel") {
+          ctx.fillStyle = theme.hot;
+          ctx.beginPath();
+          ctx.ellipse(p.x + Math.sin(t * 3 + i) * 3, p.y, 1.2 + tier * 0.4, 2.6 + tier * 0.8, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          this.drawComboMotif(ctx, theme.motif, p.x + Math.sin(t * 3 + i) * 3, p.y, (id === "phoenix" ? 3 : 2) + tier * 0.9);
+        }
       }
       if (id === "phoenix") {
         for (let i = 0; i < trail.length; i += 2) {
@@ -4360,6 +5059,762 @@
       }
       ctx.restore();
     }
+    // 雷霆五连完美大招：天空翻滚雷云聚成一片，五道粗闪电一起劈向箱面，落点大爆闪。
+    // 纯视觉，只接收 life 派生的进度，不读任何游戏状态；与常规 drawVoltBolt 互斥。
+    drawVoltStorm(ctx, landX, landY, life) {
+      if (life <= 0) return;
+      const p = Math.min(1, Math.max(0, 1 - life));
+      const rnd = (n) => {
+        const v = Math.sin(n * 127.1 + 0.7) * 43758.5453;
+        return v - Math.floor(v) - 0.5;
+      };
+      const cloudY = Math.max(78, BOOM_Y - 148);
+      const cloudX = landX;
+      const form = Math.min(1, p / 0.26);
+      const strike = Math.max(0, Math.min(1, (p - 0.26) / 0.2));
+      const fade = Math.min(1, Math.max(0, (1 - p) / 0.34));
+      ctx.save();
+      if (form > 0) {
+        const fw = form;
+        const botY = cloudY + 30 * fw;
+        const rnd2 = (n) => rnd(n) + 0.5;
+        const puff = (cx, cy, r, shade) => {
+          const a = fade;
+          if (a <= 2e-3) return;
+          const base = [
+            Math.round(58 + shade * 104),
+            Math.round(64 + shade * 106),
+            Math.round(82 + shade * 108)
+          ];
+          const lift = base.map((v) => Math.min(255, v + 20));
+          const dark = base.map((v) => Math.max(0, v - 38));
+          const g = ctx.createRadialGradient(cx, cy - r * 0.55, r * 0.06, cx, cy + r * 0.05, r * 1.4);
+          g.addColorStop(0, `rgba(${lift[0]},${lift[1]},${lift[2]},${(0.92 * a).toFixed(3)})`);
+          g.addColorStop(0.4, `rgba(${base[0]},${base[1]},${base[2]},${(0.82 * a).toFixed(3)})`);
+          g.addColorStop(0.7, `rgba(${dark[0]},${dark[1]},${dark[2]},${(0.58 * a).toFixed(3)})`);
+          g.addColorStop(1, `rgba(${dark[0]},${dark[1]},${dark[2]},0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        };
+        const layers = [
+          [botY - 10 * fw, 14, 30, 0.06],
+          // 底层：宽、暗、压住云底
+          [cloudY + 2 * fw, 13, 32, 0.34],
+          // 中层：主体
+          [cloudY - 12 * fw, 12, 29, 0.58],
+          // 中上层
+          [cloudY - 24 * fw, 10, 24, 0.78],
+          // 上层：受光
+          [cloudY - 34 * fw, 7, 18, 0.94]
+          // 云顶：最亮的小云塔
+        ];
+        for (let L = 0; L < layers.length; L += 1) {
+          const [cy0, count, r0, shade] = layers[L];
+          for (let i = 0; i < count; i += 1) {
+            const t = count === 1 ? 0.5 : i / (count - 1);
+            const cx = cloudX + (t - 0.5) * (350 - L * 14) * fw + (rnd2(i * 7 + L * 31) - 0.5) * 30 * fw;
+            const cy = cy0 + (rnd2(i * 13 + L * 17) - 0.5) * 18 * fw;
+            const r = (r0 + (rnd2(i * 19 + L * 23) - 0.5) * 14) * fw;
+            const edgeDim = 1 - Math.pow(Math.abs(t - 0.5) * 2, 3) * 0.35;
+            puff(cx, cy, r, Math.max(0, Math.min(1, shade * edgeDim)));
+          }
+        }
+        for (let i = 0; i < 11; i += 1) {
+          const t = i / 10;
+          const cx = cloudX + (t - 0.5) * 340 * fw + (rnd2(i + 301) - 0.5) * 20 * fw;
+          const cy = botY + (rnd2(i + 311) - 0.5) * 8 * fw;
+          const r = (22 + i % 4 * 6) * fw;
+          const edge = Math.sin(t * Math.PI);
+          if (edge <= 2e-3) continue;
+          const g = ctx.createRadialGradient(cx, cy - r * 0.3, 2, cx, cy, r);
+          g.addColorStop(0, `rgba(40,46,62,${(0.6 * fade * edge).toFixed(3)})`);
+          g.addColorStop(1, "rgba(40,46,62,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, r, r * 0.66, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const flick = Math.abs(Math.sin(p * 38)) * (p < 0.55 ? 1 : 0.3);
+        for (let i = 0; i < 3; i += 1) {
+          const cx = cloudX + rnd(i * 7 + 9) * 120 * fw;
+          const cy = cloudY + 8 + rnd(i * 5 + 2) * 10;
+          const rr = (26 + i * 10) * fw;
+          const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, rr);
+          g.addColorStop(0, `rgba(168,182,225,${(0.24 * flick * fade).toFixed(3)})`);
+          g.addColorStop(1, "rgba(120,140,200,0)");
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rr, rr * 0.7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = `rgba(56,62,80,${(0.4 * fade).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 9; i += 1) {
+          const x0 = cloudX + (i - 4) * 34 * fw + rnd(i + 71) * 10;
+          const y0 = botY + 6 * fw;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x0 + rnd(i + 81) * 6, y0 + 10 + rnd(i + 91) * 12);
+          ctx.stroke();
+        }
+      }
+      if (strike > 0) {
+        const seed = Math.floor(p * 9);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let k = 0; k < 5; k += 1) {
+          const sx = cloudX + (k - 2) * 26 + rnd(k * 2 + seed) * 9;
+          const sy = cloudY + 12;
+          const ex = landX + (k - 2) * 7 + rnd(k * 3 + seed) * 8;
+          const ey = landY;
+          const path = [{ x: sx, y: sy }];
+          const segs = 7 + k % 3;
+          for (let q = 1; q < segs; q += 1) {
+            const f = q / segs;
+            const flip = rnd(q * 17 + k * 31 + seed * 7) > 0 ? 1 : -1;
+            const zig = flip * (7 + Math.abs(rnd(k * 9 + q * 5 + seed)) * 22) * Math.sin(f * Math.PI);
+            path.push({
+              x: sx + (ex - sx) * f + zig,
+              y: sy + (ey - sy) * f + rnd(q * 13 + k * 7 + seed) * 6
+            });
+          }
+          path.push({ x: ex, y: ey });
+          const trace = () => {
+            ctx.beginPath();
+            ctx.moveTo(path[0].x, path[0].y);
+            for (let i = 1; i < path.length; i += 1) ctx.lineTo(path[i].x, path[i].y);
+          };
+          for (let br = 0; br < 2; br += 1) {
+            const bp = path[2 + br * 2];
+            if (!bp) continue;
+            const dir = (k + br) % 2 ? 1 : -1;
+            ctx.strokeStyle = "#7fb4ff";
+            ctx.lineWidth = br ? 1 : 1.5;
+            ctx.globalAlpha = fade * (br ? 0.5 : 0.7);
+            ctx.beginPath();
+            ctx.moveTo(bp.x, bp.y);
+            ctx.lineTo(bp.x + dir * (12 + rnd(k + br * 3) * 14), bp.y + 14);
+            ctx.lineTo(bp.x + dir * (20 + rnd(k + br * 5) * 18), bp.y + 28);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = fade * 0.32;
+          ctx.strokeStyle = "#3f57e0";
+          ctx.lineWidth = 9;
+          ctx.shadowColor = "#6a86ff";
+          ctx.shadowBlur = 18;
+          trace();
+          ctx.stroke();
+          ctx.globalAlpha = fade * 0.6;
+          ctx.strokeStyle = "#8fbaff";
+          ctx.lineWidth = 4.2;
+          ctx.shadowBlur = 9;
+          trace();
+          ctx.stroke();
+          ctx.globalAlpha = fade;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.6;
+          ctx.shadowBlur = 0;
+          trace();
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        if (strike < 0.5) {
+          ctx.fillStyle = `rgba(160,196,255,${(0.15 * fade * (1 - strike * 2)).toFixed(3)})`;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+      if (strike > 0.12) {
+        const bp = Math.min(1, (strike - 0.12) / 0.5);
+        const R = 26 + bp * 30;
+        const g = ctx.createRadialGradient(landX, landY, 0.5, landX, landY, R);
+        g.addColorStop(0, `rgba(255,255,255,${(fade * 0.95).toFixed(3)})`);
+        g.addColorStop(0.3, `rgba(150,205,255,${(fade * 0.6).toFixed(3)})`);
+        g.addColorStop(1, "rgba(120,160,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(landX, landY, R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(190,222,255,${(fade * 0.8).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        for (let r = 0; r < 2; r += 1) {
+          ctx.beginPath();
+          ctx.ellipse(landX, landY, 12 + r * 14 + bp * 30, (12 + r * 14 + bp * 30) * 0.42, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    // 黑钢熔炉发射类加强：吊臂炉口倾倒一道受重力下垂的熔融钢流，砸中箱口爆出锻打热浪。
+    // 与 drawVoltBolt 同层（绝对坐标、translate 之前）；纯视觉，只接收 life/tier，不读任何游戏状态。
+    drawForgeStrike(ctx, landX, landY, life, tier = 0) {
+      const t = 1 - life;
+      if (t > 0.42) return;
+      const p = Math.min(1, Math.max(0, t / 0.42));
+      const sx = MAST_LEFT + 22;
+      const sy = BOOM_Y - 26;
+      const dx = landX - sx;
+      const dy = landY - sy;
+      const cx = sx + dx * 0.55;
+      const cy = sy + dy * 0.35 + 44 + tier * 14;
+      const bez = (q) => {
+        const u = 1 - q;
+        return {
+          x: u * u * sx + 2 * u * q * cx + q * q * landX,
+          y: u * u * sy + 2 * u * q * cy + q * q * landY
+        };
+      };
+      const flowHead = Math.min(1, p / 0.6);
+      const streamAlpha = Math.min(1, p / 0.04) * Math.min(1, (1 - p) / 0.28);
+      const rnd = (n) => {
+        const v = Math.sin(n * 91.7 + 13.3) * 43758.5;
+        return v - Math.floor(v);
+      };
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (flowHead > 0.01 && streamAlpha > 2e-3) {
+        const layers = [
+          { w: 15 + tier * 4, c: "rgba(150,32,8,0.5)", blur: 18 },
+          { w: 8 + tier * 2.2, c: "#ff5a1e", blur: 10 },
+          { w: 3.6 + tier, c: "#ffc255", blur: 4 },
+          { w: 1.2, c: "#fff2c8", blur: 0 }
+        ];
+        for (const layer of layers) {
+          ctx.beginPath();
+          const steps = 18;
+          const end = Math.max(1, Math.floor(steps * flowHead));
+          for (let i = 0; i <= end; i += 1) {
+            const pt = bez(Math.min(flowHead, i / steps));
+            if (i === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.strokeStyle = layer.c;
+          ctx.lineWidth = layer.w;
+          ctx.globalAlpha = streamAlpha * (layer.blur ? 0.85 : 1);
+          ctx.shadowColor = layer.c;
+          ctx.shadowBlur = layer.blur;
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+        const drops = tier === 2 ? 12 : tier === 1 ? 8 : 5;
+        ctx.fillStyle = "#ffe9a8";
+        for (let i = 0; i < drops; i += 1) {
+          const q = (p * 1.25 + i / drops + rnd(i) * 0.06) % 1;
+          if (q > flowHead) continue;
+          const pt = bez(q);
+          ctx.globalAlpha = streamAlpha * (0.35 + 0.65 * q);
+          ctx.beginPath();
+          ctx.arc(pt.x + (rnd(i + 20) - 0.5) * 5, pt.y, 0.9 + q * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const emitter = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, 14 + tier * 5);
+        emitter.addColorStop(0, "#fff4d0");
+        emitter.addColorStop(0.4, "rgba(255,120,40,0.7)");
+        emitter.addColorStop(1, "rgba(150,32,8,0)");
+        ctx.fillStyle = emitter;
+        ctx.globalAlpha = streamAlpha;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 14 + tier * 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (p > 0.34) {
+        const q = Math.min(1, (p - 0.34) / 0.66);
+        const impactSize = 15 + q * 16 + tier * 4;
+        const heat = 1 - Math.min(1, q / 0.7);
+        this.drawForgeQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
+        this.drawForgeImpactMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
+      }
+      if (tier >= 1 && p < 0.16) {
+        ctx.fillStyle = `rgba(255,150,70,${((1 - p / 0.16) * (tier === 2 ? 0.14 : 0.07)).toFixed(3)})`;
+        ctx.globalAlpha = 1;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.restore();
+    }
+    // 蒸汽铁师瞄准：两道断续气环 + 四向气阀刻度，中心留空，不挡落点。
+    drawAirRingAim(ctx, reach, glow, t) {
+      ctx.save();
+      ctx.lineCap = "round";
+      for (let k = 0; k < 2; k += 1) {
+        const r = reach * (0.82 + k * 0.16);
+        ctx.strokeStyle = k === 0 ? "#c8953f" : glow;
+        ctx.lineWidth = k === 0 ? 1.8 : 1;
+        ctx.globalAlpha = 0.55 - k * 0.18;
+        for (let i = 0; i < 4; i += 1) {
+          const a0 = t * 0.6 + Math.PI / 2 * i + k * 0.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, a0, a0 + 0.55);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = glow;
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 4; i += 1) {
+        const a = Math.PI / 2 * i;
+        const x = Math.cos(a) * reach;
+        const y = Math.sin(a) * reach;
+        ctx.beginPath();
+        ctx.moveTo(x - Math.cos(a) * 6, y - Math.sin(a) * 6);
+        ctx.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 蒸汽铁师：把素材里那枚白色炮口椭圆换算成屏幕坐标。
+    // 动态炮管从这里接出去，保证它始终和素材是同一门炮，而不是浮空特效。
+    airCannonMuzzle() {
+      var _a6;
+      const artwork = (_a6 = this.assets) == null ? void 0 : _a6[`crane${this.craneStyle.spriteIndex}`];
+      const layout = (artwork == null ? void 0 : artwork.width) ? this.craneArtworkLayout(artwork) : null;
+      if (!layout) return { x: MAST_LEFT + 22, y: BOOM_Y + this.chromeShift() - 26 };
+      const sourceScale = (artwork.naturalWidth || artwork.width) / 720;
+      return {
+        x: layout.destX + AIR_CANNON_MUZZLE.x * sourceScale * layout.scale,
+        y: layout.destY + AIR_CANNON_MUZZLE.y * sourceScale * layout.scale
+      };
+    }
+    // 气压炮落点：与 drawCraneFx 同构，跟随相机与塔身倾角，轰在箱子上而不是空中。
+    airCannonLanding(fx, block) {
+      var _a6, _b;
+      const localY = -(fx.blockIndex + 0.5) * BOX_H;
+      const cos = Math.cos(this.angle || 0);
+      const sin = Math.sin(this.angle || 0);
+      return {
+        x: W / 2 - this.cameraX + ((_a6 = fx.blockX) != null ? _a6 : block.x) * cos - localY * sin,
+        y: GROUND + this.camera + ((_b = fx.blockX) != null ? _b : block.x) * sin + localY * cos
+      };
+    }
+    // 炮口追踪目标：发射时锚定刚落稳的箱子，平时锚定吊着的箱子；没有箱子时指向塔顶前方。
+    airCannonAim(targetX, targetY, barrelScale = 1) {
+      const pivot = this.airCannonMuzzle();
+      let tx = targetX;
+      let ty = targetY;
+      if (!Number.isFinite(tx) || !Number.isFinite(ty)) {
+        const box = this.aimBox();
+        if (box) {
+          tx = box.x;
+          ty = box.y;
+        } else {
+          tx = W * 0.62;
+          ty = GROUND + (this.camera || 0) - BOX * 2;
+        }
+      }
+      const dx = tx - pivot.x;
+      const dy = ty - pivot.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      return {
+        pivot,
+        target: { x: tx, y: ty },
+        angle: Math.atan2(dy, dx),
+        ux,
+        uy,
+        tip: {
+          x: pivot.x + ux * AIR_CANNON_BARREL * barrelScale,
+          y: pivot.y + uy * AIR_CANNON_BARREL * barrelScale
+        }
+      };
+    }
+    // 常驻可旋转炮管：黄铜筒身 + 深孔炮膛 + 暖铜发光内环 + 旋转涡轮叶片，
+    // 炮口外溢体积白雾与朝目标流动的气带。charge 只改变亮度，不读写任何游戏状态。
+    // muzzleScale：炮口段在整炮缩放之上再放大的倍数（普通炮 1；超级炮 1.5）。
+    // barrelScale：整门炮的缩放（普通炮 1；五连超级炮 2，炮管变长变粗、炮口位置前移）。
+    //   炮口总放大 = barrelScale × muzzleScale = 2 × 1.5 = 3 倍，与"炮口放大 3 倍"一致；
+    //   但炮管同步变长变粗，比例协调，不会只剩一个大炮口挂在细短管上。
+    // focus：五连超级炮的炮口聚光强度（0=普通炮不做聚光）。
+    drawAirCannonBarrel(ctx, aim, charge = 0, muzzleScale = 1, focus = 0, barrelScale = 1) {
+      const t = this.worldTime || 0;
+      const { pivot, angle } = aim;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 4.6);
+      const tip = AIR_CANNON_BARREL;
+      ctx.save();
+      ctx.translate(pivot.x, pivot.y);
+      ctx.rotate(angle);
+      ctx.scale(barrelScale, barrelScale);
+      ctx.shadowColor = "transparent";
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#2a1b08";
+      ctx.strokeStyle = "#c8953f";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#77501d";
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 6, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#c8953f";
+      ctx.strokeStyle = "#38240f";
+      ctx.lineWidth = 2.4;
+      this.roundRect(ctx, 2, -10, tip - 8, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+      for (const bx of [9, 20]) {
+        ctx.fillStyle = "#77501d";
+        this.roundRect(ctx, bx, -11, 4, 22, 2);
+        ctx.fill();
+        ctx.fillStyle = "rgba(243,205,120,0.6)";
+        ctx.fillRect(bx + 1, -9, 1, 18);
+      }
+      ctx.fillStyle = "rgba(255,205,110,0.75)";
+      this.roundRect(ctx, 12, -5, 10, 10, 3);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(tip, 0);
+      ctx.scale(muzzleScale, muzzleScale);
+      ctx.translate(-tip, 0);
+      ctx.fillStyle = "#c8953f";
+      ctx.strokeStyle = "#38240f";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(tip - 8, -9);
+      ctx.lineTo(tip, -13);
+      ctx.lineTo(tip, 13);
+      ctx.lineTo(tip - 8, 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#f1cf86";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(tip - 0.5, 0, 6, 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      const bore = ctx.createRadialGradient(tip - 1, 0, 1, tip, 0, 11);
+      bore.addColorStop(0, "#120b03");
+      bore.addColorStop(0.72, "#050300");
+      bore.addColorStop(1, "#3a260c");
+      ctx.fillStyle = bore;
+      ctx.beginPath();
+      ctx.ellipse(tip, 0, 5.2, 10.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowColor = "#ffc46b";
+      ctx.shadowBlur = 7 + charge * 6;
+      ctx.strokeStyle = `rgba(255,196,107,${(0.82 + pulse * 0.18).toFixed(3)})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(tip, 0, 4.4, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,240,191,0.72)";
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 6; i += 1) {
+        const a = t * 2.4 + Math.PI * 2 * i / 6;
+        const px = tip + Math.cos(a) * 2.6;
+        const py = Math.sin(a) * 6;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(a + 1.2) * 1.8, py + Math.sin(a + 1.2) * 4);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#050300";
+      ctx.beginPath();
+      ctx.ellipse(tip + 1.2, 0, 2.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (focus > 0) {
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 7; i += 1) {
+          const a = Math.PI * 2 * i / 7 + t * 0.6;
+          const ox = Math.cos(a) * 11;
+          const oy = Math.sin(a) * 14;
+          const beam = ctx.createLinearGradient(tip + ox, oy, tip + 2, 0);
+          beam.addColorStop(0, `rgba(255,236,190,0)`);
+          beam.addColorStop(1, `rgba(255,250,232,${(0.28 * focus * (0.7 + pulse * 0.3)).toFixed(3)})`);
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(tip + ox, oy - 1.6);
+          ctx.lineTo(tip + 2, -1.2);
+          ctx.lineTo(tip + 2, 1.2);
+          ctx.lineTo(tip + ox, oy + 1.6);
+          ctx.closePath();
+          ctx.fill();
+        }
+        const coreR = 5 + charge * 3 + pulse * 1.2;
+        const core = ctx.createRadialGradient(tip, 0, 0.4, tip, 0, coreR);
+        core.addColorStop(0, `rgba(255,255,250,${(0.92 * focus).toFixed(3)})`);
+        core.addColorStop(0.45, `rgba(255,238,192,${(0.5 * focus).toFixed(3)})`);
+        core.addColorStop(1, "rgba(255,196,107,0)");
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.ellipse(tip, 0, coreR, coreR * 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
+      }
+      ctx.restore();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(aim.tip.x, aim.tip.y);
+      ctx.rotate(angle);
+      for (let i = 0; i < 12; i += 1) {
+        const life = (t * 0.38 + i / 12) % 1;
+        const side = i % 2 === 0 ? -1 : 1;
+        const a = side * (0.5 + i % 3 * 0.35) + Math.sin(t * 0.9 + i) * 0.15;
+        const px = -8 - life * 16 + Math.cos(a) * (5 + life * 13);
+        const py = Math.sin(a) * (7 + life * 20);
+        const r = 5 + life * 13;
+        const puff = ctx.createRadialGradient(px, py, 0.5, px, py, r);
+        const alpha = 0.26 * (1 - life) * (0.75 + charge * 0.25);
+        puff.addColorStop(0, `rgba(246,252,252,${alpha.toFixed(3)})`);
+        puff.addColorStop(0.45, `rgba(224,236,232,${(alpha * 0.55).toFixed(3)})`);
+        puff.addColorStop(1, "rgba(200,220,216,0)");
+        ctx.fillStyle = puff;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (let k = 0; k < 3; k += 1) {
+        const phase = (t * 1.35 + k / 3) % 1;
+        const d = 34 - phase * 26;
+        const r = 13 - phase * 7.5;
+        const alpha = 0.28 + 0.55 * Math.sin(Math.PI * phase);
+        ctx.strokeStyle = k === 0 ? `rgba(255,255,255,${alpha.toFixed(3)})` : `rgba(255,214,150,${(alpha * 0.8).toFixed(3)})`;
+        ctx.lineWidth = k === 0 ? 2.2 : 1.5;
+        ctx.beginPath();
+        ctx.ellipse(d, 0, r * 0.42, r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      for (let k = 0; k < 3; k += 1) {
+        const off = (k - 1) * 5;
+        const band = ctx.createLinearGradient(6, off, 72, off * 1.6);
+        band.addColorStop(0, `rgba(246,252,252,${(0.28 + charge * 0.25).toFixed(3)})`);
+        band.addColorStop(0.5, "rgba(230,240,236,0.12)");
+        band.addColorStop(1, "rgba(220,230,226,0)");
+        ctx.fillStyle = band;
+        ctx.beginPath();
+        ctx.moveTo(6, off - 3);
+        ctx.lineTo(72, off * 1.6 - 7);
+        ctx.lineTo(72, off * 1.6 + 7);
+        ctx.lineTo(6, off + 3);
+        ctx.closePath();
+        ctx.fill();
+        const flow = (t * 1.6 + k * 0.33) % 1;
+        const hx = 8 + flow * 58;
+        const hy = off * (1 - flow * 0.4);
+        ctx.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - flow)).toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy - 2);
+        ctx.lineTo(hx + 7, hy);
+        ctx.lineTo(hx, hy + 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // 五连超级大炮的锁定过程：瞄准虚线 + 四角准星收拢 + 中心十字 + 「锁定」字样。
+    drawAirCannonLock(ctx, sx, sy, landX, landY, q) {
+      const lock = Math.min(1, q / 0.72);
+      ctx.save();
+      ctx.globalAlpha = 0.3 + lock * 0.6;
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "#fff0cf";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(landX, landY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const r = 30 - lock * 12;
+      ctx.strokeStyle = "#ffd77a";
+      ctx.lineWidth = 2.2;
+      for (const sx2 of [-1, 1]) {
+        for (const sy2 of [-1, 1]) {
+          const x = landX + sx2 * r;
+          const y = landY + sy2 * r;
+          ctx.beginPath();
+          ctx.moveTo(x - sx2 * 8, y);
+          ctx.lineTo(x, y);
+          ctx.lineTo(x, y - sy2 * 8);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(landX, landY, 6 + lock * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(landX - 12, landY);
+      ctx.lineTo(landX + 12, landY);
+      ctx.moveTo(landX, landY - 12);
+      ctx.lineTo(landX, landY + 12);
+      ctx.stroke();
+      if (lock > 0.72) {
+        ctx.globalAlpha = (lock - 0.72) / 0.28;
+        ctx.textAlign = "center";
+        ctx.font = "800 15px sans-serif";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(60,36,8,0.85)";
+        ctx.strokeText("\u9501\u5B9A", landX, landY - 40);
+        ctx.fillStyle = "#fff0cf";
+        ctx.fillText("\u9501\u5B9A", landX, landY - 40);
+      }
+      ctx.restore();
+    }
+    // 蒸汽铁师气压炮：普通落箱小炮 + 五连完美锁定大炮。
+    // 全程为纯渲染：只读 life / kind / 锚定块索引与局部 x，不读写任何游戏状态。
+    drawAirCannon(ctx) {
+      var _a6, _b, _c;
+      if (this.craneStyle.id !== "steampunk") return;
+      const fx = this.airCannon;
+      const block = fx ? (_a6 = this.blocks) == null ? void 0 : _a6[fx.blockIndex] : null;
+      const landing = fx && block ? this.airCannonLanding(fx, block) : null;
+      const landX = (_b = landing == null ? void 0 : landing.x) != null ? _b : 0;
+      const landY = (_c = landing == null ? void 0 : landing.y) != null ? _c : 0;
+      const box = this.aimBox();
+      const targetX = landing ? landX : box == null ? void 0 : box.x;
+      const targetY = landing ? landY : box == null ? void 0 : box.y;
+      const isSuper = (fx == null ? void 0 : fx.kind) === "super";
+      const barrelScale = isSuper ? 2 : 1;
+      const aim = this.airCannonAim(targetX, targetY, barrelScale);
+      const scale = isSuper ? 1.8 : 0.6;
+      const chargeBoost = fx ? Math.min(1, fx.life / 0.16) : 0;
+      this.drawAirCannonBarrel(ctx, aim, chargeBoost, isSuper ? 1.5 : 1, isSuper ? 1 : 0, barrelScale);
+      if (!fx || !block) return;
+      const p = Math.min(1, Math.max(0, fx.life / fx.total));
+      const sx = aim.tip.x;
+      const sy = aim.tip.y;
+      const dx = landX - sx;
+      const dy = landY - sy;
+      const ang = aim.angle;
+      if (isSuper && p < 0.32) {
+        this.drawAirCannonLock(ctx, sx, sy, landX, landY, p / 0.32);
+      }
+      const rnd = (n) => {
+        const v = Math.sin(n * 127.1 + 8.3) * 43758.5;
+        return v - Math.floor(v);
+      };
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.scale(scale, scale);
+      ctx.globalCompositeOperation = "source-over";
+      const travelX = dx / scale;
+      const travelY = dy / scale;
+      const chargeStart = isSuper ? 0.32 : 0;
+      const chargeEnd = isSuper ? 0.44 : 0.2;
+      const flyStart = isSuper ? 0.36 : 0.14;
+      const flyEnd = isSuper ? 0.76 : 0.56;
+      const impactStart = isSuper ? 0.72 : 0.48;
+      if (p >= chargeStart && p < chargeEnd + 0.08) {
+        const q = Math.min(1, (p - chargeStart) / (chargeEnd - chargeStart));
+        const charge = ctx.createRadialGradient(0, 0, 0.5, 0, 0, 16 + q * 10);
+        charge.addColorStop(0, `rgba(255,255,255,${(0.55 + 0.35 * q).toFixed(3)})`);
+        charge.addColorStop(0.5, `rgba(255,222,170,${(0.22 + 0.2 * q).toFixed(3)})`);
+        charge.addColorStop(1, "rgba(255,210,140,0)");
+        ctx.fillStyle = charge;
+        ctx.globalAlpha = Math.min(1, q * 3);
+        ctx.beginPath();
+        ctx.arc(0, 0, 16 + q * 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff0cf";
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 10; i += 1) {
+          const a = Math.PI * 2 * i / 10 + q * 1.2;
+          ctx.globalAlpha = (1 - q) * 0.75;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * (32 - q * 18), Math.sin(a) * (32 - q * 18));
+          ctx.lineTo(Math.cos(a) * (9 + q * 4), Math.sin(a) * (9 + q * 4));
+          ctx.stroke();
+        }
+      }
+      if (p >= flyStart && p < flyEnd) {
+        const q = Math.min(1, (p - flyStart) / (flyEnd - flyStart));
+        const cx = travelX * q;
+        const cy = travelY * q;
+        const fade = Math.min(1, q * 6) * Math.min(1, (1 - q) * 4);
+        for (let i = 0; i < 9; i += 1) {
+          const bq = Math.max(0, q - i * 0.042);
+          const bx = travelX * bq + (rnd(i + 3) - 0.5) * 6;
+          const by = travelY * bq + (rnd(i + 9) - 0.5) * 6;
+          const r = 10 + i * 2.4;
+          const puff = ctx.createRadialGradient(bx, by, 0.5, bx, by, r);
+          puff.addColorStop(0, `rgba(255,255,255,${(0.62 * (1 - i / 10)).toFixed(3)})`);
+          puff.addColorStop(0.55, `rgba(255,236,210,${(0.34 * (1 - i / 10)).toFixed(3)})`);
+          puff.addColorStop(1, "rgba(255,220,180,0)");
+          ctx.fillStyle = puff;
+          ctx.globalAlpha = fade * (0.9 - i * 0.05);
+          ctx.beginPath();
+          ctx.arc(bx, by, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const shell = ctx.createRadialGradient(cx, cy, 1, cx, cy, 20);
+        shell.addColorStop(0, "rgba(255,255,255,1)");
+        shell.addColorStop(0.55, "rgba(255,240,214,0.95)");
+        shell.addColorStop(1, "rgba(255,190,110,0)");
+        ctx.fillStyle = shell;
+        ctx.globalAlpha = fade;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        for (let k = 0; k < 3; k += 1) {
+          const rr = 18 + k * 7 + q * 9;
+          ctx.strokeStyle = k === 0 ? "#ffffff" : k === 1 ? "rgba(255,214,150,0.9)" : "rgba(255,245,220,0.7)";
+          ctx.lineWidth = k === 0 ? 3.8 : 2;
+          ctx.globalAlpha = fade * (0.9 - k * 0.16);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rr * 0.42, rr, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (p >= impactStart) {
+        const q = Math.min(1, (p - impactStart) / (1 - impactStart));
+        const fade = (1 - q) * Math.min(1, q * 10);
+        const reach = 26 + q * 74;
+        const bloom = ctx.createRadialGradient(travelX, travelY, 1, travelX, travelY, reach);
+        bloom.addColorStop(0, "rgba(255,255,255,1)");
+        bloom.addColorStop(0.35, "rgba(255,242,214,0.85)");
+        bloom.addColorStop(0.62, "rgba(255,196,110,0.42)");
+        bloom.addColorStop(1, "rgba(255,180,90,0)");
+        ctx.fillStyle = bloom;
+        ctx.globalAlpha = fade * 0.95;
+        ctx.beginPath();
+        ctx.ellipse(travelX, travelY, reach, reach * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        for (let k = 0; k < 3; k += 1) {
+          const kr = reach * (0.42 + k * 0.3);
+          ctx.lineWidth = k === 0 ? 4 - q * 2 : 2.4;
+          ctx.globalAlpha = fade * (0.95 - k * 0.16);
+          ctx.beginPath();
+          ctx.ellipse(travelX, travelY, kr, kr * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let i = 0; i < 12; i += 1) {
+          const a = Math.PI * 2 * i / 12 + rnd(i + 21) * 0.3;
+          const d = reach * (0.55 + i % 3 * 0.22);
+          const px = travelX + Math.cos(a) * d;
+          const py = travelY + Math.sin(a) * d * 0.6 - q * 10;
+          const r = 3 + q * 5;
+          const wisp = ctx.createRadialGradient(px, py, 0.5, px, py, r);
+          wisp.addColorStop(0, "rgba(255,255,255,0.8)");
+          wisp.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = wisp;
+          ctx.globalAlpha = fade * 0.75;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (q < 0.55) {
+          ctx.globalAlpha = (1 - q / 0.55) * 0.95;
+          ctx.textAlign = "center";
+          ctx.font = "800 19px sans-serif";
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = "rgba(70,40,8,0.85)";
+          const label = isSuper ? "\u8D85\u7EA7\u6C14\u538B\u70AE\uFF01" : "\u6C14\u538B\u70AE\uFF01";
+          ctx.strokeText(label, travelX, travelY - reach * 0.55 - q * 12);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(label, travelX, travelY - reach * 0.55 - q * 12);
+        }
+      }
+      ctx.restore();
+    }
     drawNebulaBeam(ctx, landX, landY, life, tier = 0) {
       const t = 1 - life;
       if (t > 0.9) return;
@@ -4579,58 +6034,97 @@
         ctx.restore();
       }
     }
-    // 蒸汽命中：塔顶蒸汽管向落点喷出高压蒸汽射流 + 飞散黄铜齿轮碎屑，落点白汽炸开。
-    // 纯视觉，只在前 0.5 秒出现，不读游戏状态。
-    drawSteamBlast(ctx, landX, landY, life) {
-      const t = 1 - life;
-      if (t > 0.5) return;
-      const p = Math.min(1, t / 0.5);
-      const startX = MAST_LEFT + 22;
-      const startY = BOOM_Y - 12;
-      const endY = landY - BOX * 0.3;
-      const alpha = Math.min(1, life / 0.3);
+    // 星云五连完美大招：黑洞极限扩大，内部浮现一片缓缓旋转的星空，随后整体慢慢消散。
+    // 纯视觉，只接收 life 派生的进度，不读任何游戏状态；与常规 drawNebulaBeam 互斥。
+    drawNebulaCollapse(ctx, landX, landY, life) {
+      if (life <= 0) return;
+      const p = Math.min(1, Math.max(0, 1 - life));
+      const cx = landX;
+      const cy = landY - BOX * 0.7;
+      const grow = Math.min(1, p / 0.3);
+      const ease = 1 - (1 - grow) * (1 - grow);
+      const vanish = Math.max(0, (p - 0.62) / 0.38);
+      const R = 20 + ease * 118;
+      const alpha = Math.min(1, p / 0.06) * (1 - vanish);
+      if (alpha <= 2e-3) return;
       ctx.save();
+      ctx.translate(cx, cy);
       ctx.lineCap = "round";
-      for (let i = 0; i < 9; i += 1) {
-        const q = Math.max(0, Math.min(1, p * 1.5 - i * 0.1));
-        if (q <= 0) continue;
-        const bx = startX + (landX - startX) * q + Math.sin(i * 2.3) * 6;
-        const by = startY + (endY - startY) * q + Math.cos(i * 1.7) * 5;
-        const r = 4 + q * 9 + i % 3 * 2;
-        ctx.fillStyle = "#f2ece0";
-        ctx.globalAlpha = alpha * (1 - q * 0.5) * 0.4;
-        ctx.beginPath();
-        ctx.arc(bx, by, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.strokeStyle = "#d8a24a";
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < 5; i += 1) {
-        const q = Math.max(0, Math.min(1, p * 1.6 - i * 0.12));
-        if (q <= 0) continue;
-        const gx = startX + (landX - startX) * q + Math.sin(i * 3) * 14;
-        const gy = startY + (endY - startY) * q - q * 20 + Math.cos(i * 2) * 8;
-        ctx.globalAlpha = alpha * (1 - q * 0.4);
+      for (let k = 0; k < 2; k += 1) {
         ctx.save();
-        ctx.translate(gx, gy);
-        ctx.rotate(i + p * 6);
+        ctx.rotate((k ? -1 : 1) * p * 2.6);
+        ctx.scale(1, 0.3 + k * 0.12);
+        ctx.strokeStyle = k ? `rgba(150,120,255,${(alpha * 0.55).toFixed(3)})` : `rgba(130,200,255,${(alpha * 0.7).toFixed(3)})`;
+        ctx.lineWidth = 3 + k;
+        ctx.shadowColor = "#9c7bff";
+        ctx.shadowBlur = 14;
         ctx.beginPath();
-        for (let k = 0; k < 6; k += 1) {
-          const a = Math.PI * 2 * k / 6;
-          const px = Math.cos(a) * 4;
-          const py = Math.sin(a) * 4;
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
+        ctx.arc(0, 0, R * (1.08 + k * 0.16), 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
-      ctx.strokeStyle = "#fbf6ea";
-      ctx.globalAlpha = alpha * 0.75;
-      ctx.lineWidth = 5 * (1 - p * 0.5);
+      ctx.shadowBlur = 0;
+      const halo = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.22);
+      halo.addColorStop(0, "rgba(8,4,28,0)");
+      halo.addColorStop(0.5, `rgba(110,70,220,${(alpha * 0.4).toFixed(3)})`);
+      halo.addColorStop(1, "rgba(90,150,255,0)");
+      ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.ellipse(landX, endY, 10 + p * 34, (10 + p * 34) * 0.6, 0, 0, Math.PI * 2);
+      ctx.arc(0, 0, R * 1.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.clip();
+      const deep = ctx.createRadialGradient(0, 0, 2, 0, 0, R);
+      deep.addColorStop(0, "#02010c");
+      deep.addColorStop(0.68, "#0a0524");
+      deep.addColorStop(1, "#201046");
+      ctx.fillStyle = deep;
+      ctx.fillRect(-R, -R, R * 2, R * 2);
+      const spin = p * 1.6;
+      for (let i = 0; i < 3; i += 1) {
+        ctx.save();
+        ctx.rotate(spin * (i % 2 ? -1 : 1) * (0.6 + i * 0.2));
+        ctx.scale(1, 0.34);
+        const ng = ctx.createRadialGradient(0, 0, 4, 0, 0, R * 0.92);
+        ng.addColorStop(0, "rgba(150,110,255,0)");
+        ng.addColorStop(0.6, `rgba(${i === 1 ? "90,170,255" : "170,110,240"},${(alpha * 0.24).toFixed(3)})`);
+        ng.addColorStop(1, "rgba(120,90,220,0)");
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      const starAlpha = alpha * Math.min(1, Math.max(0, (p - 0.2) / 0.2));
+      for (let i = 0; i < 54; i += 1) {
+        const ang = i * 2.399 + spin * (0.4 + i % 4 * 0.12);
+        const rad = (0.12 + i * 37 % 100 / 100 * 0.84) * R;
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        const tw = 0.55 + 0.45 * Math.abs(Math.sin(p * 20 + i));
+        const size = (i % 9 === 0 ? 2.1 : 1.1) * (0.7 + tw * 0.5);
+        ctx.fillStyle = i % 5 === 0 ? `rgba(255,240,210,${(starAlpha * tw).toFixed(3)})` : `rgba(190,220,255,${(starAlpha * tw).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, size, 0, Math.PI * 2);
+        ctx.fill();
+        if (i % 9 === 0) {
+          ctx.strokeStyle = `rgba(210,230,255,${(starAlpha * tw * 0.7).toFixed(3)})`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(px - size * 2.4, py);
+          ctx.lineTo(px + size * 2.4, py);
+          ctx.moveTo(px, py - size * 2.4);
+          ctx.lineTo(px, py + size * 2.4);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle = `rgba(214,198,255,${(alpha * 0.95).toFixed(3)})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -4774,6 +6268,17 @@
           ctx.arc(px, py, 1.2, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (cfg.ambient === "airMist") {
+        ctx.fillStyle = glow;
+        for (let i = 0; i < 5; i += 1) {
+          const px = mastX + Math.sin(t * 0.5 + i * 1.7) * 12;
+          const life = (t * 0.22 + i / 5) % 1;
+          const py = 220 + life * 260;
+          ctx.globalAlpha = 0.16 * (1 - life);
+          ctx.beginPath();
+          ctx.arc(px, py, 3 + life * 8, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else if (cfg.ambient === "gearMist") {
         ctx.strokeStyle = "#d8a24a";
         ctx.lineWidth = 2;
@@ -4875,6 +6380,45 @@
           ctx.globalAlpha = 0.45 * (1 - q * 0.5);
           ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
         }
+      } else if (cfg.ambient === "forgeEmbers") {
+        ctx.fillStyle = "#ff6a2c";
+        for (let i = 0; i < 5; i += 1) {
+          const q = (t * 0.13 + i / 5) % 1;
+          const px = mastX + Math.sin(t * 0.5 + i * 1.7) * 7;
+          const py = 262 + q * 158;
+          ctx.globalAlpha = 0.5 * (1 - q * 0.9);
+          ctx.beginPath();
+          ctx.arc(px, py, 1.1 + i % 2 * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = "#ffcf7a";
+        for (let i = 0; i < 3; i += 1) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 2.2);
+          ctx.globalAlpha = 0.06 + pulse * 0.1;
+          ctx.beginPath();
+          ctx.ellipse(mastX + 4, 286 + i * 62, 10, 14, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cfg.ambient === "goldDust") {
+        ctx.fillStyle = "#ffe9a8";
+        for (let i = 0; i < 6; i += 1) {
+          const q = (t * 0.1 + i / 6) % 1;
+          const px = mastX + Math.sin(t * 0.55 + i * 1.5) * 10;
+          const py = 450 - q * 180;
+          ctx.globalAlpha = 0.32 * (1 - q * 0.65);
+          ctx.beginPath();
+          ctx.arc(px, py, 0.8 + i % 3 * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = "#ffd77a";
+        ctx.lineWidth = 0.9;
+        ctx.globalAlpha = 0.12;
+        for (let i = 0; i < 3; i += 1) {
+          const gy = 290 + i * 58;
+          ctx.beginPath();
+          ctx.arc(mastX + 12, gy, 14, -0.8, 0.8);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
@@ -4893,7 +6437,8 @@
       ctx.shadowColor = "transparent";
       ctx.shadowBlur = 0;
       const isBlazeBody = id === "phoenix";
-      if (!isBlazeBody) {
+      const hasOwnImpactMark = id === "blacksteel";
+      if (!isBlazeBody && !hasOwnImpactMark) {
         for (let k = 0; k < 2; k += 1) {
           const r = (32 + k * 18 + progress * 48) * scale;
           ctx.lineWidth = (3 + level * 1.6 - k * 1.1) * fade;
@@ -4983,7 +6528,7 @@
       ctx.globalAlpha = fade * (0.9 - progress * 0.2);
       ctx.fillStyle = theme.main;
       ctx.strokeStyle = theme.hot;
-      if (stage === 1) {
+      if (stage === 1 && id !== "blacksteel") {
         ctx.globalAlpha = fade * 0.9;
         this.drawComboMotif(ctx, theme.motif, 0, -BOX * 0.34, 2.6);
       }
@@ -5017,7 +6562,15 @@
           const px = Math.sin(spin + i * 1.3) * 2.4;
           const py = topY - length * q;
           ctx.globalAlpha = fade * (0.7 - q * 0.2);
-          this.drawComboMotif(ctx, theme.motif, px, py, 1.4 + q * 1.4);
+          if (id === "blacksteel") {
+            ctx.fillStyle = theme.hot;
+            ctx.beginPath();
+            ctx.ellipse(px, py, 1.1 + q * 0.8, 2.2 + q * 1.2, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = theme.main;
+          } else {
+            this.drawComboMotif(ctx, theme.motif, px, py, 1.4 + q * 1.4);
+          }
         }
         ctx.fillStyle = theme.main;
       }
@@ -5248,6 +6801,29 @@
           ctx.globalAlpha = fade * 0.85;
           ctx.stroke();
         }
+      } else if (id === "blacksteel") {
+        const markSize = (14 + progress * 10) * reach;
+        const heat = 1 - Math.min(1, Math.max(0, (progress - 0.2) / 0.55));
+        this.drawForgeQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
+        this.drawForgeImpactMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
+      } else if (id === "aureate") {
+        ctx.strokeStyle = theme.main;
+        ctx.fillStyle = theme.hot;
+        for (let ring = 0; ring < (strong ? 3 : 2); ring += 1) {
+          const r = (22 + ring * 16 + progress * 12) * reach;
+          ctx.lineWidth = ring === 0 ? 2.2 : 1;
+          ctx.globalAlpha = fade * (0.75 - ring * 0.18);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const crowns = strong ? 8 : 5;
+        for (let i = 0; i < crowns; i += 1) {
+          const a = spin * 0.5 + i * Math.PI * 2 / crowns;
+          const r = (32 + i % 2 * 14) * reach;
+          ctx.globalAlpha = fade * 0.8;
+          this.drawComboMotif(ctx, "crown", Math.cos(a) * r, Math.sin(a) * r * 0.54, 2 * reach);
+        }
       }
       if (ultimate && !this.comboPhantom && id !== "phoenix") this.drawComboPhantom(ctx, id, theme, progress, fade);
       ctx.restore();
@@ -5467,7 +7043,15 @@
           const px = x - 28 + i * 9;
           const py = y + Math.sin(q * Math.PI + i * 0.7) * 8;
           ctx.globalAlpha = alpha * (0.5 + 0.5 * Math.sin(i / 7 * Math.PI));
-          this.drawComboMotif(ctx, theme.motif, px, py, 2.2 + i % 3 * 0.8);
+          if (id === "blacksteel") {
+            ctx.fillStyle = theme.hot;
+            ctx.beginPath();
+            ctx.ellipse(px, py, 1.4 + i % 3 * 0.4, 3.2 + i % 2 * 1.2, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = theme.main;
+          } else {
+            this.drawComboMotif(ctx, theme.motif, px, py, 2.2 + i % 3 * 0.8);
+          }
         }
       }
       ctx.restore();
@@ -5737,6 +7321,19 @@
           ctx.arc(Math.cos(a) * sr, Math.sin(a) * sr, 1.7, 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (impact === "airImpact") {
+        const ring = 14 + progress * 26;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 4 * (1 - progress * 0.6);
+        ctx.globalAlpha = fade * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ring, ring * 0.58, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = glow;
+        ctx.globalAlpha = fade * 0.3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12 + progress * 20, 0, Math.PI * 2);
+        ctx.fill();
       } else if (impact === "steamBurst") {
         const ring = 16 + progress * 32;
         ctx.strokeStyle = "#e9d9ae";
@@ -5863,6 +7460,55 @@
         ctx.textAlign = "center";
         ctx.fillStyle = "#d8fff8";
         ctx.fillText("PERFECT", 0, -hex * 0.72 - 8);
+      } else if (impact === "forgeHammer") {
+        const strikeX = -BOX * 0.16;
+        const strikeY = -BOX * 0.5;
+        const heat = 1 - Math.min(1, Math.max(0, (progress - 0.3) / 0.5));
+        const everyFifth = this.height > 0 && this.height % 5 === 0;
+        if (progress > 0.34) {
+          const q = (progress - 0.34) / 0.66;
+          this.drawForgeQuench(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
+        }
+        if (progress > 0.26) {
+          const spark = 22 + Math.min(1, (progress - 0.26) / 0.08) * 18;
+          this.drawForgeImpactMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
+        }
+        if (everyFifth && progress > 0.3) {
+          const wp = (progress - 0.3) / 0.7;
+          this.drawForgeShockwave(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
+        }
+        if (progress < 0.95) {
+          const swing = Math.min(1, Math.max(0, (progress - 0.14) / 0.2));
+          const smithAlpha = fade * Math.min(1, (progress + 0.04) / 0.1) * Math.min(1, (0.95 - progress) / 0.22);
+          this.drawForgeSmith(ctx, -BOX * 0.78, -BOX * 0.3, 92, smithAlpha, swing);
+        }
+      } else if (impact === "sanctumBurst") {
+        const reach = 24 + progress * 40;
+        const bloom = ctx.createRadialGradient(0, 0, 2, 0, 0, reach);
+        bloom.addColorStop(0, "rgba(255,252,228,0.95)");
+        bloom.addColorStop(0.5, "rgba(255,215,122,0.4)");
+        bloom.addColorStop(1, "rgba(170,120,40,0)");
+        ctx.fillStyle = bloom;
+        ctx.globalAlpha = fade * 0.7;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, reach, reach * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = glow;
+        for (let i = 0; i < 3; i += 1) {
+          const r = reach * (0.48 + i * 0.28);
+          ctx.lineWidth = i === 0 ? 2.2 : 1;
+          ctx.globalAlpha = fade * (0.7 - i * 0.18);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, r, r * 0.58, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#fff8dc";
+        for (let i = 0; i < 8; i += 1) {
+          const a = Math.PI * 2 * i / 8 + progress * 0.3;
+          const d = reach * (0.42 + i % 2 * 0.24);
+          ctx.globalAlpha = fade * 0.8;
+          this.drawComboMotif(ctx, "crown", Math.cos(a) * d, Math.sin(a) * d * 0.5 - progress * 12, 1.6);
+        }
       }
       ctx.restore();
     }
@@ -6173,13 +7819,15 @@
       ctx.lineJoin = "round";
       ctx.fillStyle = theme.main;
       ctx.strokeStyle = theme.hot;
-      const count = tier === 2 ? 11 : tier === 1 ? 8 : 5;
-      for (let i = 0; i < count; i += 1) {
-        const q = (t * 0.12 + i / count) % 1;
-        const x = x0 + (x1 - x0) * q;
-        const y = boomY - 5 + Math.sin(t * 2 + i * 1.7) * 5;
-        ctx.globalAlpha = (0.24 + tier * 0.12) * (1 - Math.abs(q - 0.5) * 0.55);
-        this.drawComboMotif(ctx, theme.motif, x, y, 2.4 + tier * 0.7);
+      if (id !== "blacksteel") {
+        const count = tier === 2 ? 11 : tier === 1 ? 8 : 5;
+        for (let i = 0; i < count; i += 1) {
+          const q = (t * 0.12 + i / count) % 1;
+          const x = x0 + (x1 - x0) * q;
+          const y = boomY - 5 + Math.sin(t * 2 + i * 1.7) * 5;
+          ctx.globalAlpha = (0.24 + tier * 0.12) * (1 - Math.abs(q - 0.5) * 0.55);
+          this.drawComboMotif(ctx, theme.motif, x, y, 2.4 + tier * 0.7);
+        }
       }
       if (id === "phoenix") {
         ctx.globalAlpha = 0.28 + tier * 0.08;
@@ -6212,6 +7860,32 @@
           ctx.lineTo(x + 9, boomY - 8);
           ctx.stroke();
         }
+      } else if (id === "blacksteel") {
+        ctx.fillStyle = "#ff5a2e";
+        for (let i = 0; i < (tier === 2 ? 5 : 3); i += 1) {
+          const x = x0 + (t * 0.11 + i / 5) % 1 * (x1 - x0);
+          const y = boomY - 7 + Math.sin(t * 1.2 + i) * 2;
+          ctx.globalAlpha = 0.3 + 0.24 * Math.abs(Math.sin(t + i));
+          ctx.beginPath();
+          ctx.arc(x, y, 1.6 + i % 2 * 0.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 0.24;
+        ctx.beginPath();
+        ctx.arc(hook.x, hook.hookY, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (id === "aureate") {
+        ctx.fillStyle = "#ffe9a8";
+        for (let i = 0; i < (tier === 2 ? 5 : 3); i += 1) {
+          const x = x0 + (t * 0.08 + i / 5) % 1 * (x1 - x0);
+          const y = boomY - 8 + Math.sin(t * 1.1 + i) * 3;
+          ctx.globalAlpha = 0.3 + 0.22 * Math.sin(t + i);
+          this.drawComboMotif(ctx, "crown", x, y, 2.4);
+        }
+        ctx.globalAlpha = 0.24;
+        ctx.beginPath();
+        ctx.arc(hook.x, hook.hookY, 2.2, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
     }
@@ -7397,6 +9071,7 @@
       setSfxEnabled(this.sfxOn);
       setMusicEnabled(this.musicOn);
       this.game.hooks.onPaint = (ctx) => this.draw(ctx);
+      if (!SKINS.some((item) => item.id === this.equippedSkin)) this.equippedSkin = "wood";
       this.game.setSkin(this.equippedSkin);
       if (!CRANES.some((item) => item.id === this.equippedCrane)) this.equippedCrane = CRANES[0].id;
       this.game.setCrane(this.equippedCrane);
@@ -7485,8 +9160,8 @@
       this.rankTimer = 0;
     }
     items() {
-      if (this.tab === "skins") return SKINS;
-      if (this.tab === "cranes") return CRANES;
+      if (this.tab === "skins") return sortByRank(SKINS);
+      if (this.tab === "cranes") return sortByRank(CRANES);
       if (this.tab === "backgrounds") return BACKGROUNDS;
       return COIN_PACKS;
     }
@@ -7649,7 +9324,7 @@
       ctx.fillText("\u5854\u540A\u53E0\u53E0\u4E50", 20, panelTop + 22);
       ctx.textAlign = "right";
       ctx.font = "12px sans-serif";
-      ctx.fillText(`${this.bestClean} \u5C42 \xB7 ${skinById(this.equippedSkin).name}`, 370, panelTop + 21);
+      ctx.fillText(`${this.bestClean} \u5C42 \xB7 ${craneById(this.equippedCrane).name}`, 370, panelTop + 21);
       this.button(ctx, 20, panelTop + 32, 350, 48, "\u5F00\u59CB\u540A\u88C5", true);
       ["\u6210\u5C31", "\u5DE5\u574A", "\u597D\u53CB\u699C", "\u8BBE\u7F6E"].forEach((label, index) => {
         const bx = 20 + index * 89;
@@ -7822,7 +9497,7 @@
       ctx.stroke();
       this.drawProductArt(ctx, item, x + 8, y + 8, 156, 82);
       ctx.textAlign = "left";
-      ctx.fillStyle = item.rank === "\u9876\u7EA7" ? "#ffc857" : item.rank === "\u9AD8\u7EA7" ? "#7eb6ff" : "#8cd6ad";
+      ctx.fillStyle = item.rank === "\u9876\u7EA7" ? "#ffc857" : item.rank === "\u7A00\u6709" ? "#d7a6ff" : item.rank === "\u9AD8\u7EA7" ? "#7eb6ff" : "#8cd6ad";
       ctx.font = "bold 9px sans-serif";
       ctx.fillText(item.rank || item.label || "\u540A\u94A9\u5E01", x + 10, y + 104);
       ctx.fillStyle = "#fff";

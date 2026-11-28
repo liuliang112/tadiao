@@ -116,6 +116,21 @@ const CRANES = [
     collars: true,
     lights: true,
   },
+  // 鎏金圣殿：白金塔身 + 金色装饰块，扁平插画风，与签名塔吊统一。
+  {
+    name: "aureate",
+    metal: "#d8c69a",
+    light: "#f5e9c8",
+    dark: "#8f7745",
+    edge: "#2e240e",
+    accent: "#ffd77a",
+    accentLight: "#fff6d8",
+    glass: "#4a6470",
+    boom: "royal",
+    cabin: "panoramic",
+    collars: true,
+    lights: true,
+  },
 ];
 
 const esc = (value) => String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;");

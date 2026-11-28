@@ -18,6 +18,7 @@ import {
   backgroundById,
   craneById,
   skinById,
+  sortByRank,
 } from "../src/catalog.js";
 import {
   achievementStates,
@@ -84,6 +85,10 @@ if (platform.load("economy") !== "nuts-v2") {
   platform.save("equippedBackground", equippedBackground);
 }
 if (!Array.isArray(ownedSkins)) ownedSkins = ["wood"];
+// 旧存档里已下架的箱皮 id（熔火锻箱/鎏金圣殿箱）需要清理，否则会 equip 一个不存在的箱皮导致 skinById 崩溃。
+ownedSkins = ownedSkins.filter((id) => SKINS.some((item) => item.id === id));
+if (!ownedSkins.includes("wood")) ownedSkins.unshift("wood");
+if (!SKINS.some((item) => item.id === equippedSkin)) equippedSkin = "wood";
 if (!Array.isArray(ownedCranes)) ownedCranes = ["sakura"];
 if (!Array.isArray(ownedBackgrounds)) ownedBackgrounds = ["daybreak"];
 // 旧存档里已下架的塔吊 id 需要清理，否则会 equip 一个不存在的塔吊。
@@ -178,7 +183,6 @@ function updateWallets() {
   document.querySelector("#bolt-balance").textContent = bolts;
   document.querySelector("#shop-bolt-balance").textContent = bolts;
   document.querySelector("#achievement-bolt-balance").textContent = bolts;
-  document.querySelector("#current-skin-name").textContent = skinById(equippedSkin).name;
   document.querySelector("#current-crane-name").textContent = craneById(equippedCrane).name;
 }
 
@@ -314,10 +318,10 @@ function cargoArtworkUrl(index) {
 }
 
 function craneArtworkUrl(index) {
-  return `/art/crane-${[
-    "sakura", "abyss", "jade", "glacier", "nebula",
-    "steampunk", "nano", "volt", "phoenix",
-  ][index]}.png?v=tier10`;
+  // 单一数据源：从 CRANES 按 spriteIndex 取素材名。art 处理 id 与文件名不一致的情况，
+  // 否则工坊卡片会取到 404 变黑块。
+  const crane = CRANES.find((item) => item.spriteIndex === index) || CRANES[0];
+  return `/art/crane-${crane.art || crane.id}.png?v=tier10`;
 }
 
 function backgroundArtworkUrl(index) {
@@ -409,7 +413,7 @@ function updatePreview(options = {}) {
     box.style.backgroundColor = skin.fill;
     box.style.backgroundImage = cargo;
   });
-  document.querySelector("#preview-skin-name").textContent = options.label || skin.name;
+  document.querySelector("#preview-crane-name").textContent = crane.name;
   layoutPreview(crane);
 }
 
@@ -478,7 +482,7 @@ function confirmExchange() {
 
 function renderSkins() {
   const grid = document.querySelector("#skin-grid");
-  grid.replaceChildren(...SKINS.map((skin) => {
+  grid.replaceChildren(...sortByRank(SKINS).map((skin) => {
     const card = document.createElement("button");
     const owned = ownedSkins.includes(skin.id);
     const spriteStyle = Number.isInteger(skin.spriteIndex) && game.assets[`cargo${skin.spriteIndex}`]
@@ -516,7 +520,7 @@ function renderSkins() {
 
 function renderCranes() {
   const grid = document.querySelector("#crane-grid");
-  grid.replaceChildren(...CRANES.map((crane) => {
+  grid.replaceChildren(...sortByRank(CRANES).map((crane) => {
     const card = document.createElement("button");
     const owned = ownedCranes.includes(crane.id);
     card.className = `product-card${crane.topTier ? " top-tier" : ""}${equippedCrane === crane.id ? " selected" : ""}`;
@@ -527,7 +531,7 @@ function renderCranes() {
         <span class="price">${productStatus(crane, owned, equippedCrane === crane.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
-      updatePreview({ crane, label: crane.name });
+      updatePreview({ crane });
       if (owned) {
         equippedCrane = crane.id;
         game.setCrane(crane.id);
@@ -562,7 +566,7 @@ function renderBackgrounds() {
         <span class="price">${productStatus(background, owned, equippedBackground === background.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
-      updatePreview({ background, label: background.name });
+      updatePreview({ background });
       if (owned) {
         equippedBackground = background.id;
         game.setBackground(background.id);

@@ -6,6 +6,25 @@ export const CARGO_ART = [
   "pharaoh", "rune",
 ];
 
+// 品质档位顺序：工坊按此从低到高展示。稀有位于高级与顶级之间。
+export const RANK_ORDER = ["低级", "中级", "高级", "稀有", "顶级"];
+// 顶级塔吊展示顺序：雷霆风暴是首登赠送款，必须排在最前；蒸汽铁师第二，星云远征压轴。
+// 两套入口（网页 / 微信）共用这一份配置，避免列表不一致。
+export const TOP_TIER_CRANE_IDS = ["volt", "steampunk", "nebula"];
+export function sortByRank(items) {
+  return [...items].sort((a, b) => {
+    const rankGap = RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank);
+    if (rankGap) return rankGap;
+    // 顶级塔吊按赠送优先级展示，不按价格；其余档位仍按价格从低到高。
+    if (a.rank === "顶级" && b.rank === "顶级") {
+      const aOrder = TOP_TIER_CRANE_IDS.indexOf(a.id);
+      const bOrder = TOP_TIER_CRANE_IDS.indexOf(b.id);
+      if (aOrder !== -1 && bOrder !== -1) return aOrder - bOrder;
+    }
+    return a.price - b.price;
+  });
+}
+
 export const SKINS = [
   {
     id: "wood",
@@ -274,8 +293,7 @@ export const CRANES = [
   {
     id: "glacier",
     name: "极地冰川",
-    rank: "顶级",
-    topTier: true,
+    rank: "稀有",
     tagline: "雪晶冰雾绕塔身，六角冰棱框瞄准，落稳炸起六根冰刺与冰晶护盾",
     fill: "#a8d3e3",
     edge: "#16303d",
@@ -302,8 +320,9 @@ export const CRANES = [
   {
     id: "steampunk",
     name: "蒸汽铁师",
-    rank: "高级",
-    tagline: "齿轮蒸汽绕塔身，黄铜锁定圈瞄准，塔顶喷高压蒸汽射流溅齿轮屑",
+    rank: "顶级",
+    topTier: true,
+    tagline: "齿轮蒸汽绕塔身，塔顶黄铜炮口实时对准箱子，每次落箱发射空气炮，五连完美蓄成锁定超级大炮",
     fill: "#9a7436",
     edge: "#241708",
     accent: "#d8a24a",
@@ -315,15 +334,15 @@ export const CRANES = [
   {
     id: "nano",
     name: "纳米隐者",
-    rank: "顶级",
+    rank: "高级",
     tagline: "六边扫描网格绕塔身，全息校准环瞄准，落稳纳米蜂群展开力场扫出 PERFECT",
     fill: "#2a3238",
     edge: "#05090b",
     accent: "#39e6cf",
     spriteIndex: 6,
     currency: "nuts",
-    unlock: 108,
-    price: 50000,
+    unlock: 100,
+    price: 40000,
   },
   {
     id: "volt",
@@ -331,8 +350,8 @@ export const CRANES = [
     rank: "顶级",
     topTier: true,
     tagline: "静态电流绕塔，蓝白电击准星，落稳写实蓝白闪电多级分叉炸开落点",
-    fill: "#4a3a86",
-    edge: "#0a0820",
+    fill: "#335a6b",
+    edge: "#071318",
     accent: "#bfe9ff",
     spriteIndex: 7,
     currency: "nuts",
@@ -342,8 +361,7 @@ export const CRANES = [
   {
     id: "phoenix",
     name: "烈焰凤凰",
-    rank: "顶级",
-    topTier: true,
+    rank: "稀有",
     tagline: "凤凰暗纹暖光绕塔身，红金准星瞄准，落稳红金火凤长颈右翼尾羽卷成火环",
     fill: "#8f2417",
     edge: "#1c0603",
@@ -352,6 +370,32 @@ export const CRANES = [
     currency: "nuts",
     unlock: 210,
     price: 125000,
+  },
+  {
+    id: "blacksteel",
+    name: "黑钢熔炉",
+    rank: "稀有",
+    tagline: "黑钢塔身熔渣滚落，火钳准星，落稳迸锻打火星",
+    fill: "#2b2f34",
+    edge: "#0c0f12",
+    accent: "#ff4d29",
+    spriteIndex: 9,
+    currency: "nuts",
+    unlock: 240,
+    price: 155000,
+  },
+  {
+    id: "aureate",
+    name: "鎏金圣殿",
+    rank: "高级",
+    tagline: "白金塔身金尘浮动，日冕准星，落稳绽圣辉日冕",
+    fill: "#e8d8b4",
+    edge: "#7a5c2e",
+    accent: "#ffd77a",
+    spriteIndex: 10,
+    currency: "nuts",
+    unlock: 180,
+    price: 90000,
   },
 ];
 
@@ -454,9 +498,7 @@ export const BACKGROUNDS = [
   },
 ];
 
-// 首次登录礼包：1 款顶级塔吊（雷霆风暴）＋ 1 款顶级箱皮（量子磁箱）。
-// 两套入口（网页 / 微信）共用这一份配置，避免列表不一致。
-export const TOP_TIER_CRANE_IDS = ["nebula", "glacier", "phoenix", "volt"];
+// 极地冰川、烈焰凤凰已按需求调整为稀有，不再属于顶级清单。
 export const WELCOME_GIFT = {
   flag: "welcomeGiftClaimed",
   cranes: ["volt"],

@@ -435,6 +435,7 @@ canvas { display: block; width: 100%; height: 100%; }
 .rank-line[data-rank="低级"] { color: #8aa0a8; }
 .rank-line[data-rank="中级"] { color: #7dcea0; }
 .rank-line[data-rank="高级"] { color: #7eb6ff; }
+.rank-line[data-rank="稀有"] { color: #d7a6ff; }
 .rank-line[data-rank="顶级"] { color: #ffc857; }
 .product-meta strong { display: block; font-size: 13px; }
 .product-meta span { color: #9cb0b7; font-size: 10px; }

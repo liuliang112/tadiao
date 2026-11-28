@@ -2,6 +2,7 @@ import { access, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { generateTierCranes } from "./generate-cranes.mjs";
+import { generateSignatureCranes } from "./generate-signature-cranes.mjs";
 
 const sourceRoot = "/Users/liuliang/.cursor/projects/Users-liuliang-game/assets";
 const outputRoot = path.resolve("public/art");
@@ -175,6 +176,8 @@ for (const name of ["rescue", "gold", "mech", "quantum", "lunar", "carbon"]) {
 }
 
 await generateTierCranes(outputRoot);
+// 现用 11 套签名塔吊是独立结构，必须在旧模板之后生成，避免被通用塔臂覆盖。
+await generateSignatureCranes(outputRoot);
 
 const backgroundNames = ["daybreak", "sunset", "night", "aurora", "cyber"];
 for (let index = 0; index < backgroundNames.length; index += 1) {

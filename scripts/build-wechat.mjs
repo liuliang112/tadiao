@@ -1,16 +1,12 @@
 import { build } from "esbuild";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import process from "node:process";
 import sharp from "sharp";
 import { BACKGROUNDS as BACKGROUND_CATALOG, CARGO_ART, CRANES as CRANE_CATALOG } from "../src/catalog.js";
 
 const CARGO = CARGO_ART;
-// 与 CRANE_ART 同序；从目录里已有的旧素材名补齐后 7 套（目录名为展示名，
-// 素材名由 generate-cranes.mjs 定义），保证新增塔吊一定被打进产物。
-const CRANES = [
-  "sakura", "abyss", "jade", "glacier", "nebula",
-  "steampunk", "nano", "volt", "phoenix",
-];
+// 素材名同样从目录派生：art 字段处理「展示 id 与文件名不同」的塔吊，避免打包时漏图。
+const CRANES = CRANE_CATALOG.map((item) => item.art || item.id);
 if (CRANES.length !== CRANE_CATALOG.length) {
   throw new Error(`塔吊素材数量(${CRANES.length})与目录(${CRANE_CATALOG.length})不一致`);
 }
@@ -78,8 +74,27 @@ console.log(`微信小游戏构建完成：${outdir}`);
 
 async function packArtwork(root) {
   const art = `${root}/art`;
-  await rm(art, { recursive: true, force: true });
   await mkdir(art, { recursive: true });
+  // 只清掉本构建不再使用的旧素材，不整目录删除：避免每次构建都批量重建全部文件。
+  const expected = new Set([
+    "share-card.png",
+    ...CARGO.map((name) => `cargo-${name}.png`),
+    ...CRANES.map((name) => `crane-${name}.png`),
+    ...BACKGROUNDS.map((name) => `background-${name}.jpg`),
+    ...PLANETS.map((name) => `planet-${name}.jpg`),
+    ...TRAFFIC.map((name) => `traffic-${name}.png`),
+    "phoenix-sprite.png",
+    "phoenix-blaze-sprite.png",
+    "ice-phoenix-sprite.png",
+    "ice-phoenix-grand-sprite.png",
+    "phoenix-grand-sprite.png",
+    "ufo-aliens-sprite.png",
+    "ice-phoenix-up-sprite.png",
+    "ice-phoenix-down-sprite.png",
+  ]);
+  for (const file of await readdir(art)) {
+    if (!expected.has(file)) await unlink(`${art}/${file}`);
+  }
   // 分享卡片单独压缩：原图 1000x800 真彩 PNG 约 640KB，微信主包按 4MB 封顶，
   // 缩放 + 调色板量化后约 110KB，肉眼几乎无差别，却直接省下半兆空间。
   await sharp("public/art/share-card.png")
