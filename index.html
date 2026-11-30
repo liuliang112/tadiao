@@ -105,12 +105,24 @@
       </section>
 
       <div id="game-hud" class="game-controls hidden">
-        <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
+        <button id="pause-home" class="round-button" aria-label="暂停游戏"><span class="pause-bars"></span></button>
         <div class="demo-tools hidden">
           <button id="auto-button" class="demo-tool" type="button">▶ 自动演示</button>
           <button id="scene-button" class="demo-tool" type="button">场景跳转</button>
         </div>
         <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="pause-panel" class="pause-panel hidden">
+        <div class="pause-card">
+          <p class="eyebrow">PAUSED</p>
+          <h2>游戏暂停</h2>
+          <p id="pause-progress" class="pause-progress">当前 0 层 · 工地</p>
+          <div class="pause-actions">
+            <button id="pause-resume" type="button" class="primary-action">继续游戏</button>
+            <button id="pause-exit" type="button">退出本局</button>
+          </div>
+        </div>
       </div>
 
       <div id="scene-panel" class="scene-panel hidden">

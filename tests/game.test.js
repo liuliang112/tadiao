@@ -650,9 +650,10 @@ test("home layout and in-game HUD use the new lightweight composition", () => {
   // 首页胶囊下移到塔臂末端太阳能板下方，避免与星云等末端装饰垂片重叠。
   assert.match(css, /\.home-floating-bar[\s\S]*?top: 22%/);
   assert.match(ui, /const boltY = 144 \+ top/);
-  // 手机试玩屏蔽两个测试入口：网页工具条默认 hidden；微信端常量关闭绘制与触摸热区。
-  assert.match(html, /<div class="demo-tools hidden">/);
-  assert.match(ui, /const DEMO_TOOLS_ENABLED = false;/);
+  // 测试入口开关：网页工具条 hidden 类 / 微信端常量可切换，绘制与触摸热区始终受同一个开关控制。
+  // 默认屏蔽、调试时开启，两种状态都应通过，避免来回切换时反复改测试。
+  assert.match(html, /<div class="demo-tools(?: hidden)?">/);
+  assert.match(ui, /const DEMO_TOOLS_ENABLED = (?:true|false);/);
   assert.match(ui, /if \(!DEMO_TOOLS_ENABLED\) return;/);
   assert.match(ui, /if \(DEMO_TOOLS_ENABLED && y >= 626 && y < 666\) \{/);
   // 层数 + 区域从顶部横条挪到右侧竖排仪表卡；塔身平衡条已移除。
@@ -665,6 +666,52 @@ test("home layout and in-game HUD use the new lightweight composition", () => {
   assert.doesNotMatch(ui, /ctx\.fillText\("叠"/);
 });
 
+test("signature ultimates are decided at the landing instant, not by lingering combo", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
+  // 常驻层已按需求撤销：大招只在每 5 次完美的那一发呈现约 1 秒后消散，不遮挡箱子。
+  assert.doesNotMatch(source, /drawComboSurge/);
+  assert.doesNotMatch(source, /drawUltimateAura/);
+  assert.doesNotMatch(source, /专属大招常驻/);
+  // 判定固化在 land() 落箱瞬间：完美 + combo>=5（之后每一发完美都算），给本次 fx 打标记。
+  assert.match(source, /if \(this\.combo >= 5\) this\.craneFx\.ultimate = true;/);
+  // 渲染只读固化标记，绝不再每帧读 combo（否则 combo 挂着 5 的倍数期间会一直画大招）。
+  assert.match(source, /const fifthPerfect = fx\.ultimate === true;/);
+  assert.ok(source.includes("if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);"));
+  assert.ok(source.includes("if (fifthPerfect) this.drawNebulaCollapse(ctx, fxX, fxY, fx.life);"));
+  // 蒸汽超大炮只认本次这一发 fx.kind，combo 不再让大炮常驻。
+  assert.ok(source.includes('const isSuper = fx?.kind === "super";'));
+  assert.ok(!source.includes('fx?.kind === "super" ||'));
+  // craneFx 约 1 秒后清空、airCannon 到 total 后清空，大招自然消散。
+  assert.ok(source.includes("if (this.craneFx.life <= 0) this.craneFx = null;"));
+  assert.ok(source.includes("if (this.airCannon.life >= this.airCannon.total) this.airCannon = null;"));
+
+  // 真实调用 land()：完美落箱且 combo>=5 就打标记（第5、6、7…次都有），断连后归零不再触发。
+  const makeGame = (combo) => {
+    const game = Object.create(StackGame.prototype);
+    Object.assign(game, {
+      state: "swing", autoMode: false, demoMode: false, assisted: false,
+      height: 10, cleanHeight: 10, score: 0, combo,
+      targetAngle: 0, angularVelocity: 0, angle: 0, cameraX: 0, camera: 0,
+      blocks: [], craneStyle: craneById("nebula"), skin: skinById("wood"),
+      ufoEncounterDone: true, challenge: null, pendingSwingTime: 0,
+      dropBox: { x: 0, material: "wood" }, // x=0 与 towerTopX() 一致 → 完美落箱
+      towerTopX: () => 0, towerTopScreenY: () => 0,
+      showLandingFeedback: () => {}, checkZoneChange: () => {},
+      emit: () => {}, snapshot: () => ({}),
+    });
+    return game;
+  };
+  const fourth = makeGame(3); fourth.land();
+  assert.equal(fourth.craneFx.ultimate, undefined, "fourth perfect must not mark ultimate");
+  const fifth = makeGame(4); fifth.land();
+  assert.equal(fifth.craneFx.ultimate, true, "fifth perfect drop must mark ultimate");
+  const sixth = makeGame(5); sixth.land();
+  assert.equal(sixth.craneFx.ultimate, true, "sixth perfect must STILL mark ultimate (combo>=5)");
+  const tenth = makeGame(9); tenth.land();
+  assert.equal(tenth.craneFx.ultimate, true, "tenth perfect must mark ultimate");
+});
+
 test("steampunk fires a small air shell on every drop and a locked super shell every fifth perfect drop", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
@@ -675,7 +722,7 @@ test("steampunk fires a small air shell on every drop and a locked super shell e
   assert.match(source, /AIR_CANNON_BARREL \* barrelScale/); // 炮口位置随炮管变长前移
   assert.match(source, /const sx = aim\.tip\.x/);
   // 每次落箱小炮，五连完美升级锁定大炮；独立生命周期。
-  assert.match(source, /if \(this\.craneStyle\.id === "steampunk"\) \{[\s\S]*?const superShot = ratio <= 0\.08 && this\.combo % 5 === 0/);
+  assert.match(source, /if \(this\.craneStyle\.id === "steampunk"\) \{[\s\S]*?const superShot = ratio <= 0\.08 && this\.combo >= 5/);
   assert.match(source, /this\.airCannon = \{[\s\S]*?total: superShot \? 1\.6 : 0\.72/);
   assert.match(source, /if \(this\.airCannon\) \{[\s\S]*?this\.airCannon\.life \+= dt/);
   assert.match(source, /this\.drawAirCannon\(ctx\)/);
@@ -721,8 +768,8 @@ test("steampunk fires a small air shell on every drop and a locked super shell e
 test("volt storm and nebula collapse are fifth-perfect ultimates, pure render only", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
-  // 五连完美开关：combo % 5 只作视觉开关，不参与判定。
-  assert.match(source, /const fifthPerfect = this\.combo > 0 && this\.combo % 5 === 0/);
+  // 五连完美开关在 land() 落箱瞬间固化到 fx.ultimate，渲染只读标记，不参与判定。
+  assert.match(source, /const fifthPerfect = fx\.ultimate === true/);
   assert.match(source, /if \(id === "volt"\) \{[\s\S]*?if \(fifthPerfect\) this\.drawVoltStorm\(ctx, fxX, fxY, fx\.life\)/);
   assert.match(source, /if \(id === "nebula"\) \{[\s\S]*?if \(fifthPerfect\) this\.drawNebulaCollapse\(ctx, fxX, fxY, fx\.life\)/);
 

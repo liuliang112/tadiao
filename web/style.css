@@ -505,8 +505,39 @@ canvas { display: block; width: 100%; height: 100%; }
   border: 1px solid rgb(255 255 255 / 16%);
   border-radius: 11px;
   background: rgb(8 24 33 / 56%);
-  font-size: 17px;
+  display: grid;
+  place-items: center;
 }
+.pause-bars {
+  display: block;
+  width: 12px;
+  height: 14px;
+  border-left: 3.5px solid #eaf6f8;
+  border-right: 3.5px solid #eaf6f8;
+  border-radius: 1px;
+}
+.pause-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: rgb(4 14 20 / 72%);
+  display: grid;
+  place-items: center;
+}
+.pause-card {
+  width: calc(302px * var(--s));
+  padding: calc(24px * var(--s)) calc(20px * var(--s));
+  border-radius: calc(22px * var(--s));
+  background: #f4f7f7;
+  text-align: center;
+  box-shadow: 0 16px 44px rgb(0 0 0 / 26%);
+}
+.pause-card .eyebrow { margin: 0; color: #7d9098; font-size: calc(11px * var(--s)); letter-spacing: .1em; font-weight: 700; }
+.pause-card h2 { margin: calc(6px * var(--s)) 0; color: #15262d; font-size: calc(23px * var(--s)); }
+.pause-progress { margin: 0 0 calc(20px * var(--s)); color: #5d717a; font-size: calc(13px * var(--s)); font-weight: 700; }
+.pause-actions { display: grid; gap: calc(10px * var(--s)); }
+.pause-actions button { min-height: calc(48px * var(--s)); border-radius: calc(10px * var(--s)); font-size: calc(17px * var(--s)); font-weight: 600; }
+.pause-actions #pause-exit { color: #1c1c1e; background: #e5e5ea; }
 .drop {
   position: absolute;
   left: 50%;

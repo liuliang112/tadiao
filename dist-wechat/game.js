@@ -1101,6 +1101,7 @@
       this.demoMode = false;
       this.autoMode = false;
       this.demoTimer = 0.5;
+      this.paused = false;
       this.buildStarfield();
     }
     buildStarfield() {
@@ -1489,6 +1490,7 @@
       if (!this.ufoEncounterDone && this.height >= ALTITUDE.orbit) this.startUfoEncounter();
       if (ratio <= 0.08) {
         this.combo += 1;
+        if (this.combo >= 5) this.craneFx.ultimate = true;
         const backgroundTheme = this.craneStyle.id === "glacier" || this.craneStyle.id === "phoenix";
         const milestone = backgroundTheme ? 5 : 10;
         if (this.combo >= milestone && this.combo % milestone === 0) {
@@ -1519,7 +1521,7 @@
         }
       }
       if (this.craneStyle.id === "steampunk") {
-        const superShot = ratio <= 0.08 && this.combo % 5 === 0;
+        const superShot = ratio <= 0.08 && this.combo >= 5;
         this.airCannon = {
           life: 0,
           total: superShot ? 1.6 : 0.72,
@@ -1630,7 +1632,7 @@
         const now = this.nowMs();
         const dt = Math.min(Math.max(0, (now - this.lastTime) / 1e3), 0.033);
         this.lastTime = now;
-        this.update(dt);
+        if (!this.paused) this.update(dt);
         this.render();
       } catch (error) {
         console.error(error);
@@ -4587,7 +4589,7 @@
       }
       ctx.save();
       if (isSignature && fx.mode === "hit") {
-        const fifthPerfect = this.combo > 0 && this.combo % 5 === 0;
+        const fifthPerfect = fx.ultimate === true;
         if (id === "volt") {
           if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);
           else this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
@@ -9031,6 +9033,7 @@
       this.rankTimer = 0;
       this.result = null;
       this.sceneOpen = false;
+      this.pauseOpen = false;
       this.welcomeOpen = !platform2.load(WELCOME_GIFT.flag, false);
       this.bestClean = Number(platform2.load("bestClean", 0));
       this.bestExplore = Number(platform2.load("bestExplore", 0));
@@ -9127,10 +9130,13 @@
     onStart() {
       this.screen = "play";
       this.sceneOpen = false;
+      this.pauseOpen = false;
     }
     onGameOver(result) {
       this.result = result;
       this.screen = "result";
+      this.pauseOpen = false;
+      this.game.paused = false;
       const earned = result.assisted || result.demoMode ? 0 : Math.min(120, 12 + result.cleanHeight * 3 + Math.floor(result.score / 300) * 2);
       this.result.earnedBolts = earned;
       this.bolts += earned;
@@ -9148,6 +9154,8 @@
       this.game.state = "idle";
       this.screen = "home";
       this.sceneOpen = false;
+      this.pauseOpen = false;
+      this.game.paused = false;
       this.game.render();
     }
     openRank() {
@@ -9244,8 +9252,61 @@
         ctx.fillText(this.toast, W2 / 2, 639);
       }
     }
+    // 游戏内右上角暂停/退出：真机没有网页版的 × 退出键，这里给一个常驻暂停入口，
+    // 面板提供「继续游戏 / 退出本局」。位于层数仪表卡上方，不遮挡塔身与箱子。
+    drawPauseButton(ctx, top) {
+      const x = 342;
+      const y = 14 + top;
+      ctx.fillStyle = "rgba(8,24,33,.6)";
+      this.roundRect(ctx, x, y, 34, 34, 11);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.18)";
+      ctx.lineWidth = 1;
+      this.roundRect(ctx, x, y, 34, 34, 11);
+      ctx.stroke();
+      ctx.fillStyle = "#eaf6f8";
+      this.roundRect(ctx, x + 12, y + 10, 3.5, 14, 1.5);
+      ctx.fill();
+      this.roundRect(ctx, x + 19, y + 10, 3.5, 14, 1.5);
+      ctx.fill();
+    }
+    drawPausePanel(ctx, top) {
+      ctx.fillStyle = "rgba(4,14,20,.72)";
+      ctx.fillRect(0, top, W2, H2 - top);
+      this.panel(ctx, 44, 200 + top, 302, 260, 22, "#f4f7f7");
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7d9098";
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText("PAUSED", W2 / 2, 238 + top);
+      ctx.fillStyle = "#15262d";
+      ctx.font = "bold 23px sans-serif";
+      ctx.fillText("\u6E38\u620F\u6682\u505C", W2 / 2, 278 + top);
+      ctx.fillStyle = "#5d717a";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(`\u5F53\u524D ${this.game.height} \u5C42 \xB7 ${this.game.zoneName}`, W2 / 2, 306 + top);
+      this.button(ctx, 68, 330 + top, 254, 50, "\u7EE7\u7EED\u6E38\u620F", true);
+      this.button(ctx, 68, 392 + top, 254, 50, "\u9000\u51FA\u672C\u5C40");
+    }
+    openPause() {
+      if (this.game.state === "over") return;
+      this.sceneOpen = false;
+      this.pauseOpen = true;
+      this.game.paused = true;
+      this.game.render();
+    }
+    resumeGame() {
+      this.pauseOpen = false;
+      this.game.paused = false;
+      this.game.render();
+    }
     // 游戏内演示工具：自动演示开关 + 场景跳转入口，均位于底部松钩区两侧，避免遮挡塔身。
     drawPlayTools(ctx) {
+      const top = this.game.chromeShift();
+      this.drawPauseButton(ctx, top);
+      if (this.pauseOpen) {
+        this.drawPausePanel(ctx, top);
+        return;
+      }
       if (!DEMO_TOOLS_ENABLED) return;
       const y = 626;
       this.button(ctx, 12, y, 104, 40, this.game.autoMode ? "\u505C\u6B62\u81EA\u52A8" : "\u81EA\u52A8\u6F14\u793A");
@@ -9856,6 +9917,16 @@
         return;
       }
       if (this.screen === "play") {
+        const top = this.game.chromeShift();
+        if (this.pauseOpen) {
+          if (y >= 330 + top && y < 380 + top && x >= 68 && x <= 322) this.resumeGame();
+          else if (y >= 392 + top && y < 442 + top && x >= 68 && x <= 322) this.openHome();
+          return;
+        }
+        if (y >= 14 + top && y < 48 + top && x >= 342 && x <= 376) {
+          this.openPause();
+          return;
+        }
         if (this.sceneOpen) {
           if (y >= 20 && y < 56 && x >= 316 && x <= 370) {
             this.sceneOpen = false;

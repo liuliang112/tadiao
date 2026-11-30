@@ -48,6 +48,7 @@ const autoButton = document.querySelector("#auto-button");
 const sceneButton = document.querySelector("#scene-button");
 const scenePanel = document.querySelector("#scene-panel");
 const sceneList = document.querySelector("#scene-list");
+const pausePanel = document.querySelector("#pause-panel");
 const continueButton = document.querySelector("#continue-button");
 const bestHeight = document.querySelector("#best-height");
 
@@ -128,11 +129,13 @@ const game = new StackGame(canvas, {
     rankPanel.classList.add("hidden");
     resultPanel.classList.add("hidden");
     scenePanel.classList.add("hidden");
+    pausePanel.classList.add("hidden");
     gameHud.classList.remove("hidden");
     syncAutoButton();
   },
   onGameOver(result) {
     lastResult = result;
+    pausePanel.classList.add("hidden");
     gameHud.classList.add("hidden");
     document.querySelector("#result-reason").textContent = result.reason;
     document.querySelector("#result-height").textContent = `${result.height} 层`;
@@ -162,6 +165,7 @@ const game = new StackGame(canvas, {
   },
   onContinue() {
     resultPanel.classList.add("hidden");
+    pausePanel.classList.add("hidden");
     gameHud.classList.remove("hidden");
   },
   onDrop() {
@@ -598,8 +602,25 @@ function switchShopTab(tab) {
   document.querySelector("#coin-grid").classList.toggle("hidden", tab !== "coins");
 }
 
+function openPause() {
+  if (game.state === "over" || game.state === "idle") return;
+  scenePanel.classList.add("hidden");
+  document.querySelector("#pause-progress").textContent = `当前 ${game.height} 层 · ${game.zoneName}`;
+  pausePanel.classList.remove("hidden");
+  game.paused = true;
+  game.render();
+}
+
+function resumeGame() {
+  pausePanel.classList.add("hidden");
+  game.paused = false;
+  game.render();
+}
+
 function openHome() {
   closeExchange();
+  pausePanel.classList.add("hidden");
+  game.paused = false;
   game.reset();
   game.state = "idle";
   gameHud.classList.add("hidden");
@@ -632,7 +653,9 @@ document.querySelector("#achievement-list").addEventListener("click", (event) =>
   if (button && !button.disabled) grantAchievement(button.dataset.achievement);
 });
 document.querySelector("#result-home").addEventListener("click", openHome);
-document.querySelector("#pause-home").addEventListener("click", openHome);
+document.querySelector("#pause-home").addEventListener("click", openPause);
+document.querySelector("#pause-resume").addEventListener("click", resumeGame);
+document.querySelector("#pause-exit").addEventListener("click", openHome);
 function openRank() {
   const list = document.querySelector("#rank-list");
   list.replaceChildren();
@@ -746,7 +769,7 @@ continueButton.addEventListener("click", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && game.state === "swing") {
+  if (event.code === "Space" && game.state === "swing" && !game.paused) {
     event.preventDefault();
     game.drop();
   }

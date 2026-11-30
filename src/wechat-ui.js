@@ -50,6 +50,7 @@ export class WechatUI {
     this.rankTimer = 0;
     this.result = null;
     this.sceneOpen = false;
+    this.pauseOpen = false;
     this.welcomeOpen = !platform.load(WELCOME_GIFT.flag, false);
     this.bestClean = Number(platform.load("bestClean", 0));
     this.bestExplore = Number(platform.load("bestExplore", 0));
@@ -153,11 +154,14 @@ export class WechatUI {
   onStart() {
     this.screen = "play";
     this.sceneOpen = false;
+    this.pauseOpen = false;
   }
 
   onGameOver(result) {
     this.result = result;
     this.screen = "result";
+    this.pauseOpen = false;
+    this.game.paused = false;
     const earned = result.assisted || result.demoMode
       ? 0
       : Math.min(120, 12 + result.cleanHeight * 3 + Math.floor(result.score / 300) * 2);
@@ -177,6 +181,8 @@ export class WechatUI {
     this.game.state = "idle";
     this.screen = "home";
     this.sceneOpen = false;
+    this.pauseOpen = false;
+    this.game.paused = false;
     this.game.render();
   }
 
@@ -285,8 +291,65 @@ export class WechatUI {
     }
   }
 
+  // 游戏内右上角暂停/退出：真机没有网页版的 × 退出键，这里给一个常驻暂停入口，
+  // 面板提供「继续游戏 / 退出本局」。位于层数仪表卡上方，不遮挡塔身与箱子。
+  drawPauseButton(ctx, top) {
+    const x = 342;
+    const y = 14 + top;
+    ctx.fillStyle = "rgba(8,24,33,.6)";
+    this.roundRect(ctx, x, y, 34, 34, 11);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.18)";
+    ctx.lineWidth = 1;
+    this.roundRect(ctx, x, y, 34, 34, 11);
+    ctx.stroke();
+    ctx.fillStyle = "#eaf6f8";
+    this.roundRect(ctx, x + 12, y + 10, 3.5, 14, 1.5);
+    ctx.fill();
+    this.roundRect(ctx, x + 19, y + 10, 3.5, 14, 1.5);
+    ctx.fill();
+  }
+
+  drawPausePanel(ctx, top) {
+    ctx.fillStyle = "rgba(4,14,20,.72)";
+    ctx.fillRect(0, top, W, H - top);
+    this.panel(ctx, 44, 200 + top, 302, 260, 22, "#f4f7f7");
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7d9098";
+    ctx.font = "bold 11px sans-serif";
+    ctx.fillText("PAUSED", W / 2, 238 + top);
+    ctx.fillStyle = "#15262d";
+    ctx.font = "bold 23px sans-serif";
+    ctx.fillText("游戏暂停", W / 2, 278 + top);
+    ctx.fillStyle = "#5d717a";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText(`当前 ${this.game.height} 层 · ${this.game.zoneName}`, W / 2, 306 + top);
+    this.button(ctx, 68, 330 + top, 254, 50, "继续游戏", true);
+    this.button(ctx, 68, 392 + top, 254, 50, "退出本局");
+  }
+
+  openPause() {
+    if (this.game.state === "over") return;
+    this.sceneOpen = false;
+    this.pauseOpen = true;
+    this.game.paused = true;
+    this.game.render();
+  }
+
+  resumeGame() {
+    this.pauseOpen = false;
+    this.game.paused = false;
+    this.game.render();
+  }
+
   // 游戏内演示工具：自动演示开关 + 场景跳转入口，均位于底部松钩区两侧，避免遮挡塔身。
   drawPlayTools(ctx) {
+    const top = this.game.chromeShift();
+    this.drawPauseButton(ctx, top);
+    if (this.pauseOpen) {
+      this.drawPausePanel(ctx, top);
+      return;
+    }
     if (!DEMO_TOOLS_ENABLED) return;
     const y = 626;
     this.button(ctx, 12, y, 104, 40, this.game.autoMode ? "停止自动" : "自动演示");
@@ -895,6 +958,18 @@ export class WechatUI {
       return;
     }
     if (this.screen === "play") {
+      const top = this.game.chromeShift();
+      // 暂停面板打开时只响应「继续 / 退出」，吞掉落箱与其它入口，避免误操作。
+      if (this.pauseOpen) {
+        if (y >= 330 + top && y < 380 + top && x >= 68 && x <= 322) this.resumeGame();
+        else if (y >= 392 + top && y < 442 + top && x >= 68 && x <= 322) this.openHome();
+        return;
+      }
+      // 右上角暂停按钮（层数仪表卡上方）。
+      if (y >= 14 + top && y < 48 + top && x >= 342 && x <= 376) {
+        this.openPause();
+        return;
+      }
       if (this.sceneOpen) {
         if (y >= 20 && y < 56 && x >= 316 && x <= 370) {
           this.sceneOpen = false;

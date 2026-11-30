@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
     <meta name="theme-color" content="#8ed5ee" />
     <title>塔吊叠叠乐</title>
-    <script type="module" crossorigin src="/assets/index-4ZhqpHpF.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-CEWY17f6.css">
+    <script type="module" crossorigin src="/assets/index-D18yFkY3.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BqgSHWDs.css">
   </head>
   <body>
     <main id="game-shell">
@@ -106,12 +106,24 @@
       </section>
 
       <div id="game-hud" class="game-controls hidden">
-        <button id="pause-home" class="round-button" aria-label="退出本局">×</button>
+        <button id="pause-home" class="round-button" aria-label="暂停游戏"><span class="pause-bars"></span></button>
         <div class="demo-tools hidden">
           <button id="auto-button" class="demo-tool" type="button">▶ 自动演示</button>
           <button id="scene-button" class="demo-tool" type="button">场景跳转</button>
         </div>
         <button id="drop-button" class="drop"><span></span>松钩</button>
+      </div>
+
+      <div id="pause-panel" class="pause-panel hidden">
+        <div class="pause-card">
+          <p class="eyebrow">PAUSED</p>
+          <h2>游戏暂停</h2>
+          <p id="pause-progress" class="pause-progress">当前 0 层 · 工地</p>
+          <div class="pause-actions">
+            <button id="pause-resume" type="button" class="primary-action">继续游戏</button>
+            <button id="pause-exit" type="button">退出本局</button>
+          </div>
+        </div>
       </div>
 
       <div id="scene-panel" class="scene-panel hidden">

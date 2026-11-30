@@ -354,6 +354,8 @@ export class StackGame {
     this.demoMode = false;
     this.autoMode = false;
     this.demoTimer = 0.5;
+    // 暂停：冻结塔身摆动/箱子下落但保留画面渲染，供右上角暂停面板使用。
+    this.paused = false;
     this.buildStarfield();
   }
 
@@ -788,6 +790,12 @@ export class StackGame {
 
     if (ratio <= 0.08) {
       this.combo += 1;
+      // 大招强化判定固化在「箱子叠好这一瞬间」：只要这一发是完美落箱、
+      // 且连续完美已达 5 次以上（combo>=5，之后每一发完美都算），
+      // 就给本次命中特效打上 ultimate 标记，呈现一次超级大招。
+      // 断连（下一发不完美→combo 归零）或失败后，自然不再触发。
+      // 渲染只读这个一次性标记，不在每帧读 combo 重复触发。
+      if (this.combo >= 5) this.craneFx.ultimate = true;
       // 每满一个里程碑触发专属虚影；独立生命周期保证下一次落箱也不会立刻抹掉它。
       // 冰凤凰/烈焰凤凰门槛降到每满 5 连：10 连连续完美太难，幻影做了却很难看到；
       // 5 连正好是塔身充能档，幻影作为这一档的视觉高潮，静止不动、只忽隐忽现。
@@ -824,7 +832,7 @@ export class StackGame {
     // 蒸汽铁师：每次落箱发一枚小气压炮；五连完美升级为「锁定」超级大炮。
     // 大炮替代同一次小炮，不叠加两发，避免同帧互相盖住。
     if (this.craneStyle.id === "steampunk") {
-      const superShot = ratio <= 0.08 && this.combo % 5 === 0;
+      const superShot = ratio <= 0.08 && this.combo >= 5;
       this.airCannon = {
         life: 0,
         total: superShot ? 1.6 : 0.72,
@@ -946,7 +954,8 @@ export class StackGame {
       const now = this.nowMs();
       const dt = Math.min(Math.max(0, (now - this.lastTime) / 1000), 0.033);
       this.lastTime = now;
-      this.update(dt);
+      // 暂停时冻结一切更新（塔身摆动、箱子下落、计时），但仍渲染暂停面板。
+      if (!this.paused) this.update(dt);
       this.render();
     } catch (error) {
       console.error(error);
@@ -3928,9 +3937,11 @@ export class StackGame {
     // 命中时从塔顶射向落点的「发射类」特效：用绝对坐标，translate 之前绘制。
     // 纯视觉、仅在前 0.3~0.5 秒出现、不读任何游戏状态。
     if (isSignature && fx.mode === "hit") {
-      // 五连完美：雷霆召天空雷云齐击、星云把黑洞扩到极限并现出星空；其余连击档走常规发射层。
-      // combo 在这里只是"第几次完美"的纯视觉开关，不参与落点/稳定性/分数任何判定。
-      const fifthPerfect = this.combo > 0 && this.combo % 5 === 0;
+      // 五连以上完美：雷霆召天空雷云齐击、星云把黑洞扩到极限并现出星空；其余连击档走常规发射层。
+      // 是否呈现大招在 land() 落箱那一瞬间就判定好并固化到 fx.ultimate，这里只读标记；
+      // 不再每帧读 combo，避免特效在命中特效存活期间被重复触发。
+      // 纯视觉，不参与落点/稳定性/分数任何判定。
+      const fifthPerfect = fx.ultimate === true;
       if (id === "volt") {
         if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);
         else this.drawVoltBolt(ctx, fxX, fxY, fx.life, comboTier);
@@ -5044,6 +5055,7 @@ export class StackGame {
     const targetX = landing ? landX : box?.x;
     const targetY = landing ? landY : box?.y;
     // 炮管始终追踪目标：发射时锁定刚落稳的箱子，平时锁定吊着的箱子。
+    // 超大炮只在每 5 次完美的那一发出现，呈现完即恢复普通炮，不常驻遮挡箱子。
     const isSuper = fx?.kind === "super";
     // 五连超级炮：整门炮放大 2 倍（炮管变长变粗）、炮口再加 1.5 倍 = 炮口绝对 3 倍；
     // 炮口位置随炮管前移，发射起点 aim.tip 跟着延伸，但 travelX/travelY 按 dx/dy 重算，命中落点不变。
