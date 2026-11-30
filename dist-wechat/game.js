@@ -8558,27 +8558,56 @@
 
   // src/share-card.js
   var SHARE_IMAGE_URL = "art/share-card.png";
+  var SHARE_BASE_IMAGE_URL = "art/share-card-base.png";
+  var DEFAULT_CRANE_ID = "nebula";
   var CARD_WIDTH = 1e3;
   var CARD_HEIGHT = 800;
+  var CRANE_X = 596;
+  var CRANE_Y = 36;
+  var CRANE_W = 430;
+  var CRANE_H = 764;
   var baseImage;
   var offscreenCanvas;
   var loadStarted = false;
-  function prepareShareCard() {
-    if (typeof wx === "undefined" || loadStarted) return;
-    const createImage = wx.createImage || (() => new Image());
-    if (!createImage) return;
-    loadStarted = true;
+  var activeCraneId = DEFAULT_CRANE_ID;
+  var craneImages = /* @__PURE__ */ new Map();
+  var pendingCranes = /* @__PURE__ */ new Set();
+  function loadImage(createImage, src, onload, onerror) {
     try {
       const image = createImage();
-      image.onload = () => {
-        baseImage = image;
-      };
-      image.onerror = () => {
-        baseImage = void 0;
-      };
-      image.src = SHARE_IMAGE_URL;
+      image.onload = () => onload == null ? void 0 : onload(image);
+      image.onerror = () => onerror == null ? void 0 : onerror();
+      image.src = src;
     } catch (e) {
+      onerror == null ? void 0 : onerror();
     }
+  }
+  function prepareShareCard(craneId = DEFAULT_CRANE_ID) {
+    if (typeof wx === "undefined") return;
+    const createImage = wx.createImage || (() => new Image());
+    if (!createImage) return;
+    if (!loadStarted) {
+      loadStarted = true;
+      loadImage(createImage, SHARE_BASE_IMAGE_URL, (image) => {
+        baseImage = image;
+      });
+    }
+    const id = craneId || DEFAULT_CRANE_ID;
+    activeCraneId = id;
+    if (craneImages.has(id) || pendingCranes.has(id)) return;
+    pendingCranes.add(id);
+    loadImage(
+      createImage,
+      `art/crane-${id}.png`,
+      (image) => {
+        craneImages.set(id, image);
+        pendingCranes.delete(id);
+      },
+      () => {
+        craneImages.set(id, null);
+        pendingCranes.delete(id);
+      }
+    );
   }
   function getCanvas() {
     if (typeof wx === "undefined" || !wx.createCanvas) return null;
@@ -8602,16 +8631,18 @@
     ctx.quadraticCurveTo(x, y, x + radius, y);
     ctx.closePath();
   }
-  function createShareImageUrl(height, zone = getZone(height).name) {
-    if (!baseImage) return SHARE_IMAGE_URL;
+  function createShareImageUrl(height, zone = getZone(height).name, craneId = activeCraneId) {
+    const crane = craneImages.get(craneId || activeCraneId);
+    if (!baseImage || !crane) return SHARE_IMAGE_URL;
     const canvas2 = getCanvas();
     if (!canvas2 || typeof canvas2.toTempFilePathSync !== "function") return SHARE_IMAGE_URL;
     const ctx = canvas2.getContext("2d");
     if (!ctx) return SHARE_IMAGE_URL;
     ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
     ctx.drawImage(baseImage, 0, 0, CARD_WIDTH, CARD_HEIGHT);
+    ctx.drawImage(crane, CRANE_X, CRANE_Y, CRANE_W, CRANE_H);
     ctx.fillStyle = "#0a131a";
-    roundRect(ctx, 76, 380, 416, 116, 20);
+    roundRect(ctx, 76, 380, 516, 116, 20);
     ctx.fill();
     ctx.strokeStyle = "rgba(255, 199, 77, 0.95)";
     ctx.lineWidth = 2;
@@ -8619,8 +8650,8 @@
     ctx.strokeStyle = "rgba(255, 199, 77, 0.28)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(316, 404);
-    ctx.lineTo(316, 474);
+    ctx.moveTo(376, 404);
+    ctx.lineTo(376, 474);
     ctx.stroke();
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
@@ -8632,10 +8663,10 @@
     ctx.fillText(`${height} \u5C42`, 100, 470, 200);
     ctx.fillStyle = "#9fb6c2";
     ctx.font = '700 18px "PingFang SC", "Heiti SC", sans-serif';
-    ctx.fillText("\u5230\u8FBE\u533A\u57DF", 338, 412);
+    ctx.fillText("\u5230\u8FBE\u533A\u57DF", 398, 412);
     ctx.fillStyle = "#ffe6a8";
     ctx.font = '700 32px "PingFang SC", "Heiti SC", sans-serif';
-    ctx.fillText(zone, 338, 468, 140);
+    ctx.fillText(zone, 398, 468, 170);
     try {
       return canvas2.toTempFilePathSync({
         x: 0,
@@ -8685,11 +8716,11 @@
   function rewardAdSimulated(scene) {
     return rewardAdAvailable(scene) && isSimulatedRewardAd(scene);
   }
-  function shareContent(height, zone, { scoreTitle = false } = {}) {
+  function shareContent(height, zone, { scoreTitle = false, craneId } = {}) {
     const hasScore = typeof height === "number";
     return {
       title: hasScore && scoreTitle ? `\u6211\u5728\u5854\u540A\u53E0\u53E0\u4E50\u53E0\u5230\u4E86${height}\u5C42\uFF0C\u5230${zone}\u4E86\uFF0C\u6765\u6BD4\u6BD4` : "\u6765\u73A9\u5854\u540A\u53E0\u53E0\u4E50\uFF0C\u770B\u770B\u8C01\u80FD\u540A\u5F97\u66F4\u9AD8",
-      imageUrl: hasScore ? createShareImageUrl(height, zone) : SHARE_IMAGE_URL,
+      imageUrl: hasScore ? createShareImageUrl(height, zone, craneId) : SHARE_IMAGE_URL,
       query: "from=share"
     };
   }
@@ -8740,11 +8771,11 @@
       });
       return loginPromise;
     },
-    share(height, zone) {
+    share(height, zone, craneId) {
       if (!isWeChat) return Promise.resolve(false);
       return new Promise((resolve) => {
         wx.shareAppMessage({
-          ...shareContent(height, zone, { scoreTitle: true }),
+          ...shareContent(height, zone, { scoreTitle: true, craneId }),
           success: () => resolve(true),
           fail: () => resolve(false)
         });
@@ -9663,6 +9694,7 @@
       } else if (this.tab === "cranes") {
         this.equippedCrane = item.id;
         this.game.setCrane(item.id);
+        prepareShareCard(item.id);
       } else {
         this.equippedBackground = item.id;
         this.game.setBackground(item.id);
@@ -9809,6 +9841,7 @@
       for (const id of WELCOME_GIFT.skins) if (!this.ownedSkins.includes(id)) this.ownedSkins.push(id);
       this.equippedCrane = WELCOME_GIFT.equipCrane;
       this.equippedSkin = WELCOME_GIFT.equipSkin;
+      prepareShareCard(this.equippedCrane);
       this.game.setCrane(this.equippedCrane);
       this.game.setSkin(this.equippedSkin);
       this.save();
@@ -9916,7 +9949,11 @@
         } else if ((hit == null ? void 0 : hit.id) === "ad-continue" || (hit == null ? void 0 : hit.id) === "ad-coins") {
           await this.watchRewardAd(hit.id === "ad-continue" ? "continue" : "coins");
         } else if ((hit == null ? void 0 : hit.id) === "share") {
-          const sent = await this.platform.share(((_b = this.result) == null ? void 0 : _b.height) || 0, ((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730");
+          const sent = await this.platform.share(
+            ((_b = this.result) == null ? void 0 : _b.height) || 0,
+            ((_c = this.result) == null ? void 0 : _c.zone) || "\u5DE5\u5730",
+            this.equippedCrane
+          );
           if (sent) this.grantDailyShareReward();
           else this.showToast("\u5206\u4EAB\u672A\u5B8C\u6210\uFF0C\u4ECA\u65E5\u5956\u52B1\u672A\u53D1\u653E");
         } else if ((hit == null ? void 0 : hit.id) === "retry") this.game.start();
@@ -9984,7 +10021,7 @@
   var canvas = globalThis.canvas || wx.createCanvas();
   var ui;
   platform.hideSharedCanvas();
-  prepareShareCard();
+  prepareShareCard(platform.load("equippedCrane", "sakura"));
   try {
     wx.showShareMenu({ menus: ["shareAppMessage"] });
   } catch (e) {
@@ -10009,7 +10046,7 @@
     }
   });
   ui = new WechatUI(game, platform);
-  wx.onShareAppMessage(() => shareContent(game.height));
+  wx.onShareAppMessage(() => shareContent(game.height, void 0, { craneId: game.craneStyle.id }));
   var lastTouchAt = 0;
   var onTouch = (event) => {
     const now = Date.now();

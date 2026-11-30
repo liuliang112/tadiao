@@ -9,7 +9,8 @@ let ui;
 // 云环境还没开通，先不登录、不调用云接口。
 // 好友榜的共享画布在苹果真机上会铺满屏幕并挡住点击，先收成 1 像素。
 platform.hideSharedCanvas();
-prepareShareCard();
+// 预载当前装备塔吊，让首次分享就能用玩家自己的塔吊合成卡片。
+prepareShareCard(platform.load("equippedCrane", "sakura"));
 try {
   wx.showShareMenu({ menus: ["shareAppMessage"] });
 } catch {
@@ -36,7 +37,7 @@ const game = new StackGame(canvas, {
   },
 });
 ui = new WechatUI(game, platform);
-wx.onShareAppMessage(() => shareContent(game.height));
+wx.onShareAppMessage(() => shareContent(game.height, undefined, { craneId: game.craneStyle.id }));
 
 let lastTouchAt = 0;
 const onTouch = (event) => {

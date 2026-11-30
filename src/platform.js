@@ -54,13 +54,13 @@ export function rewardAdSimulated(scene) {
 export { SHARE_IMAGE_URL } from "./share-card.js";
 export { prepareShareCard } from "./share-card.js";
 
-export function shareContent(height, zone, { scoreTitle = false } = {}) {
+export function shareContent(height, zone, { scoreTitle = false, craneId } = {}) {
   const hasScore = typeof height === "number";
   return {
     title: hasScore && scoreTitle
       ? `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`
       : "来玩塔吊叠叠乐，看看谁能吊得更高",
-    imageUrl: hasScore ? createShareImageUrl(height, zone) : SHARE_IMAGE_URL,
+    imageUrl: hasScore ? createShareImageUrl(height, zone, craneId) : SHARE_IMAGE_URL,
     query: "from=share",
   };
 }
@@ -122,11 +122,11 @@ export const platform = {
     return loginPromise;
   },
 
-  share(height, zone) {
+  share(height, zone, craneId) {
     if (!isWeChat) return Promise.resolve(false);
     return new Promise((resolve) => {
       wx.shareAppMessage({
-        ...shareContent(height, zone, { scoreTitle: true }),
+        ...shareContent(height, zone, { scoreTitle: true, craneId }),
         success: () => resolve(true),
         fail: () => resolve(false),
       });

@@ -4,6 +4,8 @@ import sharp from "sharp";
 const WIDTH = 1000;
 const HEIGHT = 800;
 const OUTPUT = "public/art/share-card.png";
+// 动态分享卡用的无塔吊底图：微信端按玩家当前装备的塔吊实时合成。
+const BASE_OUTPUT = "public/art/share-card-base.png";
 
 // 背景：与游戏实机一致的日出天空。
 const background = await sharp("public/art/background-daybreak.jpg")
@@ -11,7 +13,8 @@ const background = await sharp("public/art/background-daybreak.jpg")
   .extract({ left: 0, top: 900, width: WIDTH, height: HEIGHT })
   .toBuffer();
 
-const crane = await sharp("public/art/crane-industrial.png")
+// 静态默认卡用星云远征：紫色塔身在日出暖色背景下轮廓最清楚。动态卡按玩家装备替换。
+const crane = await sharp("public/art/crane-nebula.png")
   .resize({ width: 430 })
   .png()
   .toBuffer();
@@ -53,7 +56,9 @@ const backdrop = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W
 </svg>`);
 
 // 成绩模块的画布契约。src/share-card.js 的动态叠加必须用同一组坐标。
-const SCORE_PANEL = { x: 76, y: 380, w: 416, h: 116, radius: 20 };
+const SCORE_PANEL = { x: 76, y: 380, w: 516, h: 116, radius: 20 };
+const SCORE_DIVIDER_X = 376;
+const SCORE_RIGHT_X = 398;
 
 const foreground = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
   <defs>
@@ -72,7 +77,7 @@ const foreground = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="$
   </defs>
 
   <!-- 左侧信息卡：所有文案收在一个容器内，与场景分离 -->
-  <rect x="44" y="56" width="480" height="688" rx="28" fill="#0d1822" fill-opacity="0.74" stroke="#ffc94d" stroke-opacity="0.45" stroke-width="2"/>
+  <rect x="44" y="56" width="580" height="688" rx="28" fill="#0d1822" fill-opacity="0.74" stroke="#ffc94d" stroke-opacity="0.45" stroke-width="2"/>
 
   <rect x="76" y="96" width="5" height="36" rx="2.5" fill="#ffc94d"/>
   <text x="94" y="124" font-family="PingFang SC, Heiti SC, sans-serif" font-size="22" font-weight="700" letter-spacing="3" fill="#ffd98a">休闲叠塔小游戏</text>
@@ -87,11 +92,11 @@ const foreground = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="$
 
   <!-- 成绩模块：左侧大数字 + 右侧区域徽章，静态底图用占位符 -->
   <rect x="${SCORE_PANEL.x}" y="${SCORE_PANEL.y}" width="${SCORE_PANEL.w}" height="${SCORE_PANEL.h}" rx="${SCORE_PANEL.radius}" fill="#0a131a" fill-opacity="0.94" stroke="#ffc94d" stroke-width="2"/>
-  <line x1="316" y1="404" x2="316" y2="474" stroke="#ffc94d" stroke-opacity="0.28" stroke-width="2"/>
+  <line x1="${SCORE_DIVIDER_X}" y1="404" x2="${SCORE_DIVIDER_X}" y2="474" stroke="#ffc94d" stroke-opacity="0.28" stroke-width="2"/>
   <text x="100" y="412" font-family="PingFang SC, Heiti SC, sans-serif" font-size="19" font-weight="700" fill="#9fb6c2">本局成绩</text>
   <text x="100" y="470" font-family="PingFang SC, Heiti SC, sans-serif" font-size="50" font-weight="800" fill="url(#gold)">— 层</text>
-  <text x="338" y="412" font-family="PingFang SC, Heiti SC, sans-serif" font-size="18" font-weight="700" fill="#9fb6c2">到达区域</text>
-  <text x="338" y="468" font-family="PingFang SC, Heiti SC, sans-serif" font-size="32" font-weight="700" fill="#ffe6a8">—</text>
+  <text x="${SCORE_RIGHT_X}" y="412" font-family="PingFang SC, Heiti SC, sans-serif" font-size="18" font-weight="700" fill="#9fb6c2">到达区域</text>
+  <text x="${SCORE_RIGHT_X}" y="468" font-family="PingFang SC, Heiti SC, sans-serif" font-size="32" font-weight="700" fill="#ffe6a8">—</text>
 
   <text x="76" y="646" font-family="PingFang SC, Heiti SC, sans-serif" font-size="22" font-weight="600" fill="#ffe6a8" opacity="0.92">松钩看时机，叠得越高越稳</text>
 
@@ -110,16 +115,23 @@ const foreground = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="$
   </g>
 </svg>`);
 
+const layers = [
+  { input: backdrop, left: 0, top: 0 },
+  { input: rope, left: 0, top: 0 },
+  { input: hangingCargo, left: 812, top: 350 },
+  { input: landedCargo, left: 812, top: 548 },
+  { input: foreground, left: 0, top: 0 },
+];
+
+// 无塔吊底图：动态分享按玩家当前装备叠加 crane-{id}.png，位置与静态卡一致。
 await sharp(background)
-  .composite([
-    { input: backdrop, left: 0, top: 0 },
-    { input: crane, left: 596, top: 36 },
-    { input: rope, left: 0, top: 0 },
-    { input: hangingCargo, left: 812, top: 350 },
-    { input: landedCargo, left: 812, top: 548 },
-    { input: foreground, left: 0, top: 0 },
-  ])
+  .composite(layers)
+  .png({ compressionLevel: 9, palette: false })
+  .toFile(BASE_OUTPUT);
+
+await sharp(background)
+  .composite([layers[0], { input: crane, left: 596, top: 36 }, ...layers.slice(1)])
   .png({ compressionLevel: 9, palette: false })
   .toFile(OUTPUT);
 
-console.log(`分享卡片已生成：${OUTPUT}`);
+console.log(`分享卡片已生成：${OUTPUT} / ${BASE_OUTPUT}`);

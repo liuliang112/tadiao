@@ -1,5 +1,23 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
+
+test("share card generator keeps a crane-free base and a nebula default card", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const source = fs.readFileSync(path.join(here, "../scripts/generate-share-card.mjs"), "utf8");
+  assert.match(source, /crane-nebula\.png/);
+  assert.match(source, /const BASE_OUTPUT = "public\/art\/share-card-base\.png"/);
+  assert.match(source, /\.composite\(layers\)/);
+  assert.match(source, /width="580" height="688"/);
+  assert.match(source, /const SCORE_PANEL = \{ x: 76, y: 380, w: 516, h: 116, radius: 20 \}/);
+  const dynamic = fs.readFileSync(path.join(here, "../src/share-card.js"), "utf8");
+  assert.match(dynamic, /roundRect\(ctx, 76, 380, 516, 116, 20\)/);
+  assert.match(dynamic, /ctx\.moveTo\(376, 404\)/);
+  assert.match(dynamic, /ctx\.fillText\("到达区域", 398, 412\)/);
+  assert.ok(fs.existsSync(path.join(here, "../public/art/share-card-base.png")));
+});
 
 test("WeChat sharing opens the game without assist rewards", async () => {
   let shareOptions;
@@ -25,11 +43,13 @@ test("Menu sharing uses the same custom card and generic title", async () => {
   assert.equal(content.query, "from=share");
 });
 
-test("WeChat sharing exports a temporary card with the current layer count", async () => {
+test("WeChat sharing exports a card with the current layers and equipped crane", async () => {
   const drawn = [];
+  const loaded = [];
   const context = new Proxy({}, {
     get: (target, key) => {
       if (key === "fillText") return (...args) => drawn.push(args[0]);
+      if (key === "drawImage") return (...args) => drawn.push(args);
       return () => {};
     },
     set: () => true,
@@ -39,7 +59,10 @@ test("WeChat sharing exports a temporary card with the current layer count", asy
     setStorageSync: () => {},
     createImage: () => {
       const image = {};
-      Object.defineProperty(image, "src", { set() { image.onload?.(); } });
+      Object.defineProperty(image, "src", {
+        get() { return image._src; },
+        set(value) { image._src = value; loaded.push(value); image.onload?.(); },
+      });
       return image;
     },
     createCanvas: () => ({
@@ -50,12 +73,23 @@ test("WeChat sharing exports a temporary card with the current layer count", asy
     }),
   };
   const { platform, prepareShareCard } = await import(`../src/platform.js?dynamic=${Date.now()}`);
-  prepareShareCard();
+  prepareShareCard("volt");
+  assert.ok(loaded.includes("art/share-card-base.png"));
+  assert.ok(loaded.includes("art/crane-volt.png"));
   let shareOptions;
   globalThis.wx.shareAppMessage = (options) => { shareOptions = options; options.success?.(); };
-  await platform.share(7, "云海");
+  await platform.share(7, "云海", "volt");
   assert.equal(shareOptions.imageUrl, "wxfile://dynamic-share-card.png");
   assert.ok(drawn.some((text) => /7 层/.test(text)));
+  assert.ok(drawn.some((args) => Array.isArray(args) && args[0]._src === "art/share-card-base.png"));
+  const craneDraw = drawn.find((args) => Array.isArray(args) && args[0]._src === "art/crane-volt.png");
+  assert.deepEqual(craneDraw.slice(1), [596, 36, 430, 764]);
+
+  // 换装后再次分享：底图不变，新装备的塔吊替换上去。
+  prepareShareCard("nebula");
+  await platform.share(8, "云海", "nebula");
+  assert.ok(drawn.some((args) => Array.isArray(args) && args[0]._src === "art/crane-nebula.png"));
+  assert.ok(drawn.some((text) => /8 层/.test(text)));
   delete globalThis.wx;
 });
 

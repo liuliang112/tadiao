@@ -78,6 +78,7 @@ async function packArtwork(root) {
   // 只清掉本构建不再使用的旧素材，不整目录删除：避免每次构建都批量重建全部文件。
   const expected = new Set([
     "share-card.png",
+    "share-card-base.png",
     ...CARGO.map((name) => `cargo-${name}.png`),
     ...CRANES.map((name) => `crane-${name}.png`),
     ...BACKGROUNDS.map((name) => `background-${name}.jpg`),
@@ -97,10 +98,11 @@ async function packArtwork(root) {
   }
   // 分享卡片单独压缩：原图 1000x800 真彩 PNG 约 640KB，微信主包按 4MB 封顶，
   // 缩放 + 调色板量化后约 110KB，肉眼几乎无差别，却直接省下半兆空间。
-  await sharp("public/art/share-card.png")
-    .resize({ width: 700, withoutEnlargement: true })
-    .png({ palette: true, quality: 96, effort: 10 })
-    .toFile(`${art}/share-card.png`);
+  await Promise.all(["share-card.png", "share-card-base.png"].map((name) =>
+    sharp(`public/art/${name}`)
+      .resize({ width: 700, withoutEnlargement: true })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/${name}`)));
   await Promise.all([
     ...CARGO.map((name) => sharp(`public/art/cargo-${name}.png`)
       .resize({ width: 256, height: 192, fit: "inside" })

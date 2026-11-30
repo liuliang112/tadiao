@@ -1,4 +1,5 @@
 import { setMusicEnabled, setSfxEnabled, startMusic } from "./audio.js";
+import { prepareShareCard } from "./platform.js";
 import { SCENES } from "./game.js";
 import {
   BACKGROUNDS,
@@ -725,6 +726,7 @@ export class WechatUI {
     } else if (this.tab === "cranes") {
       this.equippedCrane = item.id;
       this.game.setCrane(item.id);
+      prepareShareCard(item.id);
     } else {
       this.equippedBackground = item.id;
       this.game.setBackground(item.id);
@@ -878,6 +880,7 @@ export class WechatUI {
     for (const id of WELCOME_GIFT.skins) if (!this.ownedSkins.includes(id)) this.ownedSkins.push(id);
     this.equippedCrane = WELCOME_GIFT.equipCrane;
     this.equippedSkin = WELCOME_GIFT.equipSkin;
+    prepareShareCard(this.equippedCrane);
     this.game.setCrane(this.equippedCrane);
     this.game.setSkin(this.equippedSkin);
     this.save();
@@ -986,7 +989,11 @@ export class WechatUI {
       } else if (hit?.id === "ad-continue" || hit?.id === "ad-coins") {
         await this.watchRewardAd(hit.id === "ad-continue" ? "continue" : "coins");
       } else if (hit?.id === "share") {
-        const sent = await this.platform.share(this.result?.height || 0, this.result?.zone || "工地");
+        const sent = await this.platform.share(
+          this.result?.height || 0,
+          this.result?.zone || "工地",
+          this.equippedCrane,
+        );
         if (sent) this.grantDailyShareReward();
         else this.showToast("分享未完成，今日奖励未发放");
       } else if (hit?.id === "retry") this.game.start();
