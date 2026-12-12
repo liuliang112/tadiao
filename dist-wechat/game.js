@@ -9404,15 +9404,35 @@
         ctx.fillText(label, bx + 41.5, panelTop + 113);
       });
     }
-    drawRank(ctx) {
-      const top = this.game.chromeShift();
-      ctx.fillStyle = "#14262f";
-      ctx.fillRect(0, top, W2, H2 - top);
+    // 二级页面统一的返回键：手绘大号箭头 + 半透明圆形底，尺寸不再依赖
+    // sans-serif 里偏小的 ‹ 字形，真机上更醒目；圆形位置与顶部返回热区对齐。
+    drawBackHeader(ctx, top, title, baseline) {
+      const cy = baseline - 9;
+      const cx = 34;
+      ctx.fillStyle = "rgba(255,255,255,.10)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx + 6, cy - 9);
+      ctx.lineTo(cx - 2, cy);
+      ctx.lineTo(cx + 6, cy + 9);
+      ctx.stroke();
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u597D\u53CB\u699C", 18, 42 + top);
+      ctx.fillText(title, 66, baseline);
+    }
+    drawRank(ctx) {
+      const top = this.game.chromeShift();
+      ctx.fillStyle = "#14262f";
+      ctx.fillRect(0, top, W2, H2 - top);
+      this.drawBackHeader(ctx, top, "\u597D\u53CB\u699C", 42 + top);
       if (this.sharedCanvas) {
         ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
         return;
@@ -9430,11 +9450,7 @@
       const top = this.game.chromeShift();
       ctx.fillStyle = "#14262f";
       ctx.fillRect(0, top, W2, H2 - top);
-      ctx.fillStyle = "#fff";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u8BBE\u7F6E", 18, 42 + top);
+      this.drawBackHeader(ctx, top, "\u8BBE\u7F6E", 42 + top);
       this.panel(ctx, 16, 96 + top, 358, 112, 12, "#fff");
       ctx.fillStyle = "#e5e5ea";
       ctx.fillRect(32, 152 + top, 326, 1);
@@ -9466,14 +9482,10 @@
       const top = this.game.chromeShift();
       ctx.fillStyle = "#14262f";
       ctx.fillRect(0, top, W2, H2 - top);
-      ctx.fillStyle = "#fff";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "alphabetic";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u6210\u5C31\u4EFB\u52A1", 18, 42 + top);
+      this.drawBackHeader(ctx, top, "\u6210\u5C31\u4EFB\u52A1", 42 + top);
       ctx.fillStyle = "#9fb8c2";
       ctx.font = "11px sans-serif";
-      ctx.fillText(`\u87BA\u6BCD ${this.bolts} \xB7 \u5230\u8FBE\u9AD8\u5EA6\u5373\u53EF\u9886\uFF0C\u6BCF\u4EF6\u53EA\u9886\u4E00\u6B21`, 18, 64 + top);
+      ctx.fillText(`\u87BA\u6BCD ${this.bolts} \xB7 \u5230\u8FBE\u9AD8\u5EA6\u5373\u53EF\u9886\uFF0C\u6BCF\u4EF6\u53EA\u9886\u4E00\u6B21`, 66, 64 + top);
       const states = achievementStates(this.platform, this.bestClean);
       const pageSize = 8;
       const pages = Math.max(1, Math.ceil(states.length / pageSize));
@@ -9520,10 +9532,7 @@
       const top = this.game.chromeShift();
       ctx.fillStyle = "#14262f";
       ctx.fillRect(0, top, W2, H2 - top);
-      ctx.fillStyle = "#fff";
-      ctx.textAlign = "left";
-      ctx.font = "bold 22px sans-serif";
-      ctx.fillText("\u2039  \u540A\u88C5\u5DE5\u574A", 18, 38 + top);
+      this.drawBackHeader(ctx, top, "\u540A\u88C5\u5DE5\u574A", 38 + top);
       ctx.textAlign = "right";
       ctx.font = "bold 12px sans-serif";
       ctx.fillText(`\u87BA\u6BCD ${this.bolts}`, 370, 37 + top);
