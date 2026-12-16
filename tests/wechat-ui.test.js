@@ -9,11 +9,71 @@ import { WELCOME_GIFT } from "../src/catalog.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(here, "../src/wechat-ui.js"), "utf8");
 
+test("WeChat opaque sub-pages fill the whole screen including the top safe area", () => {
+  for (const title of ["好友榜", "设置", "成就任务", "吊装工坊"]) {
+    const marker = `this.drawBackHeader(ctx, top, "${title}"`;
+    const at = src.indexOf(marker);
+    assert.ok(at >= 0, `missing back header for ${title}`);
+    const before = src.slice(Math.max(0, at - 160), at);
+    assert.match(before, /ctx\.fillRect\(0, 0, W, H\);/, `${title} must fill full screen, not H - top`);
+  }
+});
+
 test("WeChat achievements paginate so every milestone stays reachable", () => {
   assert.match(src, /this\.achievementPage = 0;/);
   assert.match(src, /const pageSize = 8;/);
   assert.match(src, /this\.achievementPage \* 8 \+ row/);
   assert.match(src, /if \(pages > 1\) \{[\s\S]*?上一页[\s\S]*?下一页/);
+});
+
+test("WeChat shop switches pages by vertical swipe instead of next/prev buttons", () => {
+  const shopAt = src.indexOf("drawShop(ctx) {");
+  assert.ok(shopAt >= 0, "drawShop not found");
+  const shopBody = src.slice(shopAt, src.indexOf("drawProduct(ctx, item, index) {", shopAt));
+  assert.doesNotMatch(shopBody, /上一页|下一页/);
+  assert.match(shopBody, /上下滑动翻页/);
+
+  const ui = Object.create(WechatUI.prototype);
+  Object.assign(ui, {
+    screen: "shop",
+    pendingExchange: null,
+    welcomeOpen: false,
+    page: 0,
+    items: () => Array.from({ length: 14 }, (_, i) => ({ id: i })),
+    game: { render: () => {} },
+  });
+  ui.swipeShop("up");
+  assert.equal(ui.page, 1);
+  ui.swipeShop("up");
+  assert.equal(ui.page, 2);
+  ui.swipeShop("up");
+  assert.equal(ui.page, 2, "must clamp at the last page");
+  ui.swipeShop("down");
+  assert.equal(ui.page, 1);
+  ui.screen = "home";
+  ui.swipeShop("up");
+  assert.equal(ui.page, 1, "swipe must not affect other screens");
+  ui.screen = "shop";
+  ui.pendingExchange = {};
+  ui.swipeShop("up");
+  assert.equal(ui.page, 1, "swipe must be ignored while exchange is pending");
+});
+
+test("WeChat registers a backdrop hook so opaque sub-pages hide the clipped home scene", () => {
+  assert.match(src, /this\.game\.hooks\.backdropColor = \(\) =>/);
+  const ui = Object.create(WechatUI.prototype);
+  // 复刻构造时注册的钩子谓词，逐屏验证返回值（用普通函数以便绑定 this.screen）。
+  const setup = src.match(/this\.game\.hooks\.backdropColor = \(\) => \(([\s\S]*?)\) \? "#14262f" : null;/);
+  assert.ok(setup, "backdropColor hook body not found");
+  const predicate = new Function(`return function () { return (${setup[1]}); };`)();
+  for (const screen of ["shop", "rank", "settings", "achievements"]) {
+    ui.screen = screen;
+    assert.equal(predicate.call(ui) ? "#14262f" : null, "#14262f", `${screen} must use solid backdrop`);
+  }
+  for (const screen of ["home", "play", "result"]) {
+    ui.screen = screen;
+    assert.equal(predicate.call(ui) ? "#14262f" : null, null, `${screen} must keep the live backdrop`);
+  }
 });
 
 test("WeChat welcome dialog draws and claims the same first-login gift", () => {

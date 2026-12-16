@@ -1,0 +1,18 @@
+# 依赖
+node_modules/
+
+# 构建产物（源码才是举证重点，构建物可从源码重新生成）
+dist/
+dist-preview/
+dist-wechat/
+
+# 编辑器 / 系统
+.idea/
+.DS_Store
+*.log
+
+# 本地私有配置
+project.private.config.json
+
+# 工作Buddy 本地数据
+.workbuddy/

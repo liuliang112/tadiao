@@ -97,6 +97,11 @@ export class WechatUI {
     setSfxEnabled(this.sfxOn);
     setMusicEnabled(this.musicOn);
     this.game.hooks.onPaint = (ctx) => this.draw(ctx);
+    // 不透明二级页面：底层背景同色铺满，避免顶部安全区透出首页画面。
+    this.game.hooks.backdropColor = () => (
+      this.screen === "shop" || this.screen === "rank"
+      || this.screen === "settings" || this.screen === "achievements"
+    ) ? "#14262f" : null;
     // 旧存档里 equippedSkin 可能指向已下架的箱皮（熔火锻箱/鎏金圣殿箱），回退到免费套。
     if (!SKINS.some((item) => item.id === this.equippedSkin)) this.equippedSkin = "wood";
     this.game.setSkin(this.equippedSkin);
@@ -478,7 +483,8 @@ export class WechatUI {
   drawRank(ctx) {
     const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, top, W, H - top);
+    // 不透明二级页面铺满整屏（含顶部胶囊安全区），否则 0~top 会透出底层首页画面。
+    ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "好友榜", 42 + top);
     if (this.sharedCanvas) {
       ctx.drawImage(this.sharedCanvas, 24, 92, 342, 470);
@@ -497,7 +503,7 @@ export class WechatUI {
   drawSettings(ctx) {
     const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, top, W, H - top);
+    ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "设置", 42 + top);
     this.panel(ctx, 16, 96 + top, 358, 112, 12, "#fff");
     ctx.fillStyle = "#e5e5ea";
@@ -533,7 +539,7 @@ export class WechatUI {
   drawAchievements(ctx) {
     const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, top, W, H - top);
+    ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "成就任务", 42 + top);
     ctx.fillStyle = "#9fb8c2";
     ctx.font = "11px sans-serif";
@@ -571,7 +577,7 @@ export class WechatUI {
   drawShop(ctx) {
     const top = this.game.chromeShift();
     ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, top, W, H - top);
+    ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "吊装工坊", 38 + top);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
@@ -592,13 +598,11 @@ export class WechatUI {
       this.drawProduct(ctx, item, index);
     });
     if (pages > 1) {
-      this.button(ctx, 24, 636, 120, 44, "上一页");
       ctx.fillStyle = "#c5d0d4";
-      ctx.font = "15px sans-serif";
+      ctx.font = "13px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`${this.page + 1} / ${pages}`, 195, 658);
-      this.button(ctx, 246, 636, 120, 44, "下一页");
+      ctx.fillText(`${this.page + 1} / ${pages} · 上下滑动翻页`, 195, 658);
     }
   }
 
@@ -961,6 +965,18 @@ export class WechatUI {
     this.showToast("顶级装备已解锁，雷霆风暴已装备");
   }
 
+  // 工坊用上下滑动翻页：手指向上滑看下一页，向下滑看上一页。
+  // 只在工坊页且没有兑换确认弹窗时生效，避免误触其它界面。
+  swipeShop(direction) {
+    if (this.screen !== "shop" || this.pendingExchange || this.welcomeOpen) return;
+    const pages = Math.max(1, Math.ceil(this.items().length / 6));
+    if (pages <= 1) return;
+    const next = clamp(this.page + (direction === "up" ? 1 : -1), 0, pages - 1);
+    if (next === this.page) return;
+    this.page = next;
+    this.game.render();
+  }
+
   async touch(x, y) {
     if (this.welcomeOpen) {
       const top = this.game.chromeShift();
@@ -1109,12 +1125,7 @@ export class WechatUI {
       const row = clamp(Math.floor((y - 105 - shift) / 177), 0, 2);
       const item = this.items()[this.page * 6 + row * 2 + col];
       if (item) await this.activateItem(item);
-      return;
     }
-    const pages = Math.ceil(this.items().length / 6);
-    if (y >= 636 && x < 160) this.page = Math.max(0, this.page - 1);
-    else if (y >= 636 && x > 230) this.page = Math.min(pages - 1, this.page + 1);
-    this.game.render();
   }
 }
 

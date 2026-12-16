@@ -969,8 +969,27 @@ export class StackGame {
     const ctx = this.ctx;
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    this.paintScreenBackdrop(ctx);
+    // 不透明二级页面（工坊/榜单/设置/成就）让最底层背景同色铺满整块画布。
+    // 真机为避开胶囊会把画面下移（viewOffsetY>0），UI 的 fillRect(0,0,W,H) 只覆盖
+    // 设计坐标范围，设备顶部那条缝隙靠这层纯色盖住。solid 同时作为「跳过游戏场景」
+    // 的开关：二级页面不需要塔吊/箱子，画了就可能从缝隙透出来，直接不画最干净。
+    const solid = this.hooks?.backdropColor?.();
+    this.paintScreenBackdrop(ctx, solid);
     this.applyTransform();
+    if (solid) {
+      // 纯色底已在单位矩阵下铺满整块画布；直接应用设计变换画 UI，跳过全部场景绘制。
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      if (this.hooks.onPaint) {
+        try {
+          this.hooks.onPaint(ctx);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      ctx.restore();
+      return;
+    }
     const chrome = this.chromeShift();
     ctx.beginPath();
     ctx.rect(0, chrome - 24, W, H - chrome + 24);
@@ -1028,7 +1047,12 @@ export class StackGame {
     ctx.restore();
   }
 
-  paintScreenBackdrop(ctx) {
+  paintScreenBackdrop(ctx, solidColor) {
+    if (solidColor) {
+      ctx.fillStyle = solidColor;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      return;
+    }
     const artwork = this.assets[`background${this.backgroundStyle.spriteIndex}`];
     const dpr = this.pixelRatio || 1;
     const destX = Math.round((this.viewOffsetX || 0) * dpr);

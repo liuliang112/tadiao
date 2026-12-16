@@ -8,9 +8,48 @@ import { CRANES, skinById, craneById, backgroundById } from "../src/catalog.js";
 
 test("the capsule top gap shares the sky gradient instead of a flat dark block", () => {
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  assert.match(source, /paintScreenBackdrop\(ctx\)[\s\S]*?const viewTopPx = \(this\.viewOffsetY \|\| 0\) \* dpr/);
+  assert.match(source, /paintScreenBackdrop\(ctx, solidColor\)[\s\S]*?const viewTopPx = \(this\.viewOffsetY \|\| 0\) \* dpr/);
   assert.match(source, /ctx\.createLinearGradient\(0, viewTopPx, 0, this\.canvas\.height\)/);
   assert.doesNotMatch(source, /ctx\.fillStyle = this\.backgroundStyle\?\.top \|\| "#8ec8ee";\n\s*ctx\.fillRect\(0, 0, this\.canvas\.width, this\.canvas\.height\);/);
+});
+
+test("opaque sub-pages paint a solid backdrop so the clipped capsule gap cannot leak the home scene", () => {
+  const game = Object.create(StackGame.prototype);
+  const calls = [];
+  const ctx = {
+    fillRect: (...args) => calls.push({ style: ctx.fillStyle, rect: args }),
+  };
+  Object.assign(game, {
+    canvas: { width: 780, height: 1386 },
+    assets: {},
+    backgroundStyle: { spriteIndex: 0 },
+    height: 0,
+    pixelRatio: 2,
+    viewOffsetY: 0,
+    viewScale: 1,
+  });
+  game.paintScreenBackdrop(ctx, "#14262f");
+  assert.deepEqual(calls, [{ style: "#14262f", rect: [0, 0, 780, 1386] }]);
+
+  // 不传纯色时仍走原来的渐变/背景图逻辑，不影响首页与游戏内画面。
+  calls.length = 0;
+  ctx.createLinearGradient = () => ({ addColorStop: () => {} });
+  game.paintScreenBackdrop(ctx);
+  assert.ok(calls.length > 0, "normal backdrop must still paint");
+});
+
+test("opaque screens skip the whole game scene so no crane can leak through the capsule gap", () => {
+  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
+  const render = source.slice(source.indexOf("render() {"), source.indexOf("paintScreenBackdrop(ctx, solidColor)"));
+  // solid 分支必须在画塔吊/天空之前 return，且把 onPaint 绘制夹在应用变换之后。
+  assert.match(render, /const solid = this\.hooks\?\.backdropColor\?\.\(\);/);
+  const at = render.indexOf("if (solid) {");
+  const restoreAt = render.indexOf("ctx.restore();", at);
+  const solidBranch = render.slice(at, render.indexOf("return;", restoreAt) + "return;".length);
+  assert.match(solidBranch, /this\.hooks\.onPaint\(ctx\)/);
+  assert.match(solidBranch, /\n\s*ctx\.restore\(\);\n\s*return;/);
+  assert.doesNotMatch(solidBranch, /this\.drawCrane\(|this\.drawSky\(|this\.drawTower\(/,
+    "opaque branch must not draw any scene element");
 });
 
 test("a watched ad grants one extra continue after the free one", () => {

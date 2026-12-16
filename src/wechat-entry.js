@@ -39,20 +39,35 @@ const game = new StackGame(canvas, {
 ui = new WechatUI(game, platform);
 wx.onShareAppMessage(() => shareContent(game.height, undefined, { craneId: game.craneStyle.id }));
 
-let lastTouchAt = 0;
-const onTouch = (event) => {
-  const now = Date.now();
-  if (now - lastTouchAt < 280) return;
+// 工坊上下滑动翻页：按下记录起点，抬起时按垂直位移判定滑动，否则当作点击。
+// 阈值用设计坐标，略小于半个商品卡片高度，避免点击商品时的轻微抖动误翻页。
+const SWIPE_THRESHOLD = 44;
+let touchStart = null;
+const onTouchStart = (event) => {
   const point = touchPoint(event, game);
   if (!point) return;
-  lastTouchAt = now;
+  touchStart = { x: point.x, y: point.y };
   startMusic();
+};
+const onTouchEnd = (event) => {
+  if (!touchStart) return;
+  const start = touchStart;
+  touchStart = null; // 立即清理，防止一次抬起被多个监听重复处理。
+  const point = touchPoint(event, game);
+  if (!point) return;
+  const dy = point.y - start.y;
+  const dx = point.x - start.x;
+  if (Math.abs(dy) > SWIPE_THRESHOLD && Math.abs(dy) > Math.abs(dx) * 1.2) {
+    ui.swipeShop(dy < 0 ? "up" : "down");
+    return;
+  }
   ui.touch(point.x, point.y);
 };
-wx.onTouchStart(onTouch);
-wx.onTouchEnd?.(onTouch);
-canvas.addEventListener?.("touchstart", onTouch);
-canvas.addEventListener?.("touchend", onTouch);
+wx.onTouchStart(onTouchStart);
+wx.onTouchEnd?.(onTouchEnd);
+canvas.addEventListener?.("touchstart", onTouchStart);
+canvas.addEventListener?.("touchend", onTouchEnd);
+canvas.addEventListener?.("touchcancel", () => { touchStart = null; });
 wx.onWindowResize?.(() => {
   game.resize();
   game.render();
