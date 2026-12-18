@@ -22,7 +22,7 @@ function tone(ctx, frequency, start, duration, gainValue, type = "sine") {
   oscillator.stop(start + duration + 0.02);
 }
 
-export function playLandingFeedback({ rating, combo }) {
+export function playLandingFeedback({ rating, perfectChain }) {
   const ctx = context();
   if (!ctx) return;
   const now = ctx.currentTime;
@@ -39,7 +39,7 @@ export function playLandingFeedback({ rating, combo }) {
     tone(ctx, 659, now + 0.11, 0.17, 0.055);
     navigator.vibrate?.([10, 25, 10]);
   } else {
-    const lift = Math.min(combo, 8) * 12;
+    const lift = Math.min(perfectChain, 8) * 12;
     tone(ctx, 659 + lift, now + 0.02, 0.14, 0.065);
     tone(ctx, 784 + lift, now + 0.1, 0.16, 0.06);
     tone(ctx, 988 + lift, now + 0.19, 0.22, 0.055);

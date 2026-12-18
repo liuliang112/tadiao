@@ -2,15 +2,15 @@ import { build } from "esbuild";
 import { cp, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
 import process from "node:process";
 import sharp from "sharp";
-import { BACKGROUNDS as BACKGROUND_CATALOG, CARGO_ART, CRANES as CRANE_CATALOG } from "../src/catalog.js";
+import { BACKGROUNDS as BG_CATALOG, CARGO_SPRITE_NAMES, CRANE_CATALOG } from "../src/catalog.js";
 
-const CARGO = CARGO_ART;
+const CARGO = CARGO_SPRITE_NAMES;
 // 素材名同样从目录派生：art 字段处理「展示 id 与文件名不同」的塔吊，避免打包时漏图。
-const CRANES = CRANE_CATALOG.map((item) => item.art || item.id);
-if (CRANES.length !== CRANE_CATALOG.length) {
-  throw new Error(`塔吊素材数量(${CRANES.length})与目录(${CRANE_CATALOG.length})不一致`);
+const CRANE_SPRITES = CRANE_CATALOG.map((item) => item.art || item.id);
+if (CRANE_SPRITES.length !== CRANE_CATALOG.length) {
+  throw new Error(`塔吊素材数量(${CRANE_SPRITES.length})与目录(${CRANE_CATALOG.length})不一致`);
 }
-const BACKGROUNDS = BACKGROUND_CATALOG.map((item) => item.id);
+const BG_LIST = BG_CATALOG.map((item) => item.id);
 const PLANETS = ["earth", "moon", "mars"];
 const TRAFFIC = ["bird", "plane", "ufo", "lander"];
 
@@ -80,8 +80,9 @@ async function packArtwork(root) {
     "share-card.png",
     "share-card-base.png",
     ...CARGO.map((name) => `cargo-${name}.png`),
-    ...CRANES.map((name) => `crane-${name}.png`),
-    ...BACKGROUNDS.map((name) => `background-${name}.jpg`),
+    "cargo-carbon-effect.png",
+    ...CRANE_SPRITES.map((name) => `crane-${name}.png`),
+    ...BG_LIST.map((name) => `background-${name}.jpg`),
     ...PLANETS.map((name) => `planet-${name}.jpg`),
     ...TRAFFIC.map((name) => `traffic-${name}.png`),
     "phoenix-sprite.png",
@@ -108,11 +109,15 @@ async function packArtwork(root) {
       .resize({ width: 256, height: 192, fit: "inside" })
       .png({ palette: true, quality: 96, effort: 10 })
       .toFile(`${art}/cargo-${name}.png`)),
-    ...CRANES.map((name) => sharp(`public/art/crane-${name}.png`)
+    sharp("public/art/cargo-carbon-effect.png")
+      .resize({ width: 256, height: 192, fit: "inside" })
+      .png({ palette: true, quality: 96, effort: 10 })
+      .toFile(`${art}/cargo-carbon-effect.png`),
+    ...CRANE_SPRITES.map((name) => sharp(`public/art/crane-${name}.png`)
       .resize({ width: 540, withoutEnlargement: true })
       .png({ palette: true, quality: 96, effort: 10 })
       .toFile(`${art}/crane-${name}.png`)),
-    ...BACKGROUNDS.map((name) => sharp(`public/art/background-${name}.jpg`)
+    ...BG_LIST.map((name) => sharp(`public/art/background-${name}.jpg`)
       .resize({ width: 540, withoutEnlargement: true })
       .jpeg({ quality: 64, mozjpeg: true })
       .toFile(`${art}/background-${name}.jpg`)),

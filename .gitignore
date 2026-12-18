@@ -6,6 +6,9 @@ dist/
 dist-preview/
 dist-wechat/
 
+# 本地生成的视频素材（体积大，非游戏运行依赖）
+generated-videos/
+
 # 编辑器 / 系统
 .idea/
 .DS_Store

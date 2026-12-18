@@ -4,35 +4,44 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { ACHIEVEMENTS, BACKGROUNDS, CARGO_ART, COIN_PACKS, CRANES, DAILY_SHARE_REWARD, RANK_ORDER, SKINS, TOP_TIER_CRANE_IDS, WELCOME_GIFT, sortByRank } from "../src/catalog.js";
+import { HEIGHT_MILESTONES, BACKGROUNDS, CARGO_SPRITE_NAMES, COIN_PACKS, CRANE_CATALOG, DAILY_SHARE_BONUS, RANK_ORDER, SKINS, TOP_TIER_CRANE_IDS, WELCOME_GIFT, sortByRank, formatBolts } from "../src/catalog.js";
+
+test("formatBolts abbreviates large balances without touching stored values", () => {
+  assert.equal(formatBolts(100), "100");
+  assert.equal(formatBolts(9999), "9999");
+  assert.equal(formatBolts(10000), "1万");
+  assert.equal(formatBolts(156126), "15.6万");
+  assert.equal(formatBolts(200000), "20万");
+  assert.equal(formatBolts(0), "0");
+});
 
 const require = createRequire(import.meta.url);
 const { COIN_PACKS: SERVER_PACKS, PREMIUM_ITEMS } = require("../cloudfunctions/commerce/rules.js");
 
 test("eleven signature crane skins have unique artwork and increasing tiers", () => {
-  assert.equal(CRANES.length, 11);
-  assert.equal(new Set(CRANES.map((item) => item.id)).size, 11);
-  assert.equal(new Set(CRANES.map((item) => item.spriteIndex)).size, 11);
-  assert.deepEqual(CRANES.map((item) => item.spriteIndex), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(CRANE_CATALOG.length, 11);
+  assert.equal(new Set(CRANE_CATALOG.map((item) => item.id)).size, 11);
+  assert.equal(new Set(CRANE_CATALOG.map((item) => item.spriteIndex)).size, 11);
+  assert.deepEqual(CRANE_CATALOG.map((item) => item.spriteIndex), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   // 岩浆塔吊已下架，只剩签名塔吊；最弱的樱花免费开局。
-  assert.equal(CRANES[0].id, "sakura");
-  assert.equal(CRANES[0].price, 0);
-  assert.ok(CRANES.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
-  assert.deepEqual(CRANES.map((item) => item.price), [
+  assert.equal(CRANE_CATALOG[0].id, "sakura");
+  assert.equal(CRANE_CATALOG[0].price, 0);
+  assert.ok(CRANE_CATALOG.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
+  assert.deepEqual(CRANE_CATALOG.map((item) => item.price), [
     0, 4500, 9000, 15000, 24000, 35000, 40000, 70000, 125000, 155000, 90000,
   ]);
   // 数组顺序是素材/spriteIndex 顺序，不是价格顺序：降为高级的鎏金圣殿排在末尾但门槛更低。
-  assert.deepEqual(CRANES.map((item) => item.unlock), [
+  assert.deepEqual(CRANE_CATALOG.map((item) => item.unlock), [
     0, 12, 26, 42, 60, 82, 100, 138, 210, 240, 180,
   ]);
-  for (let index = 1; index < CRANES.length - 1; index += 1) {
-    assert.ok(CRANES[index].unlock > CRANES[index - 1].unlock);
-    assert.ok(CRANES[index].price > CRANES[index - 1].price);
+  for (let index = 1; index < CRANE_CATALOG.length - 1; index += 1) {
+    assert.ok(CRANE_CATALOG[index].unlock > CRANE_CATALOG[index - 1].unlock);
+    assert.ok(CRANE_CATALOG[index].price > CRANE_CATALOG[index - 1].price);
   }
-  assert.ok(CRANES.at(-1).unlock < CRANES.at(-3).unlock);
-  assert.ok(CRANES.at(-1).price < CRANES.at(-3).price);
+  assert.ok(CRANE_CATALOG.at(-1).unlock < CRANE_CATALOG.at(-3).unlock);
+  assert.ok(CRANE_CATALOG.at(-1).price < CRANE_CATALOG.at(-3).price);
   // 按命中特效表现力从弱到强排列，气压能力并入蒸汽塔吊后不再有独立重炮。
-  assert.deepEqual(CRANES.map((item) => item.id), [
+  assert.deepEqual(CRANE_CATALOG.map((item) => item.id), [
     "sakura", "abyss", "jade", "glacier", "nebula",
     "steampunk", "nano", "volt", "phoenix", "blacksteel", "aureate",
   ]);
@@ -41,7 +50,7 @@ test("eleven signature crane skins have unique artwork and increasing tiers", ()
 test("signature cranes use independent structure blueprints", () => {
   const root = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(root, "../scripts/generate-signature-cranes.mjs"), "utf8");
-  for (const crane of CRANES) {
+  for (const crane of CRANE_CATALOG) {
     assert.match(source, new RegExp(`function ${crane.id}\\(t\\)`), crane.id);
   }
   // 不再共用 latticeBoom / bridge / tip 这类同骨架模板，11 套各自拥有完整剪影。
@@ -56,21 +65,21 @@ test("signature cranes use independent structure blueprints", () => {
 
 test("crane artwork names resolve to real files, including id/filename mismatches", () => {
   const root = path.dirname(fileURLToPath(import.meta.url));
-  const names = CRANES.map((item) => item.art || item.id);
+  const names = CRANE_CATALOG.map((item) => item.art || item.id);
   assert.equal(new Set(names).size, names.length);
   for (const name of names) {
     assert.ok(fs.existsSync(path.join(root, "../public/art", `crane-${name}.png`)), `缺少 crane-${name}.png`);
   }
-  assert.equal(CRANES.find((item) => item.id === "steampunk").art, undefined);
+  assert.equal(CRANE_CATALOG.find((item) => item.id === "steampunk").art, undefined);
 });
 
 test("rare tier sits between advanced and top and workshop sorts by rank", () => {
   assert.deepEqual(RANK_ORDER, ["低级", "中级", "高级", "稀有", "顶级"]);
   // 极地冰川、烈焰凤凰按需求从顶级降为稀有（与黑钢熔炉同档）；纳米隐者已调为高级。
-  assert.deepEqual([...CRANES].sort((a, b) => RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank))
+  assert.deepEqual([...CRANE_CATALOG].sort((a, b) => RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank))
     .filter((item) => item.rank === "稀有").map((item) => item.id), ["glacier", "phoenix", "blacksteel"]);
   assert.deepEqual(SKINS.filter((item) => item.rank === "稀有").map((item) => item.id), []);
-  const sortedCranes = sortByRank(CRANES);
+  const sortedCranes = sortByRank(CRANE_CATALOG);
   assert.deepEqual(sortedCranes.map((item) => item.rank), [
     "低级", "低级", "中级", "高级", "高级", "稀有", "稀有", "稀有", "顶级", "顶级", "顶级",
   ]);
@@ -164,22 +173,22 @@ test("three signature cranes are flagged top-tier", () => {
   // 首登赠送的雷霆排第一，星云压轴；顺序同时用于工坊展示。
   assert.deepEqual(TOP_TIER_CRANE_IDS, ["volt", "steampunk", "nebula"]);
   for (const id of TOP_TIER_CRANE_IDS) {
-    const crane = CRANES.find((item) => item.id === id);
+    const crane = CRANE_CATALOG.find((item) => item.id === id);
     assert.equal(crane.rank, "顶级", id);
     assert.equal(crane.topTier, true, id);
   }
   // 冰川、凤凰降为稀有后不再带 topTier 金色描边。
   for (const id of ["glacier", "phoenix"]) {
-    const crane = CRANES.find((item) => item.id === id);
+    const crane = CRANE_CATALOG.find((item) => item.id === id);
     assert.equal(crane.rank, "稀有", id);
     assert.equal(crane.topTier, undefined, id);
   }
-  assert.ok(!CRANES.some((item) => item.id === "magma"), "hell magma crane removed");
+  assert.ok(!CRANE_CATALOG.some((item) => item.id === "magma"), "hell magma crane removed");
 });
 
 test("first-login gift unlocks one top-tier crane and one premium skin and equips volt", () => {
   assert.equal(WELCOME_GIFT.flag, "welcomeGiftClaimed");
-  for (const id of WELCOME_GIFT.cranes) assert.ok(CRANES.some((item) => item.id === id), id);
+  for (const id of WELCOME_GIFT.cranes) assert.ok(CRANE_CATALOG.some((item) => item.id === id), id);
   for (const id of WELCOME_GIFT.skins) assert.ok(SKINS.some((item) => item.id === id), id);
   assert.deepEqual(WELCOME_GIFT.cranes, ["volt"]);
   assert.deepEqual(WELCOME_GIFT.skins, ["dragon"]);
@@ -188,20 +197,20 @@ test("first-login gift unlocks one top-tier crane and one premium skin and equip
 });
 
 test("height achievements mix nuts with crane and skin rewards", () => {
-  assert.equal(ACHIEVEMENTS.length, 18);
-  assert.deepEqual(ACHIEVEMENTS.map((item) => item.height), [12, 24, 30, 36, 50, 60, 70, 90, 110, 150, 210, 250, 300, 400, 500, 650, 800, 1000]);
-  assert.equal(new Set(ACHIEVEMENTS.map((item) => item.id)).size, ACHIEVEMENTS.length);
-  for (const entry of ACHIEVEMENTS) {
+  assert.equal(HEIGHT_MILESTONES.length, 18);
+  assert.deepEqual(HEIGHT_MILESTONES.map((item) => item.height), [12, 24, 30, 36, 50, 60, 70, 90, 110, 150, 210, 250, 300, 400, 500, 650, 800, 1000]);
+  assert.equal(new Set(HEIGHT_MILESTONES.map((item) => item.id)).size, HEIGHT_MILESTONES.length);
+  for (const entry of HEIGHT_MILESTONES) {
     assert.ok(entry.nuts > 0 || entry.item, entry.id);
     if (!entry.item) continue;
-    const catalog = entry.item.type === "crane" ? CRANES : SKINS;
+    const catalog = entry.item.type === "crane" ? CRANE_CATALOG : SKINS;
     assert.ok(catalog.some((item) => item.id === entry.item.id), entry.id);
   }
-  assert.ok(ACHIEVEMENTS.some((entry) => entry.nuts > 0));
-  assert.equal(ACHIEVEMENTS.filter((entry) => entry.item?.type === "crane").length, 7);
-  assert.equal(ACHIEVEMENTS.filter((entry) => entry.item?.type === "skin").length, 5);
-  assert.equal(DAILY_SHARE_REWARD.nuts, 100);
-  assert.equal(DAILY_SHARE_REWARD.flag, "dailyShareReward");
+  assert.ok(HEIGHT_MILESTONES.some((entry) => entry.nuts > 0));
+  assert.equal(HEIGHT_MILESTONES.filter((entry) => entry.item?.type === "crane").length, 7);
+  assert.equal(HEIGHT_MILESTONES.filter((entry) => entry.item?.type === "skin").length, 5);
+  assert.equal(DAILY_SHARE_BONUS.nuts, 100);
+  assert.equal(DAILY_SHARE_BONUS.flag, "dailyShareReward");
 });
 
 test("server payment catalog matches client coin packs exactly", () => {
@@ -227,11 +236,11 @@ test("backgrounds stay in unlock order and match their artwork", () => {
 
 test("cargo skins have unique ids, matched artwork, and increasing tiers", () => {
   // 所有箱皮均使用独立 PNG 素材，不占素材索引的特例已随 forge/sanctum 下架。
-  assert.equal(SKINS.length, CARGO_ART.length);
+  assert.equal(SKINS.length, CARGO_SPRITE_NAMES.length);
   assert.equal(new Set(SKINS.map((item) => item.id)).size, SKINS.length);
   const indexes = SKINS.filter((item) => Number.isInteger(item.spriteIndex)).map((item) => item.spriteIndex);
   assert.equal(new Set(indexes).size, indexes.length);
-  assert.deepEqual([...indexes].sort((a, b) => a - b), CARGO_ART.map((_, index) => index));
+  assert.deepEqual([...indexes].sort((a, b) => a - b), CARGO_SPRITE_NAMES.map((_, index) => index));
   for (let index = 1; index < SKINS.length; index += 1) {
     assert.ok(SKINS[index].unlock > SKINS[index - 1].unlock, SKINS[index].name);
     assert.ok(SKINS[index].price > SKINS[index - 1].price, SKINS[index].name);
@@ -239,9 +248,45 @@ test("cargo skins have unique ids, matched artwork, and increasing tiers", () =>
 });
 
 test("only the first skin, crane, and background are free", () => {
-  for (const catalog of [SKINS, CRANES, BACKGROUNDS]) {
+  for (const catalog of [SKINS, CRANE_CATALOG, BACKGROUNDS]) {
     assert.equal(catalog[0].price, 0);
     assert.ok(catalog.slice(1).every((item) => item.currency === "nuts" && item.price > 0));
   }
   assert.equal(PREMIUM_ITEMS.gold, 120);
+});
+
+test("every milestone cargo reward maps to its real in-game sprite (no display override)", () => {
+  // 成就卡必须与工坊/游戏内展示同一张图，不允许再单独覆盖 spriteIndex。
+  for (const milestone of HEIGHT_MILESTONES) {
+    if (milestone.item?.type !== "skin") continue;
+    const skin = SKINS.find((s) => s.id === milestone.item.id);
+    assert.ok(skin, `skin ${milestone.item.id} exists`);
+    const name = CARGO_SPRITE_NAMES[skin.spriteIndex];
+    assert.ok(name, `sprite name exists for ${milestone.item.id}`);
+    assert.ok(
+      fs.existsSync(path.join(path.dirname(fileURLToPath(import.meta.url)), `../public/art/cargo-${name}.png`)),
+      `real artwork cargo-${name}.png exists for ${milestone.item.id}`,
+    );
+  }
+  const orbital = SKINS.find((s) => s.id === "orbitalPod");
+  assert.equal(CARGO_SPRITE_NAMES[orbital.spriteIndex], "carbon", "orbitalPod shows the real carbon artwork");
+  assert.ok(
+    fs.existsSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../public/art/cargo-carbon-effect.png")),
+    "carbon preview artwork with baked core glow exists",
+  );
+});
+
+test("milestone titles match the actual reward item name", () => {
+  // 成就标题必须和发到手的奖品对应，避免出现「深空信标 -> 极地冰川塔吊」这种文不对题。
+  for (const milestone of HEIGHT_MILESTONES) {
+    if (milestone.nuts) {
+      assert.equal(milestone.title, "螺母", `${milestone.id} 螺母奖励标题应统一为「螺母」`);
+      continue;
+    }
+    const rewardName = milestone.item.type === "crane"
+      ? CRANE_CATALOG.find((c) => c.id === milestone.item.id)?.name
+      : SKINS.find((s) => s.id === milestone.item.id)?.name;
+    assert.ok(rewardName, `${milestone.id} 奖品存在`);
+    assert.equal(milestone.title, rewardName, `${milestone.id} 标题应与奖品「${rewardName}」一致`);
+  }
 });

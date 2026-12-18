@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { StackGame, topChromeShift } from "../src/game.js";
+import { TowerBuildGame, topChromeShift } from "../src/game.js";
 
 test("the score bar moves up to the capsule and stays on screen", () => {
   assert.equal(topChromeShift(0, 90), 0);
@@ -10,7 +10,7 @@ test("the score bar moves up to the capsule and stays on screen", () => {
 });
 
 test("the crane hook rises with the top gap and keeps the rope length", () => {
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   game.swingTime = 0;
   game.height = 0;
   game.chromeShift = () => 0;
@@ -22,7 +22,7 @@ test("the crane hook rises with the top gap and keeps the rope length", () => {
 });
 
 test("the box still drops when the sound effect throws", () => {
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   Object.assign(game, {
     state: "swing",
     height: 0,
@@ -35,14 +35,14 @@ test("the box still drops when the sound effect throws", () => {
     },
     hookPosition: () => ({ x: 180, boxY: 240, velocityX: 40, velocityY: 0 }),
   });
-  game.drop();
+  game.releaseCargo();
   assert.equal(game.state, "falling");
   assert.equal(game.dropBox.x, 180);
   assert.equal(game.dropBox.y, 240);
 });
 
 test("a throwing sound hook does not stop the next frame", () => {
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   let frames = 0;
   Object.assign(game, {
     running: true,

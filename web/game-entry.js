@@ -1,4 +1,4 @@
-import { SCENES, StackGame } from "../src/game.js";
+import { SCENES, TowerBuildGame } from "../src/game.js";
 import { platform } from "../src/platform.js";
 import {
   playDrop,
@@ -11,20 +11,21 @@ import {
 } from "../src/audio.js";
 import {
   BACKGROUNDS,
-  CARGO_ART,
-  CRANES,
+  CARGO_SPRITE_NAMES,
+  CRANE_CATALOG,
   SKINS,
   WELCOME_GIFT,
   backgroundById,
   craneById,
   skinById,
   sortByRank,
+  formatBolts,
 } from "../src/catalog.js";
 import {
   achievementStates,
-  claimAchievement,
+  redeemMilestoneReward,
   dailyShareState,
-  markDailyShareClaimed,
+  markShareBonusClaimed,
 } from "../src/rewards.js";
 
 const canvas = document.querySelector("#game");
@@ -56,6 +57,11 @@ let bestClean = Number(platform.load("bestClean", 0));
 let bestExplore = Number(platform.load("bestExplore", 0));
 let bolts = Number(platform.load("bolts", 100));
 let coins = Number(platform.load("coins", 0));
+let achievementSegment = 0;
+let achievementSwitchLockedUntil = 0;
+let shopTab = "skins";
+let shopPage = 0;
+let shopSwitchLockedUntil = 0;
 let equippedSkin = platform.load("equippedSkin", "wood");
 let ownedSkins = platform.load("ownedSkins", ["wood"]);
 let equippedCrane = platform.load("equippedCrane", "sakura");
@@ -93,9 +99,9 @@ if (!SKINS.some((item) => item.id === equippedSkin)) equippedSkin = "wood";
 if (!Array.isArray(ownedCranes)) ownedCranes = ["sakura"];
 if (!Array.isArray(ownedBackgrounds)) ownedBackgrounds = ["daybreak"];
 // 旧存档里已下架的塔吊 id 需要清理，否则会 equip 一个不存在的塔吊。
-ownedCranes = ownedCranes.filter((id) => CRANES.some((item) => item.id === id));
-if (!ownedCranes.includes(CRANES[0].id)) ownedCranes.unshift(CRANES[0].id);
-if (!CRANES.some((item) => item.id === equippedCrane)) equippedCrane = CRANES[0].id;
+ownedCranes = ownedCranes.filter((id) => CRANE_CATALOG.some((item) => item.id === id));
+if (!ownedCranes.includes(CRANE_CATALOG[0].id)) ownedCranes.unshift(CRANE_CATALOG[0].id);
+if (!CRANE_CATALOG.some((item) => item.id === equippedCrane)) equippedCrane = CRANE_CATALOG[0].id;
 if (!BACKGROUNDS.some((item) => item.id === equippedBackground)) equippedBackground = "daybreak";
 ownedBackgrounds = ownedBackgrounds.filter((id) => BACKGROUNDS.some((item) => item.id === id));
 if (!ownedBackgrounds.includes("daybreak")) ownedBackgrounds.unshift("daybreak");
@@ -104,7 +110,7 @@ if (platform.isDeveloperPreview()) {
   bestExplore = Math.max(bestExplore, 999);
   bolts = Math.max(bolts, 99999);
   ownedSkins = SKINS.map((item) => item.id);
-  ownedCranes = CRANES.map((item) => item.id);
+  ownedCranes = CRANE_CATALOG.map((item) => item.id);
   ownedBackgrounds = BACKGROUNDS.map((item) => item.id);
   platform.save("bestClean", bestClean);
   platform.save("bestExplore", bestExplore);
@@ -120,7 +126,7 @@ bestHeight.textContent = `${bestClean} 层`;
 platform.login();
 primeAudio();
 
-const game = new StackGame(canvas, {
+const game = new TowerBuildGame(canvas, {
   onStart() {
     homePanel.classList.add("hidden");
     shopPanel.classList.add("hidden");
@@ -184,9 +190,9 @@ const game = new StackGame(canvas, {
 });
 
 function updateWallets() {
-  document.querySelector("#bolt-balance").textContent = bolts;
-  document.querySelector("#shop-bolt-balance").textContent = bolts;
-  document.querySelector("#achievement-bolt-balance").textContent = bolts;
+  const label = formatBolts(bolts);
+  document.querySelector("#bolt-balance").textContent = label;
+  document.querySelector("#shop-bolt-balance").textContent = label;
   document.querySelector("#current-crane-name").textContent = craneById(equippedCrane).name;
 }
 
@@ -202,25 +208,106 @@ function saveInventory() {
 }
 
 function renderAchievements() {
-  const list = document.querySelector("#achievement-list");
   const states = achievementStates(platform, bestClean);
-  list.replaceChildren(...states.map((entry) => {
-    const row = document.createElement("li");
-    row.className = `achievement-row${entry.claimed ? " done" : entry.unlocked ? " ready" : ""}`;
-    const info = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = `${entry.height} 层 · ${entry.title}`;
-    const reward = document.createElement("span");
-    reward.textContent = entry.reward;
-    info.append(title, reward);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.achievement = entry.id;
-    button.disabled = entry.claimed || !entry.unlocked;
-    button.textContent = entry.claimed ? "已领取" : entry.unlocked ? "领取" : "未达成";
-    row.append(info, button);
-    return row;
+  const pages = Math.max(1, Math.ceil(states.length / 4));
+  achievementSegment = Math.min(achievementSegment, pages - 1);
+  const claimedCount = states.filter((entry) => entry.claimed).length;
+  const summary = [
+    { label: "最高层数", value: `${bestClean} 层` },
+    { label: "已领取", value: `${claimedCount}/${states.length}` },
+    { label: "螺母", value: formatBolts(bolts) },
+  ];
+  document.querySelector("#achievement-summary").replaceChildren(...summary.map((item) => {
+    const stat = document.createElement("div");
+    stat.className = "milestone-stat";
+    const label = document.createElement("span");
+    label.textContent = item.label;
+    const value = document.createElement("strong");
+    value.textContent = item.value;
+    stat.append(label, value);
+    return stat;
   }));
+
+  const start = achievementSegment * 4;
+  const pageStates = states.slice(start, start + 4);
+  document.querySelector("#achievement-list").replaceChildren(...pageStates.map((entry) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `milestone-card${entry.claimed ? " done" : entry.unlocked ? " ready" : ""}`;
+    card.dataset.achievement = entry.id;
+    card.disabled = entry.claimed || !entry.unlocked;
+
+    const head = document.createElement("div");
+    head.className = "milestone-card-head";
+    const badge = document.createElement("span");
+    badge.className = "milestone-badge";
+    badge.textContent = String(entry.height);
+    const texts = document.createElement("div");
+    texts.className = "milestone-card-text";
+    const title = document.createElement("strong");
+    title.textContent = entry.title || "高度奖励";
+    const reward = document.createElement("span");
+    reward.className = "milestone-reward";
+    reward.textContent = entry.reward;
+    texts.append(title, reward);
+    head.append(badge, texts);
+
+    const artwork = rewardArtwork(entry);
+    const artZone = document.createElement("div");
+    artZone.className = `milestone-art-zone${artwork ? ` ${artwork.kind}` : ""}`;
+    if (artwork?.url) {
+      const image = document.createElement("img");
+      image.src = artwork.url;
+      image.alt = "";
+      image.loading = "lazy";
+      artZone.append(image);
+    } else if (artwork?.kind === "nuts") {
+      const nut = document.createElement("span");
+      nut.className = "milestone-nut";
+      const amount = document.createElement("small");
+      amount.textContent = `+${entry.nuts}`;
+      artZone.append(nut, amount);
+    }
+
+    const progress = document.createElement("div");
+    progress.className = "milestone-progress";
+    const track = document.createElement("i");
+    const fill = document.createElement("i");
+    fill.className = "milestone-progress-fill";
+    const ratio = Math.max(0, Math.min(1, bestClean / Math.max(1, entry.height)));
+    fill.style.width = `${Math.round(ratio * 100)}%`;
+    const progressLabel = document.createElement("span");
+    progressLabel.textContent = `${Math.min(bestClean, entry.height)} / ${entry.height} 层`;
+    progress.append(track, fill, progressLabel);
+
+    const status = document.createElement("span");
+    status.className = "milestone-status";
+    status.textContent = entry.claimed
+      ? "已领取 · 仓库可查看"
+      : entry.unlocked
+        ? "可领取 · 点卡片"
+        : `距解锁 ${Math.max(0, entry.height - bestClean)} 层`;
+
+    card.append(head, artZone, progress, status);
+    return card;
+  }));
+  document.querySelector("#achievement-segment").textContent = `第 ${achievementSegment + 1}/${pages} 段`;
+}
+
+function switchAchievementSegment(direction) {
+  // 尾部节流：一次滚动/滑动只切一段。滚轮与触控板惯性会在几百毫秒内连发多次事件，
+  // 所以在惯性期间持续顺延解锁时间，直到滚动真正停下来才允许下一段，避免一次手势滑多页。
+  const now = performance.now();
+  if (now < achievementSwitchLockedUntil) {
+    achievementSwitchLockedUntil = now + 260;
+    return;
+  }
+  const pages = Math.max(1, Math.ceil(achievementStates(platform, bestClean).length / 4));
+  const next = Math.max(0, Math.min(pages - 1, achievementSegment + direction));
+  if (next === achievementSegment) return;
+  achievementSwitchLockedUntil = now + 260;
+  achievementSegment = next;
+  renderAchievements();
 }
 
 function openAchievements() {
@@ -235,7 +322,7 @@ function openAchievements() {
 }
 
 function grantAchievement(id) {
-  const granted = claimAchievement(platform, id, bestClean);
+  const granted = redeemMilestoneReward(platform, id, bestClean);
   if (!granted.ok) {
     showToast(granted.reason);
     return;
@@ -298,7 +385,7 @@ async function shareForReward() {
       showToast(text);
     }
   }
-  if (shared && markDailyShareClaimed(platform)) {
+  if (shared && markShareBonusClaimed(platform)) {
     bolts += state.nuts;
     platform.save("bolts", bolts);
     updateWallets();
@@ -317,20 +404,41 @@ function showToast(message) {
 }
 
 function cargoArtworkUrl(index) {
-  const name = CARGO_ART[index];
+  const name = CARGO_SPRITE_NAMES[index];
   return `/art/cargo-${name}.png?v=${name === "frost" ? "ice4" : "smooth2"}`;
 }
 
+// 静态卡片没有游戏循环，碳纤维箱改用烘焙了中心光环的专用预览图。
+function cargoPreviewUrl(index, skinId) {
+  if (skinId === "orbitalPod") return "/art/cargo-carbon-effect.png?v=fx1";
+  return cargoArtworkUrl(index);
+}
+
 function craneArtworkUrl(index) {
-  // 单一数据源：从 CRANES 按 spriteIndex 取素材名。art 处理 id 与文件名不一致的情况，
+  // 单一数据源：从 CRANE_CATALOG 按 spriteIndex 取素材名。art 处理 id 与文件名不一致的情况，
   // 否则工坊卡片会取到 404 变黑块。
-  const crane = CRANES.find((item) => item.spriteIndex === index) || CRANES[0];
+  const crane = CRANE_CATALOG.find((item) => item.spriteIndex === index) || CRANE_CATALOG[0];
   return `/art/crane-${crane.art || crane.id}.png?v=tier10`;
 }
 
 function backgroundArtworkUrl(index) {
   const background = BACKGROUNDS.find((item) => item.spriteIndex === index) || BACKGROUNDS[0];
   return `/art/background-${background.id}.jpg`;
+}
+
+// 成就卡片里展示「奖励本身」：塔吊和箱皮用仓库里的真实美术素材，螺母用 CSS 图标。
+function rewardArtwork(entry) {
+  if (entry.nuts) return { kind: "nuts" };
+  if (!entry.item) return null;
+  if (entry.item.type === "crane") {
+    const crane = craneById(entry.item.id);
+    return { kind: "crane", url: `/art/crane-${crane.art || crane.id}.png?v=tier10` };
+  }
+  if (entry.item.type === "skin") {
+    const skin = skinById(entry.item.id);
+    return { kind: "skin", url: cargoPreviewUrl(skin.spriteIndex, skin.id) };
+  }
+  return null;
 }
 
 const PREVIEW_HANG_X = 662;
@@ -412,7 +520,7 @@ function updatePreview(options = {}) {
   scene.style.backgroundPosition = "center";
   const craneArt = document.querySelector(".preview-crane");
   craneArt.style.backgroundImage = `url(${craneArtworkUrl(crane.spriteIndex)})`;
-  const cargo = Number.isInteger(skin.spriteIndex) ? `url(${cargoArtworkUrl(skin.spriteIndex)})` : "none";
+  const cargo = Number.isInteger(skin.spriteIndex) ? `url(${cargoPreviewUrl(skin.spriteIndex, skin.id)})` : "none";
   document.querySelectorAll(".preview-box").forEach((box) => {
     box.style.backgroundColor = skin.fill;
     box.style.backgroundImage = cargo;
@@ -484,13 +592,44 @@ function confirmExchange() {
   pending.apply();
 }
 
+// 工坊四个分类与成就一致：每页 4 张卡、上下翻页，不用原生滚动条。
+const SHOP_PAGE_SIZE = 4;
+function shopItemsForTab(tab) {
+  if (tab === "skins") return sortByRank(SKINS);
+  if (tab === "cranes") return sortByRank(CRANE_CATALOG);
+  if (tab === "backgrounds") return BACKGROUNDS;
+  return [];
+}
+function shopPageItems() {
+  const items = shopItemsForTab(shopTab);
+  const pages = Math.max(1, Math.ceil(items.length / SHOP_PAGE_SIZE));
+  shopPage = Math.min(shopPage, pages - 1);
+  return { items: items.slice(shopPage * SHOP_PAGE_SIZE, shopPage * SHOP_PAGE_SIZE + SHOP_PAGE_SIZE), pages };
+}
+function updateShopPageLabel(pages) {
+  document.querySelector("#shop-page-label").textContent = `第 ${shopPage + 1}/${pages} 页`;
+}
+function switchShopPage(direction) {
+  const now = performance.now();
+  if (now < shopSwitchLockedUntil) {
+    shopSwitchLockedUntil = now + 260;
+    return;
+  }
+  const pages = Math.max(1, Math.ceil(shopItemsForTab(shopTab).length / SHOP_PAGE_SIZE));
+  const next = Math.max(0, Math.min(pages - 1, shopPage + direction));
+  if (next === shopPage) return;
+  shopSwitchLockedUntil = now + 260;
+  shopPage = next;
+  renderShopTab();
+}
+
 function renderSkins() {
   const grid = document.querySelector("#skin-grid");
-  grid.replaceChildren(...sortByRank(SKINS).map((skin) => {
+  grid.replaceChildren(...shopPageItems().items.map((skin) => {
     const card = document.createElement("button");
     const owned = ownedSkins.includes(skin.id);
     const spriteStyle = Number.isInteger(skin.spriteIndex) && game.assets[`cargo${skin.spriteIndex}`]
-      ? `background-image:url(${cargoArtworkUrl(skin.spriteIndex)});background-position:center;background-repeat:no-repeat;border-color:transparent`
+      ? `background-image:url(${cargoPreviewUrl(skin.spriteIndex, skin.id)});background-position:center;background-repeat:no-repeat;border-color:transparent`
       : `--fill:${skin.fill};--edge:${skin.edge}`;
     card.className = `product-card${equippedSkin === skin.id ? " selected" : ""}`;
     card.innerHTML = `
@@ -524,7 +663,7 @@ function renderSkins() {
 
 function renderCranes() {
   const grid = document.querySelector("#crane-grid");
-  grid.replaceChildren(...sortByRank(CRANES).map((crane) => {
+  grid.replaceChildren(...shopPageItems().items.map((crane) => {
     const card = document.createElement("button");
     const owned = ownedCranes.includes(crane.id);
     card.className = `product-card${crane.topTier ? " top-tier" : ""}${equippedCrane === crane.id ? " selected" : ""}`;
@@ -559,7 +698,7 @@ function renderCranes() {
 
 function renderBackgrounds() {
   const grid = document.querySelector("#background-grid");
-  grid.replaceChildren(...BACKGROUNDS.map((background) => {
+  grid.replaceChildren(...shopPageItems().items.map((background) => {
     const card = document.createElement("button");
     const owned = ownedBackgrounds.includes(background.id);
     card.className = `product-card${equippedBackground === background.id ? " selected" : ""}`;
@@ -592,7 +731,16 @@ function renderBackgrounds() {
   }));
 }
 
+function renderShopTab() {
+  if (shopTab === "skins") renderSkins();
+  else if (shopTab === "cranes") renderCranes();
+  else if (shopTab === "backgrounds") renderBackgrounds();
+  updateShopPageLabel(Math.max(1, Math.ceil(shopItemsForTab(shopTab).length / SHOP_PAGE_SIZE)));
+}
+
 function switchShopTab(tab) {
+  shopTab = tab;
+  shopPage = 0;
   document.querySelectorAll(".shop-tab").forEach((button) => {
     button.classList.toggle("active", button.dataset.tab === tab);
   });
@@ -600,6 +748,7 @@ function switchShopTab(tab) {
   document.querySelector("#crane-grid").classList.toggle("hidden", tab !== "cranes");
   document.querySelector("#background-grid").classList.toggle("hidden", tab !== "backgrounds");
   document.querySelector("#coin-grid").classList.toggle("hidden", tab !== "coins");
+  renderShopTab();
 }
 
 function openPause() {
@@ -652,6 +801,39 @@ document.querySelector("#achievement-list").addEventListener("click", (event) =>
   const button = event.target.closest("button[data-achievement]");
   if (button && !button.disabled) grantAchievement(button.dataset.achievement);
 });
+achievementsPanel.addEventListener("wheel", (event) => {
+  if (achievementsPanel.classList.contains("hidden")) return;
+  if (Math.abs(event.deltaY) < 8) return;
+  event.preventDefault();
+  switchAchievementSegment(event.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+let achievementTouchStartY = null;
+achievementsPanel.addEventListener("touchstart", (event) => {
+  achievementTouchStartY = event.touches[0].clientY;
+}, { passive: true });
+achievementsPanel.addEventListener("touchend", (event) => {
+  if (achievementTouchStartY === null || achievementsPanel.classList.contains("hidden")) return;
+  const delta = event.changedTouches[0].clientY - achievementTouchStartY;
+  achievementTouchStartY = null;
+  if (Math.abs(delta) > 32) switchAchievementSegment(delta < 0 ? 1 : -1);
+}, { passive: true });
+// 工坊与成就共用上下翻页手势，一次滚动/滑动只翻一页。
+shopPanel.addEventListener("wheel", (event) => {
+  if (shopPanel.classList.contains("hidden")) return;
+  if (Math.abs(event.deltaY) < 8) return;
+  event.preventDefault();
+  switchShopPage(event.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+let shopTouchStartY = null;
+shopPanel.addEventListener("touchstart", (event) => {
+  shopTouchStartY = event.touches[0].clientY;
+}, { passive: true });
+shopPanel.addEventListener("touchend", (event) => {
+  if (shopTouchStartY === null || shopPanel.classList.contains("hidden")) return;
+  const delta = event.changedTouches[0].clientY - shopTouchStartY;
+  shopTouchStartY = null;
+  if (Math.abs(delta) > 32) switchShopPage(delta < 0 ? 1 : -1);
+}, { passive: true });
 document.querySelector("#result-home").addEventListener("click", openHome);
 document.querySelector("#pause-home").addEventListener("click", openPause);
 document.querySelector("#pause-resume").addEventListener("click", resumeGame);
@@ -698,10 +880,12 @@ document.querySelector("#music-toggle").addEventListener("click", () => {
 document.querySelector("#shop-button").addEventListener("click", () => {
   homePanel.classList.add("hidden");
   shopPanel.classList.remove("hidden");
+  shopPage = 0;
   updatePreview();
   renderSkins();
   renderCranes();
   renderBackgrounds();
+  updateShopPageLabel(Math.max(1, Math.ceil(shopItemsForTab(shopTab).length / SHOP_PAGE_SIZE)));
 });
 document.querySelector("#shop-back").addEventListener("click", openHome);
 window.addEventListener("resize", () => {
@@ -720,7 +904,7 @@ document.querySelectorAll(".shop-tab").forEach((button) => {
 });
 dropButton.addEventListener("pointerdown", (event) => {
   event.stopPropagation();
-  game.drop();
+  game.releaseCargo();
 });
 
 function syncAutoButton() {
@@ -771,7 +955,7 @@ continueButton.addEventListener("click", () => {
 window.addEventListener("keydown", (event) => {
   if (event.code === "Space" && game.state === "swing" && !game.paused) {
     event.preventDefault();
-    game.drop();
+    game.releaseCargo();
   }
 });
 

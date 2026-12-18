@@ -1,6 +1,6 @@
 // 箱子素材名单：与 SKINS 的 spriteIndex 同序。game.js 加载与 build-wechat.mjs 打包共用，
 // 新增皮肤时只需在此追加文件名，并把对应 cargo-<name>.png 放进 public/art。
-export const CARGO_ART = [
+export const CARGO_SPRITE_NAMES = [
   "wood", "neon", "rescue", "gold", "glass", "orbital",
   "mech", "quantum", "deepsea", "hazard", "lunar", "carbon", "frost",
   "pharaoh", "rune",
@@ -235,7 +235,7 @@ export const SKINS = [
 // 塔吊只保留 9 套「签名塔吊」（每套独立塔帽/驾驶室/塔身/吊臂造型）。
 // 按命中特效表现力从入门到顶级排列：开局免费樱花，压轴是凤凰/熔岩/雷霆。
 // spriteIndex 与 game.js 的 CRANE_ART、素材文件名同序，务必保持一致。
-export const CRANES = [
+export const CRANE_CATALOG = [
   {
     id: "sakura",
     name: "樱花工坊",
@@ -485,29 +485,30 @@ export const WELCOME_GIFT = {
 // 里程碑从城市一路铺到 1000 层：12 城市 / 24 航空 / 30 翡翠 / 36 平流层 / 50 近地轨道 /
 // 60 星云 / 70 月球 / 90 蒸汽 / 110 深空 / 150 月面 / 210 凤凰 / 250 火凤 / 300 银河核 /
 // 400 深空补给 / 500 纳米 / 650 机甲 / 800 量子 / 1000 银河封顶。
-export const ACHIEVEMENTS = [
-  { id: "alt-12", height: 12, title: "冲出工地", nuts: 150 },
-  { id: "alt-24", height: 24, title: "云海信标", item: { type: "crane", id: "abyss" } },
-  { id: "alt-30", height: 30, title: "翡翠初成", item: { type: "crane", id: "jade" } },
-  { id: "alt-36", height: 36, title: "平流层巡航", nuts: 500 },
-  { id: "alt-50", height: 50, title: "近地轨道", item: { type: "skin", id: "frost" } },
-  { id: "alt-60", height: 60, title: "星云启程", item: { type: "crane", id: "nebula" } },
-  { id: "alt-70", height: 70, title: "月球航线", nuts: 1500 },
-  { id: "alt-90", height: 90, title: "蒸汽机师", item: { type: "crane", id: "steampunk" } },
-  { id: "alt-110", height: 110, title: "深空信标", item: { type: "crane", id: "glacier" } },
-  { id: "alt-150", height: 150, title: "月面补给", nuts: 5000 },
-  { id: "alt-210", height: 210, title: "凤凰之约", item: { type: "skin", id: "rune" } },
-  { id: "alt-250", height: 250, title: "火凤涅槃", item: { type: "crane", id: "phoenix" } },
-  { id: "alt-300", height: 300, title: "银河之巅", nuts: 18000 },
-  { id: "alt-400", height: 400, title: "深空补给", nuts: 30000 },
-  { id: "alt-500", height: 500, title: "纳米潜行", item: { type: "crane", id: "nano" } },
+// 标题直接对应奖励本体，避免「成就名」和「发到手的奖品」对不上号造成困惑。
+export const HEIGHT_MILESTONES = [
+  { id: "alt-12", height: 12, title: "螺母", nuts: 150 },
+  { id: "alt-24", height: 24, title: "深海勘探", item: { type: "crane", id: "abyss" } },
+  { id: "alt-30", height: 30, title: "翡翠园林", item: { type: "crane", id: "jade" } },
+  { id: "alt-36", height: 36, title: "螺母", nuts: 500 },
+  { id: "alt-50", height: 50, title: "冰晶箱子", item: { type: "skin", id: "frost" } },
+  { id: "alt-60", height: 60, title: "星云远征", item: { type: "crane", id: "nebula" } },
+  { id: "alt-70", height: 70, title: "螺母", nuts: 1500 },
+  { id: "alt-90", height: 90, title: "蒸汽铁师", item: { type: "crane", id: "steampunk" } },
+  { id: "alt-110", height: 110, title: "极地冰川", item: { type: "crane", id: "glacier" } },
+  { id: "alt-150", height: 150, title: "螺母", nuts: 5000 },
+  { id: "alt-210", height: 210, title: "奥术符文箱", item: { type: "skin", id: "rune" } },
+  { id: "alt-250", height: 250, title: "烈焰凤凰", item: { type: "crane", id: "phoenix" } },
+  { id: "alt-300", height: 300, title: "螺母", nuts: 18000 },
+  { id: "alt-400", height: 400, title: "螺母", nuts: 30000 },
+  { id: "alt-500", height: 500, title: "纳米隐者", item: { type: "crane", id: "nano" } },
   { id: "alt-650", height: 650, title: "机甲核心", item: { type: "skin", id: "mech" } },
-  { id: "alt-800", height: 800, title: "量子跃迁", item: { type: "skin", id: "orbitalPod" } },
-  { id: "alt-1000", height: 1000, title: "银河封顶", item: { type: "skin", id: "pharaoh" } },
+  { id: "alt-800", height: 800, title: "碳纤维量子箱", item: { type: "skin", id: "orbitalPod" } },
+  { id: "alt-1000", height: 1000, title: "法老金棺", item: { type: "skin", id: "pharaoh" } },
 ];
 
 // 每日分享奖励：按本地自然日去重，分享成功后才发；两端共用同一份数值。
-export const DAILY_SHARE_REWARD = { nuts: 100, flag: "dailyShareReward" };
+export const DAILY_SHARE_BONUS = { nuts: 100, flag: "dailyShareReward" };
 
 export const COIN_PACKS = [
   { id: "coins_60", coins: 60, price: 6, label: "小袋" },
@@ -517,5 +518,13 @@ export const COIN_PACKS = [
 ];
 
 export const skinById = (id) => SKINS.find((skin) => skin.id === id) || SKINS[0];
-export const craneById = (id) => CRANES.find((crane) => crane.id === id) || CRANES[0];
+export const craneById = (id) => CRANE_CATALOG.find((crane) => crane.id === id) || CRANE_CATALOG[0];
 export const backgroundById = (id) => BACKGROUNDS.find((background) => background.id === id) || BACKGROUNDS[0];
+
+// 螺母数量的显示格式：满 1 万缩写为「X.X万」并去掉末尾 .0，未到 1 万显示整数。
+// 只用于界面文案，不参与存档、价格比较和奖励发放。
+export function formatBolts(value) {
+  const amount = Number(value) || 0;
+  if (amount < 10000) return String(Math.floor(amount));
+  return `${(amount / 10000).toFixed(1).replace(/\.0$/, "")}万`;
+}

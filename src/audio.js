@@ -91,7 +91,7 @@ function toneBuffer(duration, writer) {
 }
 
 function buildSfx() {
-  sfx.drop = toneBuffer(0.28, (t, i) => {
+  sfx.releaseCargo = toneBuffer(0.28, (t, i) => {
     const n = hash(i + 9) * Math.exp(-t * 18) * 0.25;
     const body = Math.sin(Math.PI * 2 * 118 * t) * Math.exp(-t * 10) * 0.85;
     const click = Math.sin(Math.PI * 2 * 620 * t) * Math.exp(-t * 36) * 0.4;
@@ -120,7 +120,7 @@ function buildSfx() {
     });
     return thump + tone;
   });
-  sfx.combo = toneBuffer(0.22, (t) => Math.sin(Math.PI * 2 * 1568 * t) * Math.exp(-t * 9) * 0.35
+  sfx.perfectChain = toneBuffer(0.22, (t) => Math.sin(Math.PI * 2 * 1568 * t) * Math.exp(-t * 9) * 0.35
     + Math.sin(Math.PI * 2 * 2093 * t) * Math.exp(-t * 10) * 0.18);
   sfx.risky = toneBuffer(0.3, (t, i) => {
     const thump = Math.sin(Math.PI * 2 * 120 * t) * Math.exp(-t * 10) * 0.7;
@@ -263,10 +263,10 @@ function duckMusic(recover = 0.62) {
 export function playDrop() {
   if (!sfxEnabled) return;
   duckMusic(0.5);
-  playBuffer(sfx.drop, 0.95);
+  playBuffer(sfx.releaseCargo, 0.95);
 }
 
-export function playLandingFeedback({ rating, combo }) {
+export function playLandingFeedback({ rating, perfectChain }) {
   if (!sfxEnabled) return;
   duckMusic(0.7);
   if (rating === "risky") playBuffer(sfx.risky, 0.85);
@@ -274,7 +274,7 @@ export function playLandingFeedback({ rating, combo }) {
   else if (rating === "great") playBuffer(sfx.great, 0.86);
   else {
     playBuffer(sfx.perfect, 0.9);
-    if (combo >= 3) playBuffer(sfx.combo, 0.4);
+    if (perfectChain >= 3) playBuffer(sfx.perfectChain, 0.4);
   }
 }
 

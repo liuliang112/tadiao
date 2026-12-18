@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(here, "../src/wechat-ui.js"), "utf8");
 
 test("WeChat opaque sub-pages fill the whole screen including the top safe area", () => {
-  for (const title of ["好友榜", "设置", "成就任务", "吊装工坊"]) {
+  for (const title of ["好友榜", "设置", "高度里程", "吊装工坊"]) {
     const marker = `this.drawBackHeader(ctx, top, "${title}"`;
     const at = src.indexOf(marker);
     assert.ok(at >= 0, `missing back header for ${title}`);
@@ -19,11 +19,35 @@ test("WeChat opaque sub-pages fill the whole screen including the top safe area"
   }
 });
 
-test("WeChat achievements paginate so every milestone stays reachable", () => {
+test("WeChat milestone route uses badge cards and vertical swipes, not a task list", () => {
   assert.match(src, /this\.achievementPage = 0;/);
-  assert.match(src, /const pageSize = 8;/);
-  assert.match(src, /this\.achievementPage \* 8 \+ row/);
-  assert.match(src, /if \(pages > 1\) \{[\s\S]*?上一页[\s\S]*?下一页/);
+  assert.match(src, /const pageSize = 4;/);
+  assert.match(src, /milestoneCardRect\(index, top\)/);
+  assert.match(src, /drawMilestoneRewardArt\(ctx, entry, rect\)/);
+  assert.match(src, /ctx\.drawImage\(art,/);
+  assert.match(src, /swipeMilestoneSegments\(direction\)/);
+  assert.match(src, /上下滑动切换 · 点卡片领取/);
+  const at = src.indexOf("drawAchievements(ctx) {");
+  const body = src.slice(at, src.indexOf("drawShop(ctx) {", at));
+  assert.doesNotMatch(body, /上一页|下一页/);
+  assert.doesNotMatch(body, /this\.button\(ctx, 278/);
+
+  const ui = Object.create(WechatUI.prototype);
+  Object.assign(ui, {
+    screen: "achievements",
+    welcomeOpen: false,
+    achievementPage: 0,
+    platform: { load: () => [], save: () => {} },
+    bestClean: 0,
+    game: { render: () => {} },
+  });
+  ui.swipeMilestoneSegments("up");
+  assert.equal(ui.achievementPage, 1);
+  ui.swipeMilestoneSegments("down");
+  assert.equal(ui.achievementPage, 0);
+  ui.screen = "home";
+  ui.swipeMilestoneSegments("up");
+  assert.equal(ui.achievementPage, 0, "segment swipe must not affect other screens");
 });
 
 test("WeChat shop switches pages by vertical swipe instead of next/prev buttons", () => {
@@ -59,21 +83,18 @@ test("WeChat shop switches pages by vertical swipe instead of next/prev buttons"
   assert.equal(ui.page, 1, "swipe must be ignored while exchange is pending");
 });
 
-test("WeChat registers a backdrop hook so opaque sub-pages hide the clipped home scene", () => {
-  assert.match(src, /this\.game\.hooks\.backdropColor = \(\) =>/);
-  const ui = Object.create(WechatUI.prototype);
-  // 复刻构造时注册的钩子谓词，逐屏验证返回值（用普通函数以便绑定 this.screen）。
-  const setup = src.match(/this\.game\.hooks\.backdropColor = \(\) => \(([\s\S]*?)\) \? "#14262f" : null;/);
-  assert.ok(setup, "backdropColor hook body not found");
-  const predicate = new Function(`return function () { return (${setup[1]}); };`)();
-  for (const screen of ["shop", "rank", "settings", "achievements"]) {
-    ui.screen = screen;
-    assert.equal(predicate.call(ui) ? "#14262f" : null, "#14262f", `${screen} must use solid backdrop`);
+test("WeChat registers a single solid backdrop for all opaque sub-pages", () => {
+  assert.match(src, /this\.game\.hooks\.backdropColor = \(\) => screenBg\(this\.screen\)/);
+  // 二级页统一深青，只靠标题和强调色区分，避免一个游戏里出现多种颜色。
+  assert.match(src, /const SECONDARY_BG = "#10262f";/);
+  const theme = src.match(/const SCREEN_THEME = \{([\s\S]*?)\};/);
+  assert.ok(theme, "SCREEN_THEME map not found");
+  for (const screen of ["shop", "achievements", "rank", "settings"]) {
+    assert.match(theme[1], new RegExp(`${screen}:\\s*SECONDARY_BG`), `${screen} uses shared dark teal`);
   }
-  for (const screen of ["home", "play", "result"]) {
-    ui.screen = screen;
-    assert.equal(predicate.call(ui) ? "#14262f" : null, null, `${screen} must keep the live backdrop`);
-  }
+  // 不再为各页保留不同色相，也不给首页等非二级页映射。
+  assert.doesNotMatch(theme[1], /#201a33|#14243c|#1c2833/);
+  assert.doesNotMatch(theme[1], /home:|play:|result:/);
 });
 
 test("WeChat welcome dialog draws and claims the same first-login gift", () => {
@@ -143,9 +164,9 @@ test("WeChat achievement and daily share rewards pay once through shared helpers
   assert.equal(ui.bolts, 150);
   ui.claimHeightAchievement("alt-12");
   assert.equal(ui.bolts, 150);
-  ui.grantDailyShareReward();
+  ui.grantShareBonus();
   assert.equal(ui.bolts, 250);
-  ui.grantDailyShareReward();
+  ui.grantShareBonus();
   assert.equal(ui.bolts, 250);
 });
 
@@ -175,7 +196,7 @@ test("WeChat play screen has a top-right pause that freezes the loop and offers 
     blocks: [],
     reset() { this.paused = false; this.state = "idle"; },
     render() { rendered.push(this.paused); },
-    drop() { updates.push("drop"); },
+    releaseCargo() { updates.push("releaseCargo"); },
   };
   const ui = Object.create(WechatUI.prototype);
   Object.assign(ui, {
@@ -196,7 +217,7 @@ test("WeChat play screen has a top-right pause that freezes the loop and offers 
   // 暂停时点画面不会误落箱。
   ui.touch(360, 30);
   ui.touch(195, 500);
-  assert.equal(updates.length, 0, "taps while paused must not drop the box");
+  assert.equal(updates.length, 0, "taps while paused must not releaseCargo the box");
   // 暂停面板内点「退出本局」→ 回首页且清掉暂停态。
   ui.touch(195, 415);
   assert.equal(ui.screen, "home");

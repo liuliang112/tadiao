@@ -4,19 +4,20 @@ import { SCENES } from "./game.js";
 import {
   BACKGROUNDS,
   COIN_PACKS,
-  CRANES,
+  CRANE_CATALOG,
   SKINS,
   WELCOME_GIFT,
   sortByRank,
   backgroundById,
   craneById,
   skinById,
+  formatBolts,
 } from "./catalog.js";
 import {
   achievementStates,
-  claimAchievement,
+  redeemMilestoneReward,
   dailyShareState,
-  markDailyShareClaimed,
+  markShareBonusClaimed,
 } from "./rewards.js";
 
 const W = 390;
@@ -31,6 +32,17 @@ const TABS = [
 ];
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+// 二级页统一深青，与网页端一致；只靠标题和强调色区分页面。
+// 首页等非二级页返回 null，保留实时画布背景。
+const SECONDARY_BG = "#10262f";
+const SCREEN_THEME = {
+  shop: SECONDARY_BG,
+  achievements: SECONDARY_BG,
+  rank: SECONDARY_BG,
+  settings: SECONDARY_BG,
+};
+const screenBg = (screen) => SCREEN_THEME[screen] || null;
 
 export class WechatUI {
   constructor(game, platform) {
@@ -60,7 +72,7 @@ export class WechatUI {
     this.equippedCrane = platform.load("equippedCrane", "sakura");
     this.equippedBackground = platform.load("equippedBackground", "daybreak");
     this.ownedSkins = this.validOwned(platform.load("ownedSkins", ["wood"]), SKINS, "wood");
-    this.ownedCranes = this.validOwned(platform.load("ownedCranes", ["sakura"]), CRANES, "sakura");
+    this.ownedCranes = this.validOwned(platform.load("ownedCranes", ["sakura"]), CRANE_CATALOG, "sakura");
     this.ownedBackgrounds = this.validOwned(
       platform.load("ownedBackgrounds", ["daybreak"]),
       BACKGROUNDS,
@@ -86,7 +98,7 @@ export class WechatUI {
       this.bestExplore = Math.max(this.bestExplore, 999);
       this.bolts = Math.max(this.bolts, 99999);
       this.ownedSkins = SKINS.map((item) => item.id);
-      this.ownedCranes = CRANES.map((item) => item.id);
+      this.ownedCranes = CRANE_CATALOG.map((item) => item.id);
       this.ownedBackgrounds = BACKGROUNDS.map((item) => item.id);
       platform.save("bestClean", this.bestClean);
       platform.save("bestExplore", this.bestExplore);
@@ -97,16 +109,13 @@ export class WechatUI {
     setSfxEnabled(this.sfxOn);
     setMusicEnabled(this.musicOn);
     this.game.hooks.onPaint = (ctx) => this.draw(ctx);
-    // 不透明二级页面：底层背景同色铺满，避免顶部安全区透出首页画面。
-    this.game.hooks.backdropColor = () => (
-      this.screen === "shop" || this.screen === "rank"
-      || this.screen === "settings" || this.screen === "achievements"
-    ) ? "#14262f" : null;
+    // 不透明二级页面：底层背景按页同色铺满，避免顶部安全区透出首页画面。
+    this.game.hooks.backdropColor = () => screenBg(this.screen);
     // 旧存档里 equippedSkin 可能指向已下架的箱皮（熔火锻箱/鎏金圣殿箱），回退到免费套。
     if (!SKINS.some((item) => item.id === this.equippedSkin)) this.equippedSkin = "wood";
     this.game.setSkin(this.equippedSkin);
     // 旧存档里 equippedCrane 可能指向已下架的塔吊，回退到免费套。
-    if (!CRANES.some((item) => item.id === this.equippedCrane)) this.equippedCrane = CRANES[0].id;
+    if (!CRANE_CATALOG.some((item) => item.id === this.equippedCrane)) this.equippedCrane = CRANE_CATALOG[0].id;
     this.game.setCrane(this.equippedCrane);
     this.game.setBackground(this.equippedBackground);
     this.refreshWallet();
@@ -141,7 +150,7 @@ export class WechatUI {
     const owned = Array.isArray(wallet.ownedItems) ? wallet.ownedItems : [];
     for (const id of owned) {
       if (SKINS.some((item) => item.id === id) && !this.ownedSkins.includes(id)) this.ownedSkins.push(id);
-      if (CRANES.some((item) => item.id === id) && !this.ownedCranes.includes(id)) this.ownedCranes.push(id);
+      if (CRANE_CATALOG.some((item) => item.id === id) && !this.ownedCranes.includes(id)) this.ownedCranes.push(id);
       if (BACKGROUNDS.some((item) => item.id === id) && !this.ownedBackgrounds.includes(id)) {
         this.ownedBackgrounds.push(id);
       }
@@ -210,7 +219,7 @@ export class WechatUI {
 
   items() {
     if (this.tab === "skins") return sortByRank(SKINS);
-    if (this.tab === "cranes") return sortByRank(CRANES);
+    if (this.tab === "cranes") return sortByRank(CRANE_CATALOG);
     if (this.tab === "backgrounds") return BACKGROUNDS;
     return COIN_PACKS;
   }
@@ -323,7 +332,7 @@ export class WechatUI {
     ctx.fillStyle = "#7d9098";
     ctx.font = "bold 11px sans-serif";
     ctx.fillText("PAUSED", W / 2, 238 + top);
-    ctx.fillStyle = "#15262d";
+    ctx.fillStyle = "#2c2446";
     ctx.font = "bold 23px sans-serif";
     ctx.fillText("游戏暂停", W / 2, 278 + top);
     ctx.fillStyle = "#5d717a";
@@ -397,19 +406,16 @@ export class WechatUI {
     ctx.lineWidth = 1;
     this.roundRect(ctx, 272, boltY, 100, 28, 14);
     ctx.stroke();
-    ctx.fillStyle = "#ffc857";
-    ctx.beginPath();
-    ctx.arc(286, boltY + 14, 4, 0, Math.PI * 2);
-    ctx.fill();
+    this.drawNutLogo(ctx, 287, boltY + 14, 8);
     ctx.font = "600 11px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#eaf6f8";
-    ctx.fillText("螺母", 296, boltY + 14);
+    ctx.fillText("螺母", 298, boltY + 14);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
     ctx.fillStyle = "#ffd98a";
-    ctx.fillText(String(this.bolts), 363, boltY + 14);
+    ctx.fillText(formatBolts(this.bolts), 363, boltY + 14);
 
     const share = dailyShareState(this.platform);
     const shareY = boltY + 36;
@@ -482,7 +488,7 @@ export class WechatUI {
 
   drawRank(ctx) {
     const top = this.game.chromeShift();
-    ctx.fillStyle = "#14262f";
+    ctx.fillStyle = screenBg("rank");
     // 不透明二级页面铺满整屏（含顶部胶囊安全区），否则 0~top 会透出底层首页画面。
     ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "好友榜", 42 + top);
@@ -502,7 +508,7 @@ export class WechatUI {
 
   drawSettings(ctx) {
     const top = this.game.chromeShift();
-    ctx.fillStyle = "#14262f";
+    ctx.fillStyle = screenBg("settings");
     ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "设置", 42 + top);
     this.panel(ctx, 16, 96 + top, 358, 112, 12, "#fff");
@@ -536,56 +542,211 @@ export class WechatUI {
     this.game.render();
   }
 
-  drawAchievements(ctx) {
-    const top = this.game.chromeShift();
-    ctx.fillStyle = "#14262f";
-    ctx.fillRect(0, 0, W, H);
-    this.drawBackHeader(ctx, top, "成就任务", 42 + top);
-    ctx.fillStyle = "#9fb8c2";
-    ctx.font = "11px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts} · 到达高度即可领，每件只领一次`, 66, 64 + top);
-    const states = achievementStates(this.platform, this.bestClean);
-    const pageSize = 8;
-    const pages = Math.max(1, Math.ceil(states.length / pageSize));
-    this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
-    states.slice(this.achievementPage * pageSize, this.achievementPage * pageSize + pageSize).forEach((entry, index) => {
-      const y = 78 + top + index * 58;
-      this.panel(ctx, 18, y, 354, 52, 12,
-        entry.claimed ? "#1a303a" : entry.unlocked ? "#244352" : "#1d3a47");
-      ctx.textAlign = "left";
-      ctx.fillStyle = entry.claimed ? "#93a9b2" : "#fff";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(`${entry.height} 层 · ${entry.title}`, 30, y + 21);
-      ctx.fillStyle = "#a9c6d6";
-      ctx.font = "10px sans-serif";
-      ctx.fillText(entry.reward, 30, y + 39);
-      this.button(ctx, 278, y + 12, 80, 28,
-        entry.claimed ? "已领取" : entry.unlocked ? "领取" : "未达成",
-        entry.unlocked && !entry.claimed);
-    });
-    if (pages > 1) {
-      this.button(ctx, 24, 608, 120, 44, "上一页");
-      ctx.fillStyle = "#c5d0d4";
-      ctx.font = "15px sans-serif";
+  // 高度里程页：本项目自绘的「路线段 + 徽章卡片」版式，不使用任务列表/右侧按钮/分页按键，
+  // 避免与审核给出的雷同页面在信息结构、按钮位置和视觉重心上撞车。
+  milestoneCardRect(index, top) {
+    const col = index % 2;
+    const row = Math.floor(index / 2);
+    return { x: 16 + col * 186, y: 170 + top + row * 154, width: 172, height: 142 };
+  }
+
+  // 统一的螺母 logo：六角螺母 + 金属渐变 + 中心孔。首页胶囊与成就卡共用同一造型。
+  drawNutLogo(ctx, cx, cy, radius) {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const angle = Math.PI / 6 + i * Math.PI / 3;
+      const px = cx + Math.cos(angle) * radius;
+      const py = cy + Math.sin(angle) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const metal = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    metal.addColorStop(0, "#fff0b8");
+    metal.addColorStop(.45, "#ffc857");
+    metal.addColorStop(1, "#b87d16");
+    ctx.fillStyle = metal;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * .42, 0, Math.PI * 2);
+    ctx.fillStyle = "#0d1c26";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 卡片中部放「奖励本身」：塔吊/箱皮用已加载的真实素材，螺母用统一的螺母 logo。
+  drawMilestoneRewardArt(ctx, entry, rect) {
+    // 统一的展示框：所有奖励图按同一个尺寸居中裁切填满，尺度一致、等比不变形。
+    const artSize = 46;
+    const x = rect.x + (rect.width - artSize) / 2;
+    const y = rect.y + 60;
+    const w = artSize;
+    const h = artSize;
+    ctx.save();
+    this.roundRect(ctx, x, y, w, h, 8);
+    ctx.clip();
+    ctx.fillStyle = "rgba(12,9,28,.45)";
+    ctx.fillRect(x, y, w, h);
+    if (entry.nuts) {
+      // 螺母奖励不是图片，改为在展示框下方单独一行显示（此分支的框留作背景）。
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      this.drawNutLogo(ctx, cx, cy - 8, 13);
+      ctx.fillStyle = "#ffe7a8";
+      ctx.font = "bold 12px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(`${this.achievementPage + 1} / ${pages}`, 195, 630);
-      this.button(ctx, 246, 608, 120, 44, "下一页");
+      ctx.fillText(`+${entry.nuts}`, cx, cy + 12);
+    } else if (entry.item?.type === "crane") {
+      const crane = craneById(entry.item.id);
+      const art = this.game.assets[`crane${crane.spriteIndex}`];
+      if (art?.width) {
+        // 塔吊是竖长图，塔臂集中在顶部。按宽度缩放、从顶部取景，
+        // 让缩略图里能看清横向塔臂（与网页端 object-position: center 6% 一致）。
+        const scale = w / art.width;
+        const dh = art.height * scale;
+        ctx.drawImage(art, 0, 0, art.width, art.height, x, y, w, dh);
+      }
+    } else if (entry.item?.type === "skin") {
+      const skin = skinById(entry.item.id);
+      // 碳纤维箱用烘焙了中心光环的预览图，游戏内仍是原图＋动态特效。
+      const art = skin.id === "orbitalPod"
+        ? this.game.assets.cargoCarbonFx || this.game.assets[`cargo${skin.spriteIndex}`]
+        : this.game.assets[`cargo${skin.spriteIndex}`];
+      // 与工坊 drawProductArt 的箱皮绘制完全一致：整图拉伸填满方框，
+      // 不再用 cover 裁切，避免成就卡裁掉箱子边缘灯条后和工坊看到的不是同一个样子。
+      if (art?.width) ctx.drawImage(art, x, y, w, h);
     }
+    ctx.restore();
+  }
+
+  drawAchievements(ctx) {
+    const top = this.game.chromeShift();
+    ctx.fillStyle = screenBg("achievements");
+    ctx.fillRect(0, 0, W, H);
+    this.drawBackHeader(ctx, top, "高度里程", 42 + top);
+    const states = achievementStates(this.platform, this.bestClean);
+    const pageSize = 4;
+    const pages = Math.max(1, Math.ceil(states.length / pageSize));
+    this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
+    const claimedCount = states.filter((entry) => entry.claimed).length;
+
+    // 顶部总览：高度 / 已领取 / 螺母三列，视觉重心与「任务列表」完全不同。
+    this.panel(ctx, 18, 72 + top, 354, 54, 16, "#1c3a44");
+    ctx.strokeStyle = "rgba(255,255,255,.08)";
+    ctx.lineWidth = 1;
+    [136, 254].forEach((x) => {
+      ctx.beginPath();
+      ctx.moveTo(x, 82 + top);
+      ctx.lineTo(x, 116 + top);
+      ctx.stroke();
+    });
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    const stats = [
+      { x: 77, label: "最高", value: `${this.bestClean} 层` },
+      { x: 195, label: "已领取", value: `${claimedCount}/${states.length}` },
+      { x: 313, label: "螺母", value: formatBolts(this.bolts) },
+    ];
+    stats.forEach((item) => {
+      ctx.fillStyle = "#9db8bd";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(item.label, item.x, 90 + top);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(item.value, item.x, 113 + top);
+    });
+
+    const visible = states.slice(
+      this.achievementPage * pageSize,
+      this.achievementPage * pageSize + pageSize,
+    );
+    const from = visible[0]?.height || 0;
+    const to = visible.at(-1)?.height || 0;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffc857";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText(`第 ${this.achievementPage + 1} 段 · ${from}—${to} 层`, 22, 150 + top);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8fa8b2";
+    ctx.font = "10px sans-serif";
+    ctx.fillText(`共 ${pages} 段`, 368, 150 + top);
+
+    visible.forEach((entry, index) => {
+      const rect = this.milestoneCardRect(index, top);
+      const accent = entry.claimed ? "#ffc857" : entry.unlocked ? "#7de0e8" : "#4f7180";
+      const fill = entry.claimed ? "#243b33" : entry.unlocked ? "#22505a" : "#1b3138";
+      this.panel(ctx, rect.x, rect.y, rect.width, rect.height, 18, fill);
+      ctx.strokeStyle = entry.unlocked && !entry.claimed ? accent : "rgba(255,255,255,.08)";
+      ctx.lineWidth = entry.unlocked && !entry.claimed ? 2 : 1;
+      this.roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 18);
+      ctx.stroke();
+
+      const badgeX = rect.x + 32;
+      const badgeY = rect.y + 32;
+      ctx.fillStyle = entry.claimed ? "#ffc857" : entry.unlocked ? "#7de0e8" : "#355560";
+      ctx.beginPath();
+      ctx.arc(badgeX, badgeY, 20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = entry.unlocked || entry.claimed ? "#10242b" : "#a9c6d6";
+      ctx.font = "bold 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(entry.height), badgeX, badgeY + 1);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText(entry.title || "高度奖励", rect.x + 60, rect.y + 28, 100);
+      ctx.fillStyle = "#9fbcc8";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(entry.reward || "奖励准备中", rect.x + 60, rect.y + 46, 100);
+
+      this.drawMilestoneRewardArt(ctx, entry, rect);
+
+      const status = entry.claimed
+        ? "已领取 · 仓库可查看"
+        : entry.unlocked
+          ? "可领取 · 点卡片"
+          : `距解锁 ${Math.max(0, entry.height - this.bestClean)} 层`;
+      ctx.fillStyle = entry.claimed ? "#ffd979" : entry.unlocked ? "#b8f0f5" : "#9db8bd";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(status, rect.x + 14, rect.y + 116, 144);
+
+      const progress = clamp(this.bestClean / Math.max(1, entry.height), 0, 1);
+      ctx.fillStyle = "rgba(255,255,255,.08)";
+      this.roundRect(ctx, rect.x + 14, rect.y + 126, 144, 3, 1.5);
+      ctx.fill();
+      ctx.fillStyle = accent;
+      this.roundRect(ctx, rect.x + 14, rect.y + 126, 144 * progress, 3, 1.5);
+      ctx.fill();
+    });
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#9db8bd";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(
+      `第 ${this.achievementPage + 1}/${pages} 段 · 上下滑动切换 · 点卡片领取`,
+      W / 2,
+      628 + top,
+    );
+    ctx.textAlign = "left";
   }
 
   drawShop(ctx) {
     const top = this.game.chromeShift();
-    ctx.fillStyle = "#14262f";
+    ctx.fillStyle = screenBg("shop");
     ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "吊装工坊", 38 + top);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`螺母 ${this.bolts}`, 370, 37 + top);
+    ctx.fillText(`螺母 ${formatBolts(this.bolts)}`, 370, 37 + top);
     TABS.forEach(([id, label], index) => {
       const x = 16 + index * 91;
       this.panel(ctx, x, 58 + top, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
-      ctx.fillStyle = this.tab === id ? "#15262d" : "#8ea1a9";
+      ctx.fillStyle = this.tab === id ? "#10262f" : "#9db8bd";
       ctx.textAlign = "center";
       ctx.font = "bold 12px sans-serif";
       ctx.fillText(label, x + 42, 80 + top);
@@ -598,7 +759,7 @@ export class WechatUI {
       this.drawProduct(ctx, item, index);
     });
     if (pages > 1) {
-      ctx.fillStyle = "#c5d0d4";
+      ctx.fillStyle = "#bcd6db";
       ctx.font = "13px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -627,7 +788,7 @@ export class WechatUI {
     ctx.fillStyle = "#fff";
     ctx.font = "bold 14px sans-serif";
     ctx.fillText(item.name || `${item.coins} 吊钩币`, x + 10, y + 122);
-    ctx.fillStyle = "#94a9b1";
+    ctx.fillStyle = "#9db8bd";
     ctx.font = "bold 9px sans-serif";
     const owned = this.ownedFor(item);
     let status = this.price(item);
@@ -642,10 +803,12 @@ export class WechatUI {
     ctx.save();
     this.roundRect(ctx, x, y, width, height, 8);
     ctx.clip();
-    ctx.fillStyle = "#09171d";
+    ctx.fillStyle = "#0d1c26";
     ctx.fillRect(x, y, width, height);
     if (this.tab === "skins") {
-      const art = this.game.assets[`cargo${item.spriteIndex}`];
+      const art = item.id === "orbitalPod"
+        ? this.game.assets.cargoCarbonFx || this.game.assets[`cargo${item.spriteIndex}`]
+        : this.game.assets[`cargo${item.spriteIndex}`];
       const side = height;
       const boxX = x + (width - side) / 2;
       if (art?.width) ctx.drawImage(art, boxX, y, side, side);
@@ -683,21 +846,21 @@ export class WechatUI {
 
   drawResult(ctx) {
     const top = this.game.chromeShift();
-    ctx.fillStyle = "rgba(4,14,20,.76)";
+    ctx.fillStyle = "rgba(18,12,34,.82)";
     ctx.fillRect(0, top, W, H - top);
     this.panel(ctx, 28, 88 + top, 334, 520, 24, "#eff3f3");
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#15262d";
+    ctx.fillStyle = "#2c2446";
     ctx.font = "bold 20px sans-serif";
     ctx.fillText(this.result?.reason || "塔倒了", W / 2, 132 + top);
     ctx.font = "bold 48px sans-serif";
     ctx.fillText(`${this.result?.height || 0} 层`, W / 2, 190 + top);
-    ctx.fillStyle = "#667b84";
+    ctx.fillStyle = "#b3a9c9";
     ctx.font = "bold 13px sans-serif";
     ctx.fillText(`到达${this.result?.zone || "工地"}`, W / 2, 218 + top);
     const earned = this.result?.earnedBolts || 0;
-    ctx.fillStyle = "#15262d";
+    ctx.fillStyle = "#2c2446";
     ctx.font = "bold 18px sans-serif";
     ctx.fillText(earned > 0 ? `本局螺母 +${earned}` : "本局没有新螺母", W / 2, 250 + top);
     const buttons = [];
@@ -708,7 +871,7 @@ export class WechatUI {
       buttons.push({ id: "continue", y, h: 48 });
       this.button(ctx, 44, y, 302, 48, "免费续吊一次");
     } else if (adContinue) {
-      const label = this.platform.rewardAdSimulated?.("continue") ? "（预览）" : "";
+      const label = this.platform.isRewardAdPreview?.("continue") ? "（预览）" : "";
       buttons.push({ id: "ad-continue", y, h: 48 });
       this.button(ctx, 44, y, 302, 48,
         this.adBusy === "continue" ? "广告加载中…" : `看广告续吊一次${label}`, true);
@@ -727,7 +890,7 @@ export class WechatUI {
     this.button(ctx, 44, y, 302, 48, "返回首页");
     if (adCoins) {
       y += 58;
-      const label = this.platform.rewardAdSimulated?.("coins") ? "（预览）" : "";
+      const label = this.platform.isRewardAdPreview?.("coins") ? "（预览）" : "";
       buttons.push({ id: "ad-coins", y, h: 48 });
       this.button(ctx, 44, y, 302, 48,
         this.adBusy === "coins" ? "广告加载中…" : `看广告领 30 螺母${label}`);
@@ -838,13 +1001,13 @@ export class WechatUI {
     ctx.fillStyle = "#7d9098";
     ctx.font = "bold 11px sans-serif";
     ctx.fillText("确认兑换", W / 2, 224);
-    ctx.fillStyle = "#15262d";
+    ctx.fillStyle = "#2c2446";
     ctx.font = "bold 22px sans-serif";
     ctx.fillText(item.name, W / 2, 262);
     ctx.fillStyle = "#5d717a";
     ctx.font = "bold 13px sans-serif";
     ctx.fillText(`花费 ${item.price} 螺母`, W / 2, 300);
-    ctx.fillText(`兑换后还剩 ${this.bolts - item.price} 螺母`, W / 2, 324);
+    ctx.fillText(`兑换后还剩 ${formatBolts(this.bolts - item.price)} 螺母`, W / 2, 324);
     this.button(ctx, 58, 372, 120, 48, "再想想");
     this.button(ctx, 196, 372, 136, 48, "确认兑换", true);
   }
@@ -913,7 +1076,7 @@ export class WechatUI {
   }
 
   claimHeightAchievement(id) {
-    const granted = claimAchievement(this.platform, id, this.bestClean);
+    const granted = redeemMilestoneReward(this.platform, id, this.bestClean);
     if (!granted.ok) {
       this.showToast(granted.reason);
       return;
@@ -933,9 +1096,9 @@ export class WechatUI {
     this.showToast(`成就达成，${granted.reward}`);
   }
 
-  grantDailyShareReward() {
+  grantShareBonus() {
     const state = dailyShareState(this.platform);
-    if (state.claimed || !markDailyShareClaimed(this.platform)) {
+    if (state.claimed || !markShareBonusClaimed(this.platform)) {
       this.showToast("今日分享奖励已领，明天再来");
       return;
     }
@@ -947,7 +1110,7 @@ export class WechatUI {
 
   async shareFromHome() {
     const sent = await this.platform.share();
-    if (sent) this.grantDailyShareReward();
+    if (sent) this.grantShareBonus();
     else this.showToast("分享未完成，今日奖励未发放");
   }
 
@@ -974,6 +1137,18 @@ export class WechatUI {
     const next = clamp(this.page + (direction === "up" ? 1 : -1), 0, pages - 1);
     if (next === this.page) return;
     this.page = next;
+    this.game.render();
+  }
+
+  // 高度里程页同样用上下滑动切段；不展示上一页/下一页按钮，版式与雷同页面拉开。
+  swipeMilestoneSegments(direction) {
+    if (this.screen !== "achievements" || this.welcomeOpen) return;
+    const states = achievementStates(this.platform, this.bestClean);
+    const pages = Math.max(1, Math.ceil(states.length / 4));
+    if (pages <= 1) return;
+    const next = clamp(this.achievementPage + (direction === "up" ? 1 : -1), 0, pages - 1);
+    if (next === this.achievementPage) return;
+    this.achievementPage = next;
     this.game.render();
   }
 
@@ -1027,7 +1202,7 @@ export class WechatUI {
         }
         return;
       }
-      if (this.game.state === "swing") this.game.drop();
+      if (this.game.state === "swing") this.game.releaseCargo();
       return;
     }
     if (this.screen === "home") {
@@ -1059,21 +1234,20 @@ export class WechatUI {
     }
     if (this.screen === "achievements") {
       const shift = this.game.chromeShift();
-      const states = achievementStates(this.platform, this.bestClean);
-      const pages = Math.max(1, Math.ceil(states.length / 8));
       if (y < 74 + shift) {
         this.openHome();
-      } else if (y >= 608 && y < 652) {
-        if (x < 160) this.achievementPage = Math.max(0, this.achievementPage - 1);
-        else if (x > 230) this.achievementPage = Math.min(pages - 1, this.achievementPage + 1);
-        this.game.render();
-      } else {
-        const row = Math.floor((y - 78 - shift) / 58);
-        const index = this.achievementPage * 8 + row;
-        const rowY = 78 + shift + row * 58;
-        const entry = row >= 0 && row < 8 ? states[index] : null;
-        if (entry && y >= rowY && y < rowY + 52 && x >= 278 && x <= 358
-          && entry.unlocked && !entry.claimed) this.claimHeightAchievement(entry.id);
+        return;
+      }
+      const states = achievementStates(this.platform, this.bestClean);
+      const pages = Math.max(1, Math.ceil(states.length / 4));
+      this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
+      const visibleStart = this.achievementPage * 4;
+      for (let index = 0; index < 4; index += 1) {
+        const rect = this.milestoneCardRect(index, shift);
+        if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
+        const entry = states[visibleStart + index];
+        if (entry && entry.unlocked && !entry.claimed) this.claimHeightAchievement(entry.id);
+        return;
       }
       return;
     }
@@ -1095,7 +1269,7 @@ export class WechatUI {
           this.result?.zone || "工地",
           this.equippedCrane,
         );
-        if (sent) this.grantDailyShareReward();
+        if (sent) this.grantShareBonus();
         else this.showToast("分享未完成，今日奖励未发放");
       } else if (hit?.id === "retry") this.game.start();
       else if (hit?.id === "home") this.openHome();

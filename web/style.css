@@ -34,12 +34,12 @@ canvas { display: block; width: 100%; height: 100%; }
 #game-shell:has(#achievements-panel:not(.hidden)) canvas,
 #game-shell:has(#rank-panel:not(.hidden)) canvas,
 #game-shell:has(#settings-panel:not(.hidden)) canvas { visibility: hidden; }
-/* 滚动面板回弹时会短暂露出 #game-shell 的底色；面板打开时统一成深色，
-   避免工坊/榜单滑到底出现一条浅蓝色。 */
+/* 滚动面板回弹时会短暂露出 #game-shell 的底色；面板打开时统一铺深青，
+   避免滑到底露出一条浅蓝色。二级页全部同色，只靠标题和强调色区分。 */
 #game-shell:has(#shop-panel:not(.hidden)),
 #game-shell:has(#achievements-panel:not(.hidden)),
 #game-shell:has(#rank-panel:not(.hidden)),
-#game-shell:has(#settings-panel:not(.hidden)) { background: #14262f; }
+#game-shell:has(#settings-panel:not(.hidden)) { background: #10262f; }
 .screen { position: absolute; inset: 0; z-index: 5; }
 
 .home-screen {
@@ -61,6 +61,7 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .wallet span, .wallet strong { color: #fff; font-size: 13px; font-weight: 600; }
 .wallet.premium::before { content: "◆"; color: #ffc857; font-size: 10px; }
+.rank-screen .wallet, .shop-screen .wallet { background: #1c3a44; }
 
 .home-bottom {
   position: absolute;
@@ -136,12 +137,23 @@ canvas { display: block; width: 100%; height: 100%; }
   pointer-events: auto;
 }
 .home-bolt-chip strong { color: #ffd98a; font-size: calc(12px * var(--s)); }
+/* 螺母 logo：六角螺母 + 中心孔 + 金属渐变，首页胶囊和成就卡共用同一造型。 */
 .bolt-dot {
-  width: calc(10px * var(--s));
-  height: calc(10px * var(--s));
-  border: calc(2px * var(--s)) solid #ffc857;
+  position: relative;
+  flex: 0 0 auto;
+  width: calc(15px * var(--s));
+  height: calc(15px * var(--s));
+  clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
+  background: linear-gradient(145deg, #fff0b8 0%, #ffc857 45%, #b87d16 100%);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%));
+}
+.bolt-dot::before {
+  content: "";
+  position: absolute;
+  inset: 28%;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgb(8 24 33 / 60%);
+  background: #0d1c26;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
 }
 .daily-share-chip {
   max-width: min(calc(290px * var(--s)), 72vw);
@@ -205,8 +217,8 @@ canvas { display: block; width: 100%; height: 100%; }
   overflow-y: auto;
   overscroll-behavior: none;
   padding: 20px 18px 30px;
-  color: #f3f7f8;
-  background: #14262f;
+  color: #eaf4f6;
+  background: #10262f;
 }
 .rank-list { margin: 18px 0 0; padding: 0; list-style: none; }
 .rank-list li {
@@ -221,12 +233,14 @@ canvas { display: block; width: 100%; height: 100%; }
   font-weight: 800;
 }
 .rank-list .place { color: #ef713f; }
+/* 与成就页一致：整页不滚动，商品按 4 张一屏上下翻页。 */
 .shop-screen {
-  overflow-y: auto;
-  overscroll-behavior: none; /* 禁止滚动穿透与回弹，避免露出底层背景 */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 20px 18px 30px;
-  color: #f3f7f8;
-  background: #14262f;
+  color: #eaf4f6;
+  background: #10262f;
   isolation: isolate; /* 面板自成层，任何溢出图片都被裁在本层内 */
 }
 .shop-header { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; }
@@ -246,8 +260,9 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .shop-preview {
   position: relative;
-  height: 200px;
-  margin: 18px 0 14px;
+  flex: 0 0 auto;
+  height: 168px;
+  margin: 14px 0 12px;
   overflow: hidden;
   border-radius: 20px;
   background:
@@ -317,29 +332,38 @@ canvas { display: block; width: 100%; height: 100%; }
   text-shadow: 0 1px 4px rgb(0 0 0 / 70%);
 }
 
-.shop-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.shop-tabs { display: flex; flex: 0 0 auto; gap: 6px; margin-bottom: 12px; }
 .shop-tab {
   padding: 9px 14px;
   border-radius: 999px;
-  color: #8ba0a9;
+  color: #9db8bd;
   background: transparent;
   font-size: 12px;
   font-weight: 800;
 }
-.shop-tab.active { color: #15252d; background: #f0f4f3; }
-.product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.shop-tab.active { color: #10262f; background: #f0f4f3; }
+/* 每页固定 2×2 四张，撑满剩余高度，和成就里程碑网格对齐。 */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.product-card { min-height: 0; }
 .product-card {
   padding: 10px;
   border: 1px solid rgb(255 255 255 / 9%);
   border-radius: 14px;
-  color: #eff4f5;
-  background: #1b323d;
+  color: #eaf4f6;
+  background: #1c3a44;
   text-align: left;
 }
 .product-card.top-tier {
-  border-color: rgb(158 217 233 / 24%);
-  background: linear-gradient(155deg, #243b45 0%, #1b323d 62%);
-  box-shadow: inset 0 0 0 1px rgb(158 217 233 / 8%);
+  border-color: rgb(126 220 214 / 24%);
+  background: linear-gradient(155deg, #22505a 0%, #1c3a44 62%);
+  box-shadow: inset 0 0 0 1px rgb(126 220 214 / 8%);
 }
 /* 金色只代表“使用中”；顶级卡片改用冷色描边，避免看起来像默认选中。 */
 .product-card.selected,
@@ -348,6 +372,7 @@ canvas { display: block; width: 100%; height: 100%; }
   box-shadow: 0 0 0 1px rgb(255 200 87 / 32%), inset 0 0 0 1px rgb(255 200 87 / 12%);
 }
 .skin-swatch {
+  position: relative;
   height: 72px;
   margin-bottom: 9px;
   border: 3px solid var(--edge);
@@ -443,6 +468,17 @@ canvas { display: block; width: 100%; height: 100%; }
 .product-meta .unlock-line { display: block; margin-top: 3px; color: #d7e4ea; font-size: 10px; line-height: 1.35; }
 .price { color: #ffc857 !important; font-weight: 800; white-space: nowrap; }
 .coin-grid { display: grid; gap: 8px; }
+/* 翻页提示：与成就页 milestone-guide 同款，固定在商品网格下方。 */
+.shop-guide {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  color: #9db8bd;
+  font-size: 11px;
+}
+.shop-guide span:first-child { color: #ffd979; }
 .coin-pack {
   display: flex;
   align-items: center;
@@ -451,7 +487,7 @@ canvas { display: block; width: 100%; height: 100%; }
   border: 1px solid rgb(255 255 255 / 9%);
   border-radius: 14px;
   color: white;
-  background: #1b323d;
+  background: #1c3a44;
 }
 .coin-pack span { color: #ffc857; font-weight: 900; }
 .coin-pack small { color: #91a6ae; }
@@ -724,31 +760,179 @@ canvas { display: block; width: 100%; height: 100%; }
   .shop-preview { height: 188px; }
 }
 
-/* 成就任务：按高度从低到高排列，达成未领的档位用金边提示。 */
-.achievement-tip { margin: 12px 0 0; color: #9fb8c2; font-size: 12px; }
-.achievement-list { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.achievement-row {
+/* 高度里程：与任务列表完全不同，顶部三列总览 + 2×2 徽章卡片 + 上下切段。 */
+#achievements-panel {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid transparent;
+  flex-direction: column;
+  overflow: hidden;
+}
+#achievements-panel .shop-header { flex: 0 0 auto; }
+.milestone-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+  flex: 0 0 auto;
+}
+.milestone-stat {
+  padding: 10px 6px;
+  border: 1px solid rgb(255 255 255 / 8%);
   border-radius: 14px;
-  background: #1d3a47;
+  background: #1c3a44;
+  text-align: center;
 }
-.achievement-row.ready { border-color: #ffc857; background: #244352; }
-.achievement-row.done { opacity: .62; }
-.achievement-row div { display: grid; gap: 4px; }
-.achievement-row strong { font-size: 14px; }
-.achievement-row span { color: #a9c6d6; font-size: 12px; }
-.achievement-row button {
-  min-width: 66px;
-  padding: 8px 10px;
-  border-radius: 9px;
-  color: #2a2006;
-  background: #ffc857;
+.milestone-stat span { display: block; color: #9db8bd; font-size: 10px; letter-spacing: .5px; }
+.milestone-stat strong { display: block; margin-top: 4px; color: #eaf4f6; font-size: 15px; }
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.milestone-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 14px 14px 16px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 18px;
+  color: #eaf4f6;
+  background: linear-gradient(155deg, #1c3a44, #142b34);
+  text-align: left;
+}
+.milestone-card.ready {
+  border-color: #7de0e8;
+  background: linear-gradient(155deg, #22505a, #1c3a44);
+  box-shadow: 0 0 0 1px rgb(125 224 232 / 18%);
+}
+.milestone-card.done { opacity: .72; }
+.milestone-card:disabled { cursor: default; }
+.milestone-card-head { display: flex; align-items: center; gap: 10px; width: 100%; }
+.milestone-badge {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 50%;
+  color: #9db8bd;
+  background: rgb(255 255 255 / 8%);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 900;
 }
-.achievement-row button:disabled { color: #9fb8c2; background: #36505c; }
+/* 金色＝已领取的收获，亮青＝可领取的操作态，灰青＝未解锁。 */
+.milestone-card.ready .milestone-badge {
+  border-color: #7de0e8;
+  color: #10262f;
+  background: #7de0e8;
+}
+.milestone-card.done .milestone-badge {
+  border-color: #ffc857;
+  color: #10262f;
+  background: #ffc857;
+}
+.milestone-card-text { display: grid; min-width: 0; gap: 4px; }
+.milestone-card strong { font-size: 14px; }
+.milestone-card .milestone-reward { color: #ffd77a; font-size: 12px; }
+/* 奖励实物图：塔吊/箱皮用真实素材缩略图，螺母用六边形图标，占据卡片中部空白。
+   卡片左上角已有层数徽章，故不再叠加背景层数水印，避免层数重复显示。 */
+.milestone-art-zone {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  padding: 10px 20px;
+  margin: 6px 0 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* 所有奖励图统一填满同样大小的方形展示框：尺寸一致、等比不变形（cover 只裁边缘留主体）。 */
+.milestone-art-zone img {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 8px;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 30%));
+}
+/* 箱皮与工坊 swatch 保持一致：整图拉伸填满方框（工坊用 background-size:72px 72px），
+   避免 cover 把箱子左右边缘的灯条裁掉，导致成就卡和工坊看到的不是同一个样子。 */
+.milestone-art-zone.skin img {
+  object-fit: fill;
+}
+/* 塔吊是 720×1280 的竖长图，塔臂集中在顶部。默认 cover 居中会把塔臂裁掉只剩塔身，
+   这里改为从顶部附近取景，让缩略图里能看清横向塔臂。 */
+.milestone-art-zone.crane img {
+  object-fit: cover;
+  object-position: center 6%;
+}
+.milestone-art-zone.nuts { align-content: center; gap: 5px; }
+.milestone-art-zone.nuts small {
+  color: #ffd77a;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .3px;
+}
+.milestone-nut {
+  position: relative;
+  display: block;
+  width: 58px;
+  height: 58px;
+  clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
+  background: linear-gradient(145deg, #fff0b8 0%, #ffc857 45%, #b87d16 100%);
+}
+.milestone-nut::before {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: #0d1c26;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+}
+.milestone-progress {
+  position: relative;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.milestone-progress i {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 5px;
+  border-radius: 999px;
+}
+.milestone-progress i:first-child { width: 100%; background: rgb(255 255 255 / 10%); }
+.milestone-progress-fill { background: #ffc857; }
+.milestone-card.ready .milestone-progress-fill { background: #7de0e8; }
+.milestone-card:not(.ready):not(.done) .milestone-progress-fill { background: #4a6b73; }
+.milestone-progress span {
+  display: block;
+  margin-top: 13px;
+  color: #9db8bd;
+  font-size: 10px;
+}
+.milestone-card .milestone-status { margin-top: 6px; color: #b8d0d6; font-size: 11px; }
+.milestone-card.ready .milestone-status { color: #b8f0f5; }
+.milestone-card.done .milestone-status { color: #ffd979; }
+.milestone-guide {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  flex: 0 0 auto;
+  color: #9db8bd;
+  font-size: 11px;
+}

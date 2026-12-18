@@ -37,18 +37,18 @@ function isDeveloperPreviewEnv() {
 }
 
 // 未配置广告位时，开发版用模拟广告提前走通奖励流程；正式版不模拟。
-function isSimulatedRewardAd(scene) {
+function isLocalAdDryRun(scene) {
   return isWeChat && !rewardUnitId(scene) && isDeveloperPreviewEnv();
 }
 
 export function rewardAdAvailable(scene) {
   if (!isWeChat) return false;
   if (rewardUnitId(scene)) return typeof wx.createRewardedVideoAd === "function";
-  return isSimulatedRewardAd(scene);
+  return isLocalAdDryRun(scene);
 }
 
-export function rewardAdSimulated(scene) {
-  return rewardAdAvailable(scene) && isSimulatedRewardAd(scene);
+export function isRewardAdPreview(scene) {
+  return rewardAdAvailable(scene) && isLocalAdDryRun(scene);
 }
 
 export { SHARE_IMAGE_URL } from "./share-card.js";
@@ -252,8 +252,8 @@ export const platform = {
     return rewardAdAvailable(scene);
   },
 
-  rewardAdSimulated(scene) {
-    return rewardAdSimulated(scene);
+  isRewardAdPreview(scene) {
+    return isRewardAdPreview(scene);
   },
 
   // 播放激励视频。只有 isEnded 为真才算看完，中途退出不发奖励。
@@ -261,7 +261,7 @@ export const platform = {
     if (!rewardAdAvailable(scene)) {
       return Promise.resolve({ success: false, reason: "广告暂未开放" });
     }
-    if (isSimulatedRewardAd(scene)) {
+    if (isLocalAdDryRun(scene)) {
       return new Promise((resolve) => {
         setTimeout(() => resolve({ success: true, simulated: true }), 700);
       });

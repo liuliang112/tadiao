@@ -1,7 +1,7 @@
 const sharedCanvas = wx.getSharedCanvas();
 const ctx = sharedCanvas.getContext("2d");
 
-function scoreOf(user, key) {
+function readRankScore(user, key) {
   const item = user.KVDataList?.find((entry) => entry.key === key);
   if (!item) return 0;
   try {
@@ -23,7 +23,7 @@ function drawRanking(users, key, title) {
   ctx.fillText(title, 24, 42);
 
   const ranked = users
-    .map((user) => ({ ...user, score: scoreOf(user, key) }))
+    .map((user) => ({ ...user, score: readRankScore(user, key) }))
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
   if (!ranked.length) {

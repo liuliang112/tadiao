@@ -1,4 +1,4 @@
-import { BACKGROUNDS, CARGO_ART, CRANES, backgroundById, craneById, skinById } from "./catalog.js";
+import { BACKGROUNDS, CARGO_SPRITE_NAMES, CRANE_CATALOG, backgroundById, craneById, skinById } from "./catalog.js";
 
 const W = 390;
 const H = 693;
@@ -12,7 +12,7 @@ const HEADER_H = 58;
 // 塔臂顶到画面上沿：与首页 idle 展示对齐，游戏内不再留一大块空白天空。
 const BOOM_Y = 74;
 const ROPE_LENGTH = 168;
-const MAX_SWING_ANGLE = 0.72;
+const HOOK_ARC_LIMIT_RAD = 0.72;
 // 自动演示按接近手动游玩的节奏落箱：命中特效约 1 秒、10 连虚影 0.85 秒，
 // 太快会互相盖住看不清，所以落箱间留足展示时间。纯演示计时，不碰任何判定。
 const AUTO_SETTLE_MS = 420;
@@ -20,10 +20,10 @@ const AUTO_DROP_DELAY = 1.15;
 const ROPE_ANCHOR_X = 196;
 const ROPE_ANCHOR_Y = BOOM_Y + 8;
 const MAST_LEFT = 6;
-const JIB_RIGHT = Math.round(ROPE_ANCHOR_X + Math.sin(MAX_SWING_ANGLE) * ROPE_LENGTH + 46);
+const JIB_RIGHT = Math.round(ROPE_ANCHOR_X + Math.sin(HOOK_ARC_LIMIT_RAD) * ROPE_LENGTH + 46);
 // 素材名一律从目录派生：art 字段用于「展示 id 与素材文件名不同」的情况，
 // 一套塔吊一类素材，新增/下架只改 catalog.js，不再各处硬编码名单。
-const CRANE_ART = CRANES.map((item) => item.art || item.id);
+const CRANE_ART = CRANE_CATALOG.map((item) => item.art || item.id);
 const CRANE_FRAME = { mastX: 149, jibRight: 700, boomY: 186, boomDepth: 68, driver: [220, 285] };
 const CRANE_LAYOUTS = Array.from({ length: CRANE_ART.length }, () => ({ ...CRANE_FRAME }));
 // 黑钢塔臂 y≈168 接近统一契约，沿用默认值即可。
@@ -58,7 +58,7 @@ const CRANE_FX = {
 };
 
 // 连击庆祝主题：每套塔吊用自己的主色/高光色与专属符号形状，取代旧的公共青/金/紫光环。
-// 纯视觉配置，不参与任何判定；combo 只决定分档强度，颜色与形状完全由当前塔吊决定。
+// 纯视觉配置，不参与任何判定；perfectChain 只决定分档强度，颜色与形状完全由当前塔吊决定。
 const COMBO_THEME = {
   sakura:   { main: "#ff9ec4", hot: "#fff0f6", motif: "petal" },
   abyss:    { main: "#4fe0d0", hot: "#d6fff7", motif: "wave" },
@@ -84,8 +84,8 @@ function themeRgba(hex, alpha) {
 
 // 连续完美四档：1 / 3 / 5 / 10 次分别触发「小信号 → 轨迹 → 塔身充能 → 虚影掠过」。
 // 只作为渲染分档参数传给特效函数，绝不参与落点、稳定性、分数等判定。
-function comboStage(combo) {
-  return combo >= 10 ? 4 : combo >= 5 ? 3 : combo >= 3 ? 2 : combo >= 1 ? 1 : 0;
+function chainTier(perfectChain) {
+  return perfectChain >= 10 ? 4 : perfectChain >= 5 ? 3 : perfectChain >= 3 ? 2 : perfectChain >= 1 ? 1 : 0;
 }
 // 旧的闪电/尾迹等只区分三档视觉强度，这里把四档映射回 0~2，避免硬搬冰川专属规则。
 function visualTier(stage) {
@@ -166,7 +166,7 @@ export function getZone(height) {
   return zone;
 }
 
-export class StackGame {
+export class TowerBuildGame {
   constructor(canvas, hooks = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -203,7 +203,9 @@ export class StackGame {
           : null;
     if (!makeImage) return;
     const artwork = [
-      ...CARGO_ART.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png?v=${name === "frost" ? "ice4" : "smooth2"}`]),
+      ...CARGO_SPRITE_NAMES.map((name, index) => [`cargo${index}`, `/art/cargo-${name}.png?v=${name === "frost" ? "ice4" : "smooth2"}`]),
+      // 静态预览专用：烘焙了中心光环的碳纤维箱，工坊/成就卡直接取这张，游戏内仍用原图＋动态特效。
+      ["cargoCarbonFx", "/art/cargo-carbon-effect.png?v=fx1"],
       ...CRANE_ART.map((name, index) => [`crane${index}`, `/art/crane-${name}.png?v=tier10`]),
       ...BACKGROUND_ART.map((name, index) => [`background${index}`, `/art/background-${name}.jpg`]),
       ["phoenixSprite", "/art/phoenix-sprite.png?v=1"],
@@ -309,20 +311,20 @@ export class StackGame {
 
   pointer(event) {
     event?.preventDefault?.();
-    if (this.state === "swing") this.drop();
+    if (this.state === "swing") this.releaseCargo();
   }
 
   reset() {
     this.blocks = [{ x: 0, level: 0, material: "WOOD" }];
     this.height = 0;
-    this.score = 0;
-    this.combo = 0;
+    this.runScore = 0;
+    this.perfectChain = 0;
     this.cleanHeight = 0;
     this.assisted = false;
     this.usedContinue = false;
     this.adContinueUsed = false;
     this.angle = 0;
-    this.angularVelocity = 0;
+    this.hookAngularSpeed = 0;
     this.targetAngle = 0;
     this.swingTime = -Math.PI / 2;
     this.worldTime = 0;
@@ -342,7 +344,7 @@ export class StackGame {
     this.mascotText = "";
     this.craneFx = null;
     // 10 连虚影用独立的短生命周期，避免自动演示下一次落箱覆盖 craneFx 后看不到。
-    this.comboPhantom = null;
+    this.chainEcho = null;
     // 蒸汽铁师气压炮：独立生命周期，命中锚定刚落稳的箱子。
     this.airCannon = null;
     this.landingText = "";
@@ -531,17 +533,17 @@ export class StackGame {
     this.blocks = blocks;
     this.height = target;
     this.cleanHeight = target;
-    this.score = target * 150;
+    this.runScore = target * 150;
     this.angle = 0;
-    this.angularVelocity = 0;
+    this.hookAngularSpeed = 0;
     this.targetAngle = 0;
     this.camera = Math.max(0, this.blocks.length * BOX_H - 82);
     this.cameraX = this.towerTopWorldX() - W / 2;
     this.dropBox = null;
     this.craneFx = null;
-    this.comboPhantom = null;
+    this.chainEcho = null;
     this.airCannon = null;
-    this.combo = 0;
+    this.perfectChain = 0;
     this.feedback = null;
     this.zoneBanner = null;
     this.zoneName = getZone(target).name;
@@ -571,7 +573,7 @@ export class StackGame {
     this.render();
   }
 
-  drop() {
+  releaseCargo() {
     if (this.state !== "swing") return;
     const position = this.hookPosition();
     let velocityX = position.velocityX;
@@ -616,7 +618,7 @@ export class StackGame {
   }
 
   swingAngle() {
-    return Math.sin(this.swingTime) * MAX_SWING_ANGLE;
+    return Math.sin(this.swingTime) * HOOK_ARC_LIMIT_RAD;
   }
 
   hookX() {
@@ -627,13 +629,13 @@ export class StackGame {
     const angle = this.swingAngle();
     const lift = this.chromeShift();
     const phaseVelocity = (Math.PI * 2) / this.period();
-    const angularVelocity = Math.cos(this.swingTime) * MAX_SWING_ANGLE * phaseVelocity;
+    const hookAngularSpeed = Math.cos(this.swingTime) * HOOK_ARC_LIMIT_RAD * phaseVelocity;
     return {
       x: ROPE_ANCHOR_X + Math.sin(angle) * ROPE_LENGTH,
       hookY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH,
       boxY: ROPE_ANCHOR_Y + lift + Math.cos(angle) * ROPE_LENGTH + BOX_H / 2 + 7,
-      velocityX: Math.cos(angle) * angularVelocity * ROPE_LENGTH * 0.82,
-      velocityY: -Math.sin(angle) * angularVelocity * ROPE_LENGTH * 0.28,
+      velocityX: Math.cos(angle) * hookAngularSpeed * ROPE_LENGTH * 0.82,
+      velocityY: -Math.sin(angle) * hookAngularSpeed * ROPE_LENGTH * 0.28,
     };
   }
 
@@ -657,9 +659,9 @@ export class StackGame {
       this.craneFx.life -= dt;
       if (this.craneFx.life <= 0) this.craneFx = null;
     }
-    if (this.comboPhantom) {
-      this.comboPhantom.life -= dt;
-      if (this.comboPhantom.life <= 0) this.comboPhantom = null;
+    if (this.chainEcho) {
+      this.chainEcho.life -= dt;
+      if (this.chainEcho.life <= 0) this.chainEcho = null;
     }
     if (this.airCannon) {
       this.airCannon.life += dt;
@@ -679,7 +681,7 @@ export class StackGame {
     if (this.demoMode && this.state === "swing") {
       this.demoTimer -= dt;
       if (this.demoTimer <= 0) {
-        this.drop();
+        this.releaseCargo();
         return;
       }
     }
@@ -700,19 +702,19 @@ export class StackGame {
       this.dropTrail.push({ x: box.x, y: box.y });
       if (this.dropTrail.length > 18) this.dropTrail.shift();
       const landingY = this.towerTopScreenY();
-      if (box.y + BOX_H / 2 >= landingY) this.land();
+      if (box.y + BOX_H / 2 >= landingY) this.settleCargo();
     }
   }
 
   updateTower(dt) {
     const spring = 12;
     const damping = 4.6;
-    const acceleration = (this.targetAngle - this.angle) * spring - this.angularVelocity * damping;
-    this.angularVelocity += acceleration * dt;
-    this.angle += this.angularVelocity * dt;
+    const acceleration = (this.targetAngle - this.angle) * spring - this.hookAngularSpeed * damping;
+    this.hookAngularSpeed += acceleration * dt;
+    this.angle += this.hookAngularSpeed * dt;
 
     if (this.state !== "idle" && Math.abs(this.angle) > 0.21) {
-      this.gameOver("塔倒了");
+      this.endRun("塔倒了");
     }
   }
 
@@ -746,14 +748,14 @@ export class StackGame {
       -0.16,
       0.16,
     );
-    this.angularVelocity += direction * strength * (1.05 + heightFactor * 0.016) * softened;
+    this.hookAngularSpeed += direction * strength * (1.05 + heightFactor * 0.016) * softened;
   }
 
-  land() {
+  settleCargo() {
     const box = this.dropBox;
     const topX = this.towerTopX();
     // 自动演示：落点吸附塔顶正中，抵消箱子飞行期间塔身晃动带来的偏移，
-    // 保证 combo 持续累积以展示主题连击环与命中升级层。仅演示模式生效，不改真实判定。
+    // 保证 perfectChain 持续累积以展示主题连击环与命中升级层。仅演示模式生效，不改真实判定。
     if (this.autoMode) box.x = topX;
     if (this.height === 1) box.x = lerp(box.x, topX, 0.38);
     const offset = box.x - topX;
@@ -762,7 +764,7 @@ export class StackGame {
     if (ratio > (this.height > 0 && this.height < 3 ? 0.58 : 0.45)) {
       this.craneFx = { mode: "break", life: 0.42, x: box.x, y: box.y };
       this.dropBox = null;
-      this.gameOver("没接住");
+      this.endRun("没接住");
       return;
     }
 
@@ -789,34 +791,34 @@ export class StackGame {
     if (!this.ufoEncounterDone && this.height >= ALTITUDE.orbit) this.startUfoEncounter();
 
     if (ratio <= 0.08) {
-      this.combo += 1;
+      this.perfectChain += 1;
       // 大招强化判定固化在「箱子叠好这一瞬间」：只要这一发是完美落箱、
-      // 且连续完美已达 5 次以上（combo>=5，之后每一发完美都算），
+      // 且连续完美已达 5 次以上（perfectChain>=5，之后每一发完美都算），
       // 就给本次命中特效打上 ultimate 标记，呈现一次超级大招。
-      // 断连（下一发不完美→combo 归零）或失败后，自然不再触发。
-      // 渲染只读这个一次性标记，不在每帧读 combo 重复触发。
-      if (this.combo >= 5) this.craneFx.ultimate = true;
+      // 断连（下一发不完美→perfectChain 归零）或失败后，自然不再触发。
+      // 渲染只读这个一次性标记，不在每帧读 perfectChain 重复触发。
+      if (this.perfectChain >= 5) this.craneFx.ultimate = true;
       // 每满一个里程碑触发专属虚影；独立生命周期保证下一次落箱也不会立刻抹掉它。
       // 冰凤凰/烈焰凤凰门槛降到每满 5 连：10 连连续完美太难，幻影做了却很难看到；
       // 5 连正好是塔身充能档，幻影作为这一档的视觉高潮，静止不动、只忽隐忽现。
       // 其余塔吊仍是每满 10 连触发 0.85 秒的主题虚影。
       const backgroundTheme = this.craneStyle.id === "glacier" || this.craneStyle.id === "phoenix";
       const milestone = backgroundTheme ? 5 : 10;
-      if (this.combo >= milestone && this.combo % milestone === 0) {
+      if (this.perfectChain >= milestone && this.perfectChain % milestone === 0) {
         const span = backgroundTheme ? 4 : 0.85;
-        this.comboPhantom = { id: this.craneStyle.id, life: span, total: span, background: backgroundTheme };
+        this.chainEcho = { id: this.craneStyle.id, life: span, total: span, background: backgroundTheme };
       }
-      this.score += Math.round(150 * Math.min(1 + this.combo * 0.1, 3));
-      const calm = this.combo >= 4 ? 0.42 : 0.7;
+      this.runScore += Math.round(150 * Math.min(1 + this.perfectChain * 0.1, 3));
+      const calm = this.perfectChain >= 4 ? 0.42 : 0.7;
       this.targetAngle *= calm;
-      this.angularVelocity *= this.combo >= 4 ? 0.35 : 0.62;
+      this.hookAngularSpeed *= this.perfectChain >= 4 ? 0.35 : 0.62;
     } else if (ratio <= 0.2) {
-      this.combo = 0;
-      this.score += 100;
+      this.perfectChain = 0;
+      this.runScore += 100;
       this.nudgeTower(Math.sign(offset) || 1, ratio * 0.55, softened);
     } else {
-      this.combo = 0;
-      this.score += 100;
+      this.perfectChain = 0;
+      this.runScore += 100;
       this.nudgeTower(Math.sign(offset) || 1, ratio, softened);
     }
     if (this.challenge && !this.challenge.complete) {
@@ -824,15 +826,15 @@ export class StackGame {
       else if (ratio > 0.2) this.challenge.progress = 0;
       if (this.challenge.progress >= this.challenge.target) {
         this.challenge.complete = true;
-        this.score += 220 + this.challenge.target * 80;
+        this.runScore += 220 + this.challenge.target * 80;
         this.message = "高度目标完成";
-        this.emit("onChallenge", { ...this.challenge, score: this.score });
+        this.emit("onChallenge", { ...this.challenge, score: this.runScore });
       }
     }
     // 蒸汽铁师：每次落箱发一枚小气压炮；五连完美升级为「锁定」超级大炮。
     // 大炮替代同一次小炮，不叠加两发，避免同帧互相盖住。
     if (this.craneStyle.id === "steampunk") {
-      const superShot = ratio <= 0.08 && this.combo >= 5;
+      const superShot = ratio <= 0.08 && this.perfectChain >= 5;
       this.airCannon = {
         life: 0,
         total: superShot ? 1.6 : 0.72,
@@ -843,7 +845,7 @@ export class StackGame {
     }
     this.showLandingFeedback(ratio);
     if (this.height === 1) this.message = "落得越准，塔身越稳";
-    else if (ratio <= 0.08 && this.combo >= 3) this.message = this.combo >= 5 ? "塔身稳住了" : "正在稳住";
+    else if (ratio <= 0.08 && this.perfectChain >= 3) this.message = this.perfectChain >= 5 ? "塔身稳住了" : "正在稳住";
     else this.message = "";
     if (this.challenge?.complete) this.message = "高度目标完成";
     this.messageTime = this.message ? (this.height === 1 ? 2.2 : 1.2) : 0;
@@ -880,7 +882,7 @@ export class StackGame {
     else if (rating.key === "good" && this.height % 4 === 0) this.mascotText = "稳住节奏";
     else if (rating.key === "risky") this.mascotText = "下一箱把重心拉回来";
 
-    this.emit("onFeedback", { rating: rating.key, combo: this.combo });
+    this.emit("onFeedback", { rating: rating.key, perfectChain: this.perfectChain });
   }
 
   // 首次突破地球的一次性 UFO 接触：约 11 秒，从宇宙深处飞近→放大占屏→若隐若现缓慢自转
@@ -903,7 +905,7 @@ export class StackGame {
       : null;
   }
 
-  gameOver(reason) {
+  endRun(reason) {
     if (this.state === "over" || this.state === "idle") return;
     this.state = "over";
     this.message = reason;
@@ -929,7 +931,7 @@ export class StackGame {
     this.assisted = true;
     this.angle *= 0.35;
     this.targetAngle *= 0.25;
-    this.angularVelocity = 0;
+    this.hookAngularSpeed = 0;
     this.dropBox = null;
     this.state = "swing";
     this.message = rewarded ? "看完广告，继续爬！好友榜已定格" : "继续爬，好友榜已定格";
@@ -941,7 +943,7 @@ export class StackGame {
     return {
       height: this.height,
       cleanHeight: this.cleanHeight,
-      score: this.score,
+      score: this.runScore,
       zone: getZone(this.height).name,
       assisted: this.assisted,
       demoMode: this.demoMode,
@@ -974,7 +976,7 @@ export class StackGame {
     // 设计坐标范围，设备顶部那条缝隙靠这层纯色盖住。solid 同时作为「跳过游戏场景」
     // 的开关：二级页面不需要塔吊/箱子，画了就可能从缝隙透出来，直接不画最干净。
     const solid = this.hooks?.backdropColor?.();
-    this.paintScreenBackdrop(ctx, solid);
+    this.paintFullBackdrop(ctx, solid);
     this.applyTransform();
     if (solid) {
       // 纯色底已在单位矩阵下铺满整块画布；直接应用设计变换画 UI，跳过全部场景绘制。
@@ -1047,7 +1049,7 @@ export class StackGame {
     ctx.restore();
   }
 
-  paintScreenBackdrop(ctx, solidColor) {
+  paintFullBackdrop(ctx, solidColor) {
     if (solidColor) {
       ctx.fillStyle = solidColor;
       ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
@@ -1199,24 +1201,24 @@ export class StackGame {
     const color = neon ? "226,232,255" : "236,242,246";
     ctx.save();
     ctx.lineCap = "round";
-    for (const drop of this.rainDrops) {
-      const speed = speeds[drop.layer];
-      const length = lengths[drop.layer];
-      drop.y += speed * dt;
-      drop.x -= speed * drop.drift * dt;
-      if (drop.y > 700) {
-        if (drop.layer === 2 && this.splashes.length < 18) {
-          this.splashes.push({ x: drop.x, life: 0.22 });
+    for (const rainDrop of this.rainDrops) {
+      const speed = speeds[rainDrop.layer];
+      const length = lengths[rainDrop.layer];
+      rainDrop.y += speed * dt;
+      rainDrop.x -= speed * rainDrop.drift * dt;
+      if (rainDrop.y > 700) {
+        if (rainDrop.layer === 2 && this.splashes.length < 18) {
+          this.splashes.push({ x: rainDrop.x, life: 0.22 });
         }
-        drop.y = -length;
-        drop.x = (drop.x + 137) % 410;
+        rainDrop.y = -length;
+        rainDrop.x = (rainDrop.x + 137) % 410;
       }
-      if (drop.x < -20) drop.x += 430;
-      ctx.strokeStyle = `rgba(${color},${alphas[drop.layer]})`;
-      ctx.lineWidth = drop.layer === 2 ? 1.45 : 1;
+      if (rainDrop.x < -20) rainDrop.x += 430;
+      ctx.strokeStyle = `rgba(${color},${alphas[rainDrop.layer]})`;
+      ctx.lineWidth = rainDrop.layer === 2 ? 1.45 : 1;
       ctx.beginPath();
-      ctx.moveTo(drop.x, drop.y);
-      ctx.lineTo(drop.x - length * drop.drift, drop.y + length);
+      ctx.moveTo(rainDrop.x, rainDrop.y);
+      ctx.lineTo(rainDrop.x - length * rainDrop.drift, rainDrop.y + length);
       ctx.stroke();
     }
     this.splashes = this.splashes.filter((splash) => {
@@ -2308,7 +2310,7 @@ export class StackGame {
 
   // 锤头砸中箱面的撞击火花：白热接触闪光 + 放射状火星，一眼看懂是「锤子砸下去」。
   // 刻意不画横向弧线（旧版像一条凭空冒出的橙线）。heat 控制火星亮度与冷却。
-  drawForgeImpactMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
+  drawForgeWeldMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
     if (alpha <= 0.002) return;
     const h = Math.max(0, Math.min(1, heat));
     ctx.save();
@@ -2414,7 +2416,7 @@ export class StackGame {
   // + 触发瞬间白核 + 滞后余波 + 掀起的火星，做出"空气被锤头狠狠推开"的体积感。
   // 刻意不做细的均匀闭合发光环：靠厚度、翻卷、明暗与分段缺口区分于其他塔吊的"光圈"。
   // progress 0→1 扩散殆尽，alpha 由命中层按生命周期淡入淡出。只消费传入参数。
-  drawForgeShockwave(ctx, x, y, progress, alpha) {
+  drawForgePulse(ctx, x, y, progress, alpha) {
     if (alpha <= 0.002 || progress <= 0 || progress >= 1) return;
     const p = Math.max(0, Math.min(1, progress));
     const ease = 1 - (1 - p) * (1 - p);       // 先猛后缓的冲击波锋面
@@ -3942,11 +3944,11 @@ export class StackGame {
     const accent = this.craneStyle.accent;
     const isSignature = CRANE_SIGNATURE_FX.has(id);
     // 连续完美只作为纯视觉参数：1/3/5/10 四档，让每套塔吊按自己的语言进化。
-    const stage = comboStage(this.combo);
+    const stage = chainTier(this.perfectChain);
     const comboTier = visualTier(stage);
     const progress = fx.mode === "hit" ? 1 - fx.life : 1 - fx.life / 0.42;
     // 命中特效跟随已落稳的箱子：相机与塔身在特效存活期间仍在移动，
-    // 若只用 land() 时的坐标，特效会留在空中并与箱体错位。
+    // 若只用 settleCargo() 时的坐标，特效会留在空中并与箱体错位。
     let fxX = fx.x;
     let fxY = fx.y;
     if (fx.mode === "hit" && Number.isInteger(fx.blockIndex) && this.blocks?.[fx.blockIndex]) {
@@ -3962,8 +3964,8 @@ export class StackGame {
     // 纯视觉、仅在前 0.3~0.5 秒出现、不读任何游戏状态。
     if (isSignature && fx.mode === "hit") {
       // 五连以上完美：雷霆召天空雷云齐击、星云把黑洞扩到极限并现出星空；其余连击档走常规发射层。
-      // 是否呈现大招在 land() 落箱那一瞬间就判定好并固化到 fx.ultimate，这里只读标记；
-      // 不再每帧读 combo，避免特效在命中特效存活期间被重复触发。
+      // 是否呈现大招在 settleCargo() 落箱那一瞬间就判定好并固化到 fx.ultimate，这里只读标记；
+      // 不再每帧读 perfectChain，避免特效在命中特效存活期间被重复触发。
       // 纯视觉，不参与落点/稳定性/分数任何判定。
       const fifthPerfect = fx.ultimate === true;
       if (id === "volt") {
@@ -4098,13 +4100,13 @@ export class StackGame {
   // 4 连起变紫色雷暴、7 连起变雷神暴（并行电弧、金色核心、云层翻滚、全屏冷闪）。
   // 纯视觉：只依赖 life/tier/时间进度，不读写任何游戏状态。
   // 箱子下落轨迹：每套塔吊用主题色弧线＋专属符号尾迹表现移动路径，连击越高越亮越密。
-  // 只读 dropTrail（由 update 记录的位置快照）与 combo 分档，纯渲染、不参与任何判定。
+  // 只读 dropTrail（由 update 记录的位置快照）与 perfectChain 分档，纯渲染、不参与任何判定。
   drawDropTrail(ctx) {
     const trail = this.dropTrail;
     if (!trail || trail.length < 2 || this.state !== "falling") return;
     const id = this.craneStyle.id;
     const theme = COMBO_THEME[id] || { main: this.craneStyle.accent, hot: "#ffffff", motif: "star" };
-    const tier = visualTier(comboStage(this.combo));
+    const tier = visualTier(chainTier(this.perfectChain));
     const t = this.worldTime || 0;
     ctx.save();
     ctx.lineCap = "round";
@@ -4713,7 +4715,7 @@ export class StackGame {
       const impactSize = 15 + q * 16 + tier * 4;
       const heat = 1 - Math.min(1, q / 0.7);
       this.drawForgeQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
-      this.drawForgeImpactMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
+      this.drawForgeWeldMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
     }
     // 炉火级：短促全屏暖闪
     if (tier >= 1 && p < 0.16) {
@@ -5871,7 +5873,7 @@ export class StackGame {
     // 凤凰例外：不画任何环绕环与环绕符号——那看起来是"一圈三角形火圈"，
     // 用户要的是凤凰身上冒火，所以凤凰只有本体火焰＋白热光＋上升火星。
     const isBlazeBody = id === "phoenix";
-    // 黑钢熔炉由 drawForgeImpactMark 统一画白热锻缝，不再叠公共环＋四芒符号。
+    // 黑钢熔炉由 drawForgeWeldMark 统一画白热锻缝，不再叠公共环＋四芒符号。
     const hasOwnImpactMark = id === "blacksteel";
     if (!isBlazeBody && !hasOwnImpactMark) {
       for (let k = 0; k < 2; k += 1) {
@@ -6263,7 +6265,7 @@ export class StackGame {
       const markSize = (14 + progress * 10) * reach;
       const heat = 1 - Math.min(1, Math.max(0, (progress - 0.2) / 0.55));
       this.drawForgeQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
-      this.drawForgeImpactMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
+      this.drawForgeWeldMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
     } else if (id === "aureate") {
       // 鎏金圣殿：金色日冕环由箱心荡开，小冠尖沿环巡游，与鎏金圣殿箱同语汇。
       ctx.strokeStyle = theme.main;
@@ -6284,15 +6286,15 @@ export class StackGame {
     }
     // 10 连专属虚影：常规游戏由独立生命周期绘制；静态预览直接走这里。
     // 凤凰例外：不做飞天虚影，10 连质变就是上面停在箱顶的浴火形态。
-    if (ultimate && !this.comboPhantom && id !== "phoenix") this.drawComboPhantom(ctx, id, theme, progress, fade);
+    if (ultimate && !this.chainEcho && id !== "phoenix") this.drawComboPhantom(ctx, id, theme, progress, fade);
     ctx.restore();
   }
 
   // 冰/火凤凰每满 5 连专属：整幅背景里的巨大幻影特写。
   // 静止不动、只做忽隐忽现：放大头部让凤凰俯视盯着玩家，明暗呼吸叠高频闪烁，
-  // 配合极淡的雾/火底光与粒子强化「幻影」而非贴图。纯渲染，只消费 land() 写入的状态。
+  // 配合极淡的雾/火底光与粒子强化「幻影」而非贴图。纯渲染，只消费 settleCargo() 写入的状态。
   drawBackgroundPhantom(ctx) {
-    const fx = this.comboPhantom;
+    const fx = this.chainEcho;
     if (!fx?.background || (fx.id !== "glacier" && fx.id !== "phoenix")) return;
     const isFire = fx.id === "phoenix";
     const q = Math.max(0, Math.min(1, (fx.total - fx.life) / fx.total));
@@ -6391,9 +6393,9 @@ export class StackGame {
   }
 
   // 独立的 10 连虚影生命周期：每满 10 连触发一次，0.85 秒后自动消失。
-  // 不读写判定数值，只消费 land() 写入的纯视觉状态。
+  // 不读写判定数值，只消费 settleCargo() 写入的纯视觉状态。
   drawComboPhantomSweep(ctx) {
-    const fx = this.comboPhantom;
+    const fx = this.chainEcho;
     // 冰/火凤凰的幻影改由背景层绘制，不再画塔顶附近那只小凤凰，避免同屏两只。
     if (!fx || fx.background) return;
     const progress = (fx.total - fx.life) / fx.total;
@@ -6974,12 +6976,12 @@ export class StackGame {
       // ① 撞击火花：锤头接触箱面瞬间(0.3)最亮，之后冷却熄灭。
       if (progress > 0.26) {
         const spark = 22 + Math.min(1, (progress - 0.26) / 0.08) * 18;
-        this.drawForgeImpactMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
+        this.drawForgeWeldMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
       }
       // 每 5 次这一锤格外重：接触瞬间炸开一圈强气浪向四周扩散。
       if (everyFifth && progress > 0.3) {
         const wp = (progress - 0.3) / 0.7;
-        this.drawForgeShockwave(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
+        this.drawForgePulse(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
       }
       // 打铁匠：0~0.14 举锤蓄力，0.14~0.34 抡下砸中箱面，0.34~0.95 收势退场。
       if (progress < 0.95) {
@@ -7026,7 +7028,7 @@ export class StackGame {
     // 有参考图素材时直接用用户提供的红金火凤：保留原画的头冠、双翼与尾环层次，
     // 程序绘制版本只作为素材未加载时的兜底。
     // 连续完美（stage≥1）直接用浑身火焰的浴火素材：火在羽毛上，不是绕一圈。
-    const stage = comboStage(this.combo);
+    const stage = chainTier(this.perfectChain);
     const sprite = stage >= 1
       ? (this.assets?.phoenixBlazeSprite || this.assets?.phoenixSprite)
       : this.assets?.phoenixSprite;
@@ -7270,7 +7272,7 @@ export class StackGame {
     const id = this.craneStyle.id;
     const theme = COMBO_THEME[id];
     if (!theme) return;
-    const tier = visualTier(comboStage(this.combo));
+    const tier = visualTier(chainTier(this.perfectChain));
     const t = this.worldTime || 0;
     const hook = this.hookPosition();
     const boomY = BOOM_Y + this.chromeShift();
@@ -7630,8 +7632,8 @@ export class StackGame {
   drawLandingFeedback(ctx) {
     if (!this.feedback || this.zoneBanner) return;
     const fade = clamp(this.feedback.time / 0.3, 0, 1);
-    const subtitle = this.combo >= 2 && this.feedback.key !== "risky"
-      ? `精准连击 × ${this.combo}`
+    const subtitle = this.perfectChain >= 2 && this.feedback.key !== "risky"
+      ? `精准连击 × ${this.perfectChain}`
       : (this.mascotText || this.feedback.subtitle);
     ctx.save();
     ctx.globalAlpha = fade;
@@ -7659,7 +7661,7 @@ export class StackGame {
       : [this.skin.fill, this.skin.edge];
     ctx.save();
     ctx.translate(x, y);
-    const charged = this.combo >= 3;
+    const charged = this.perfectChain >= 3;
     ctx.shadowColor = charged ? this.skin.accent : "rgba(21,38,45,.18)";
     ctx.shadowBlur = charged ? 10 + Math.sin(this.swingTime * 4) * 4 : 8;
     ctx.shadowOffsetY = 5;

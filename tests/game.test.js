@@ -3,18 +3,18 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { SCENES, StackGame } from "../src/game.js";
-import { CRANES, skinById, craneById, backgroundById } from "../src/catalog.js";
+import { SCENES, TowerBuildGame } from "../src/game.js";
+import { CRANE_CATALOG, skinById, craneById, backgroundById } from "../src/catalog.js";
 
 test("the capsule top gap shares the sky gradient instead of a flat dark block", () => {
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  assert.match(source, /paintScreenBackdrop\(ctx, solidColor\)[\s\S]*?const viewTopPx = \(this\.viewOffsetY \|\| 0\) \* dpr/);
+  assert.match(source, /paintFullBackdrop\(ctx, solidColor\)[\s\S]*?const viewTopPx = \(this\.viewOffsetY \|\| 0\) \* dpr/);
   assert.match(source, /ctx\.createLinearGradient\(0, viewTopPx, 0, this\.canvas\.height\)/);
   assert.doesNotMatch(source, /ctx\.fillStyle = this\.backgroundStyle\?\.top \|\| "#8ec8ee";\n\s*ctx\.fillRect\(0, 0, this\.canvas\.width, this\.canvas\.height\);/);
 });
 
 test("opaque sub-pages paint a solid backdrop so the clipped capsule gap cannot leak the home scene", () => {
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   const calls = [];
   const ctx = {
     fillRect: (...args) => calls.push({ style: ctx.fillStyle, rect: args }),
@@ -28,19 +28,19 @@ test("opaque sub-pages paint a solid backdrop so the clipped capsule gap cannot 
     viewOffsetY: 0,
     viewScale: 1,
   });
-  game.paintScreenBackdrop(ctx, "#14262f");
+  game.paintFullBackdrop(ctx, "#14262f");
   assert.deepEqual(calls, [{ style: "#14262f", rect: [0, 0, 780, 1386] }]);
 
   // 不传纯色时仍走原来的渐变/背景图逻辑，不影响首页与游戏内画面。
   calls.length = 0;
   ctx.createLinearGradient = () => ({ addColorStop: () => {} });
-  game.paintScreenBackdrop(ctx);
+  game.paintFullBackdrop(ctx);
   assert.ok(calls.length > 0, "normal backdrop must still paint");
 });
 
 test("opaque screens skip the whole game scene so no crane can leak through the capsule gap", () => {
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  const render = source.slice(source.indexOf("render() {"), source.indexOf("paintScreenBackdrop(ctx, solidColor)"));
+  const render = source.slice(source.indexOf("render() {"), source.indexOf("paintFullBackdrop(ctx, solidColor)"));
   // solid 分支必须在画塔吊/天空之前 return，且把 onPaint 绘制夹在应用变换之后。
   assert.match(render, /const solid = this\.hooks\?\.backdropColor\?\.\(\);/);
   const at = render.indexOf("if (solid) {");
@@ -54,7 +54,7 @@ test("opaque screens skip the whole game scene so no crane can leak through the 
 
 test("a watched ad grants one extra continue after the free one", () => {
   let continues = 0;
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   Object.assign(game, {
     state: "over",
     usedContinue: false,
@@ -62,7 +62,7 @@ test("a watched ad grants one extra continue after the free one", () => {
     assisted: false,
     angle: 0.16,
     targetAngle: 0.12,
-    angularVelocity: 0.7,
+    hookAngularSpeed: 0.7,
     dropBox: { x: 1 },
     height: 9,
     cleanHeight: 9,
@@ -89,14 +89,14 @@ test("a watched ad grants one extra continue after the free one", () => {
 
 test("a failed run can continue exactly once", () => {
   let continues = 0;
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   Object.assign(game, {
     state: "over",
     usedContinue: false,
     assisted: false,
     angle: 0.16,
     targetAngle: 0.12,
-    angularVelocity: 0.7,
+    hookAngularSpeed: 0.7,
     dropBox: { x: 1 },
     height: 9,
     cleanHeight: 9,
@@ -134,8 +134,8 @@ test("three-layer signature fx render on every crane without touching game state
     "steampunk", "phoenix", "nano",
   ];
   for (const id of ids) {
-    const style = CRANES.find((item) => item.id === id);
-    const game = Object.create(StackGame.prototype);
+    const style = CRANE_CATALOG.find((item) => item.id === id);
+    const game = Object.create(TowerBuildGame.prototype);
     Object.assign(game, {
       craneStyle: { ...style, fill: style.fill, edge: style.edge },
       worldTime: 1.3,
@@ -171,7 +171,7 @@ test("tower-top launch fx stay in the render layer only", () => {
     assert.ok(start >= 0, `${name} exists`);
     const body = source.slice(start, source.indexOf("\n  }\n", start));
     // 发射特效只读 life 派生的 t/p，不读写任何游戏状态字段。
-    assert.doesNotMatch(body, /this\.(blocks|height|stability|score|angle|dropBox|combo|state)/);
+    assert.doesNotMatch(body, /this\.(blocks|height|stability|score|angle|dropBox|perfectChain|state)/);
     assert.match(body, /if \(t > 0\.\d+\) return/);
   }
   // 星云能量射线必须始终是一条直线；强化靠加粗 + 逐级变暗到近黑 + 空间涟漪，不分股、不画螺旋弧线。
@@ -231,7 +231,7 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.match(mark, /侧脸 profile/); // 侧脸朝右（对着箱子），不是正脸朝用户
   assert.match(mark, /腮红/); // 圆润可爱
   // 加强重定义：每 5 次锤击砸出一圈强气浪向四周扩散，柔边环带/翻卷气流/滞后余波，不读游戏状态。
-  assert.match(mark, /drawForgeShockwave/);
+  assert.match(mark, /drawForgePulse/);
   assert.match(mark, /向四周扩散/);
   assert.match(mark, /翻卷气流/);
   assert.match(mark, /滞后余波/);
@@ -239,7 +239,7 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.doesNotMatch(mark, /drawForgeHammer/); // 抽象锤影已删除
   assert.doesNotMatch(mark, /drawComboMotif/);
   // 纯视觉约束：三个新方法只消费传入参数，绝不读写判定状态。
-  assert.doesNotMatch(mark, /this\.(blocks|height|score|combo|angle|state|craneFx)\b/);
+  assert.doesNotMatch(mark, /this\.(blocks|height|score|perfectChain|angle|state|craneFx)\b/);
   // 吊臂公共 spark 流光对黑钢关闭；专属分支只留暗红熔渣。
   const flair = between("  drawCraneFlair(ctx) {", "  drawCrane(ctx) {");
   assert.match(flair, /if \(id !== "blacksteel"\)/);
@@ -247,23 +247,23 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.doesNotMatch(forgeFlair, /drawComboMotif/);
   // 箱顶命中：打铁匠是主角，举锤砸下+锻缝火星，不再是同心环 + 12 枚四芒火星。
   const hammer = between('impact === "forgeHammer"', 'impact === "sanctumBurst"', source.indexOf("  drawSignatureFx(ctx, id, accent"));
-  assert.match(hammer, /drawForgeImpactMark/);
+  assert.match(hammer, /drawForgeWeldMark/);
   assert.match(hammer, /drawForgeSmith/); // 铁匠只在落箱命中这一层出现
   assert.match(hammer, /drawForgeSmith\(ctx, -BOX \* 0\.78, -BOX \* 0\.3, 92/); // 站位在箱子左侧（用户指定区域）
   assert.match(hammer, /strikeY = -BOX \* 0\.5/); // 撞击点在箱子上表面，与锤头落点重合
   assert.match(hammer, /this\.height % 5 === 0/); // 加强 = 每 5 次锤击触发气浪，不再靠连击档位放大
-  assert.match(hammer, /drawForgeShockwave\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
+  assert.match(hammer, /drawForgePulse\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
   assert.doesNotMatch(hammer, /const boost =|tier \* 0\.14/); // 旧的连击 boost 已移除
   assert.doesNotMatch(hammer, /drawComboMotif|const rings|ctx\.ellipse\(0, 0, r/);
   // 连击进化：加宽同一道锻缝，不重复画铁匠。
   const evoStart = source.indexOf("  drawComboEvolutionForm(ctx, id, tier");
   const forgeEvo = between('} else if (id === "blacksteel") {', '} else if (id === "aureate") {', evoStart);
-  assert.match(forgeEvo, /drawForgeImpactMark/);
+  assert.match(forgeEvo, /drawForgeWeldMark/);
   assert.doesNotMatch(forgeEvo, /drawComboMotif|ctx\.ellipse|drawForgeSmith/);
   // 塔顶钢流落点沿用同一符号，保留发射加强但不再叠第二套环、不重复画铁匠。
   const forgeStrike = between("  drawForgeStrike(ctx, landX", "// 蒸汽铁师瞄准");
   assert.match(forgeStrike, /落点只做「送料」/);
-  assert.match(forgeStrike, /drawForgeImpactMark/);
+  assert.match(forgeStrike, /drawForgeWeldMark/);
   assert.match(forgeStrike, /drawForgeQuench/);
   assert.doesNotMatch(forgeStrike, /drawForgeSmith/);
   assert.doesNotMatch(forgeStrike, /const rings =|drawComboMotif/);
@@ -280,9 +280,9 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
     "scale", "fillText"]) ctx[k] = noop;
   ctx.createRadialGradient = () => ({ addColorStop: noop });
   ctx.createLinearGradient = () => ({ addColorStop: noop });
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   let waves = 0;
-  game.drawForgeShockwave = () => { waves += 1; };
+  game.drawForgePulse = () => { waves += 1; };
   // 锤头接触箱面之后(progress>0.3)才触发气浪；第 5/10 次落箱各一次，其他次数没有。
   for (const height of [1, 2, 3, 4, 5, 6, 9, 10]) {
     game.height = height;
@@ -296,11 +296,11 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
   assert.equal(waves, 0);
   // 气浪绘制方法本身只消费参数，多个扩散进度都能安全渲染。
   for (const p of [0.05, 0.3, 0.6, 0.99]) {
-    assert.doesNotThrow(() => StackGame.prototype.drawForgeShockwave.call(game, ctx, 0, 0, p, 0.7));
+    assert.doesNotThrow(() => TowerBuildGame.prototype.drawForgePulse.call(game, ctx, 0, 0, p, 0.7));
   }
 });
 
-test("tower-top combo ring removed; combo feedback lives only in themed impact boost", () => {
+test("tower-top perfectChain ring removed; perfectChain feedback lives only in themed impact boost", () => {
   const noop = () => {};
   const ctx = {};
   for (const k of ["save", "restore", "beginPath", "moveTo", "lineTo", "arc", "ellipse",
@@ -323,9 +323,9 @@ test("tower-top combo ring removed; combo feedback lives only in themed impact b
   assert.doesNotMatch(boost, /strokeStyle = "#ffffff"/);
   // 连击反馈靠特效本身进化，彻底移除常驻数字徽章（用户不要 ×N）。
   assert.doesNotMatch(source, /badgeX|badgeY|badgeR/);
-  assert.doesNotMatch(source, /const label = `×\$\{combo\}`/);
+  assert.doesNotMatch(source, /const label = `×\$\{perfectChain\}`/);
   // 四档节奏 1/3/5/10；冰川按示例分级，其他塔吊只借用思路不硬搬冰鸟。
-  assert.match(source, /combo >= 10 \? 4 : combo >= 5 \? 3 : combo >= 3 \? 2 : combo >= 1 \? 1 : 0/);
+  assert.match(source, /perfectChain >= 10 \? 4 : perfectChain >= 5 \? 3 : perfectChain >= 3 \? 2 : perfectChain >= 1 \? 1 : 0/);
   assert.match(source, /完美连击 ×3/);
   assert.match(source, /drawComboTowerCharge\(ctx, id, stage/);
   assert.match(source, /蓝色六角雪花＋白色亮芯向外爆发/);
@@ -350,10 +350,10 @@ test("tower-top combo ring removed; combo feedback lives only in themed impact b
   assert.match(phantom, /baseY - 108 \+ Math\.sin/);
   assert.match(phantom, /baseY - 108 - e \* 280/);
   assert.match(source, /this\.towerTopX\(\), this\.towerTopScreenY\(\)/);
-  assert.match(source, /this\.comboPhantom = \{ id: this\.craneStyle\.id, life: span, total: span, background: backgroundTheme \}/);
+  assert.match(source, /this\.chainEcho = \{ id: this\.craneStyle\.id, life: span, total: span, background: backgroundTheme \}/);
   // 冰/火凤凰每满 5 连触发背景幻影，其他塔吊仍每满 10 连触发小虚影。
   assert.match(source, /const milestone = backgroundTheme \? 5 : 10/);
-  assert.match(source, /this\.combo % milestone === 0/);
+  assert.match(source, /this\.perfectChain % milestone === 0/);
   assert.match(source, /this\.drawComboPhantomSweep\(ctx\)/);
   // 冰/火凤凰 5 连：整幅背景里的巨大幻影特写，静止不动只忽隐忽现；与塔顶小虚影互斥。
   const bgPhantom = source.slice(source.indexOf("  drawBackgroundPhantom(ctx) {"), source.indexOf("  drawComboPhantomSweep(ctx) {"));
@@ -395,7 +395,7 @@ test("tower-top combo ring removed; combo feedback lives only in themed impact b
   // 每套塔吊都有专属的连击进化形态，且闪电随连击由蓝白→紫雷暴→雷神暴质变。
   const evoStart = source.indexOf("drawComboEvolutionForm(ctx, id, tier");
   const evo = source.slice(evoStart, source.indexOf("  drawSignatureFx(ctx, id, accent", evoStart));
-  for (const crane of CRANES) assert.match(evo, new RegExp(`id === "${crane.id}"`), crane.id);
+  for (const crane of CRANE_CATALOG) assert.match(evo, new RegExp(`id === "${crane.id}"`), crane.id);
   // 凤凰按参考图浴火重生：命中层直接换成浑身火焰的凤凰素材（火在羽毛上），
   // 连击层只叠白热羽缘光＋向上飘的火星，绝不再画环绕的三角火圈/锥形火苗。
   assert.match(evo, /浴火重生/);
@@ -424,13 +424,13 @@ test("tower-top combo ring removed; combo feedback lives only in themed impact b
 
   // 每套塔吊的升级层与进化形态都能绘制，且主题主色各不相同。
   const seenColors = new Set();
-  for (const crane of CRANES) {
+  for (const crane of CRANE_CATALOG) {
     let firstStroke = "";
     const captureCtx = Object.create(ctx);
     Object.defineProperty(captureCtx, "strokeStyle", {
       set(v) { if (!firstStroke) firstStroke = v; }, get() { return firstStroke; },
     });
-    const game = Object.create(StackGame.prototype);
+    const game = Object.create(TowerBuildGame.prototype);
     assert.doesNotThrow(() => game.drawComboImpactBoost(captureCtx, crane.id, 4, 0.5, 0.7, 210, 300), crane.id);
     assert.doesNotThrow(() => game.drawComboEvolutionForm(ctx, crane.id, 4, 0.5, 0.7), crane.id);
     seenColors.add(firstStroke);
@@ -440,15 +440,15 @@ test("tower-top combo ring removed; combo feedback lives only in themed impact b
 });
 
 test("auto-play stacks perfectly and scene jump reaches every altitude zone", () => {
-  // 自动演示：开启后进入 swing/demo 状态，落箱瞄准塔顶正中（combo 可连续累积）。
-  const game = Object.create(StackGame.prototype);
+  // 自动演示：开启后进入 swing/demo 状态，落箱瞄准塔顶正中（perfectChain 可连续累积）。
+  const game = Object.create(TowerBuildGame.prototype);
   game.hooks = {};
   game.canvas = null;
   game.emit = () => {};
   game.nowMs = () => 0;
   game.scheduleFrame = () => {};
   game.render = () => {};
-  StackGame.prototype.reset.call(game);
+  TowerBuildGame.prototype.reset.call(game);
   game.startAuto();
   assert.equal(game.autoMode, true);
   assert.equal(game.demoMode, true);
@@ -457,26 +457,26 @@ test("auto-play stacks perfectly and scene jump reaches every altitude zone", ()
   assert.equal(game.demoTimer, 1.15);
 
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  const dropStart = source.indexOf("drop() {");
+  const dropStart = source.indexOf("releaseCargo() {");
   const dropBody = source.slice(dropStart, source.indexOf("\n  }\n", dropStart));
   assert.match(dropBody, /if \(this\.autoMode\)/);
   assert.match(dropBody, /const targetX = this\.towerTopX\(\)/);
 
-  // 落箱吸附：自动演示抵消塔身晃动带来的落点偏移，保证 combo 能持续累积到高层级。
-  const landStart = source.indexOf("land() {");
+  // 落箱吸附：自动演示抵消塔身晃动带来的落点偏移，保证 perfectChain 能持续累积到高层级。
+  const landStart = source.indexOf("settleCargo() {");
   const landBody = source.slice(landStart, source.indexOf("\n  }\n", landStart));
   assert.match(landBody, /if \(this\.autoMode\) box\.x = topX/);
   assert.match(landBody, /this\.autoMode \? AUTO_DROP_DELAY/);
   assert.match(landBody, /this\.autoMode \? AUTO_SETTLE_MS/);
   assert.match(source, /const AUTO_DROP_DELAY = 1\.15/);
   // 用真实 update 循环推进，验证连击确实持续累积（不再卡在 2 就断）。
-  const runner = Object.create(StackGame.prototype);
+  const runner = Object.create(TowerBuildGame.prototype);
   Object.assign(runner, {
     hooks: {}, emit: () => {}, nowMs: () => 0, scheduleFrame: () => {},
     beginLoop: () => { runner.running = false; },
     skin: skinById('gold'), craneStyle: craneById('glacier'), backgroundStyle: backgroundById('nebula'),
   });
-  StackGame.prototype.reset.call(runner);
+  TowerBuildGame.prototype.reset.call(runner);
   runner.startAuto();
   let peakCombo = 0;
   let sawPhantom = false;
@@ -489,18 +489,18 @@ test("auto-play stacks perfectly and scene jump reaches every altitude zone", ()
       runner.state = "swing";
       runner.demoTimer = 0.12;
     }
-    peakCombo = Math.max(peakCombo, runner.combo);
-    if (runner.comboPhantom) {
+    peakCombo = Math.max(peakCombo, runner.perfectChain);
+    if (runner.chainEcho) {
       sawPhantom = true;
-      if (runner.comboPhantom.background) {
+      if (runner.chainEcho.background) {
         sawBackgroundPhantom = true;
         // 5 连就该出现，不必等到 10 连。
-        if (runner.combo >= 5 && runner.combo < 10) sawBackgroundAtFive = true;
+        if (runner.perfectChain >= 5 && runner.perfectChain < 10) sawBackgroundAtFive = true;
       }
     }
   }
-  assert.ok(peakCombo >= 10, `auto-play should sustain combo to the 10-hit stage, got ${peakCombo}`);
-  assert.ok(sawPhantom, "auto-play should trigger the milestone combo phantom");
+  assert.ok(peakCombo >= 10, `auto-play should sustain perfectChain to the 10-hit stage, got ${peakCombo}`);
+  assert.ok(sawPhantom, "auto-play should trigger the milestone perfectChain phantom");
   assert.ok(sawBackgroundPhantom, "glacier auto-play should trigger the full-background ice phoenix");
   assert.ok(sawBackgroundAtFive, "glacier background phantom must trigger at 5 hits, not only at 10");
   // 凤凰塔吊按用户要求不飞天：背景幻影静止，不做飞行虚影；原地浴火由连击进化层负责。
@@ -563,11 +563,11 @@ test("crate size, officer palette, rift, bubble, and outer rings follow the late
 
 test("first flight past Earth triggers one-shot UFO encounter; later passes use comet-tail UFO", () => {
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  const game = Object.create(StackGame.prototype);
+  const game = Object.create(TowerBuildGame.prototype);
   Object.assign(game, { hooks: {}, emit: () => {}, nowMs: () => 0, scheduleFrame: () => {},
     beginLoop: () => { game.running = false; }, skin: skinById("gold"),
     craneStyle: craneById("sakura"), backgroundStyle: backgroundById("nebula") });
-  StackGame.prototype.reset.call(game);
+  TowerBuildGame.prototype.reset.call(game);
 
   // 首次突破 ALTITUDE.orbit(50)：一次性接触事件触发，且不重复。
   assert.equal(game.ufoEncounter, null);
@@ -576,7 +576,7 @@ test("first flight past Earth triggers one-shot UFO encounter; later passes use 
   assert.ok(game.ufoEncounter);
   assert.equal(game.ufoEncounter.total, 11);
   assert.equal(game.ufoEncounterDone, true);
-  // land() 里的 done 守卫保证正常游玩只触发一次。
+  // settleCargo() 里的 done 守卫保证正常游玩只触发一次。
   assert.match(source, /!this\.ufoEncounterDone && this\.height >= ALTITUDE\.orbit\) this\.startUfoEncounter\(\)/);
   // 生命周期推进后自动结束。
   game.update(11.1);
@@ -612,25 +612,80 @@ test("achievement panel and daily share reward are wired into both clients", () 
   const html = fs.readFileSync(path.join(here, "../index.html"), "utf8");
   const ui = fs.readFileSync(path.join(here, "../src/wechat-ui.js"), "utf8");
   const rewards = fs.readFileSync(path.join(here, "../src/rewards.js"), "utf8");
+  const css = fs.readFileSync(path.join(here, "../web/style.css"), "utf8");
   assert.match(html, /id="achievements-panel"/);
   assert.match(html, /id="daily-share-button"/);
+  assert.doesNotMatch(html, /成就任务/);
+  assert.match(html, /高度里程/);
+  assert.match(html, /id="achievement-summary"/);
+  assert.match(web, /switchAchievementSegment\(direction\)/);
+  assert.match(web, /achievementSwitchLockedUntil/);
+  assert.match(web, /Math\.abs\(event\.deltaY\) < 8/);
+  // 尾部节流：惯性滚动期间持续顺延解锁，一次手势只切一段。
+  assert.match(web, /now < achievementSwitchLockedUntil[\s\S]*?achievementSwitchLockedUntil = now \+ 260/);
+  assert.match(web, /milestone-card/);
+  // 左上角已有层数徽章，不再叠加背景大数字水印。
+  assert.doesNotMatch(web, /milestone-ghost/);
+  assert.doesNotMatch(css, /\.milestone-ghost/);
+  assert.match(web, /rewardArtwork\(entry\)/);
+  assert.match(web, /milestone-art-zone/);
+  assert.match(web, /milestone-nut/);
+  assert.match(css, /\.milestone-art-zone/);
+  assert.match(css, /\.bolt-dot[\s\S]*?clip-path: polygon/);
+  assert.match(ui, /drawMilestoneRewardArt\(ctx, entry, rect\)/);
+  assert.match(ui, /drawNutLogo\(ctx,/);
+  assert.match(web, /milestone-progress-fill/);
+  assert.match(html, /上下滑动切段 · 点卡片领取/);
+  assert.match(css, /\.milestone-grid/);
+  // 二级页统一深青，只靠标题和强调色区分，避免一个游戏里出现多种颜色。
+  assert.match(css, /\.rank-screen \{[\s\S]*?background: #10262f;/);
+  assert.match(css, /\.shop-screen \{[\s\S]*?background: #10262f;/);
+  assert.doesNotMatch(css, /#201a33|#14243c|#1c2833/);
+  assert.match(css, /#game-shell:has\(#achievements-panel:not\(\.hidden\)\),[\s\S]*?background: #10262f;/);
+  // 三态徽章：已领取金色、可领取亮青、未解锁灰青，两端一致。
+  assert.match(css, /\.milestone-card\.done \.milestone-badge \{[\s\S]*?background: #ffc857;/);
+  assert.match(css, /\.milestone-card\.ready \.milestone-badge \{[\s\S]*?background: #7de0e8;/);
+  assert.match(css, /\.milestone-card\.ready \{[\s\S]*?border-color: #7de0e8;/);
+  assert.match(ui, /entry\.claimed \? "#ffc857" : entry\.unlocked \? "#7de0e8"/);
+  assert.doesNotMatch(css, /#7bd6a5|#2e6f5e/);
   assert.match(web, /achievementStates\(platform, bestClean\)/);
-  assert.match(web, /markDailyShareClaimed\(platform\)/);
+  assert.match(web, /formatBolts\(bolts\)/);
+  assert.match(ui, /formatBolts\(this\.bolts\)/);
+  assert.match(web, /markShareBonusClaimed\(platform\)/);
   assert.match(web, /shareForReward/);
   assert.match(ui, /drawAchievements\(ctx\)/);
   assert.match(ui, /claimHeightAchievement\(id\)/);
-  assert.match(ui, /grantDailyShareReward\(\)/);
+  assert.match(ui, /grantShareBonus\(\)/);
   assert.match(ui, /screen === "achievements"/);
   assert.match(rewards, /record\.date === todayKey\(now\)/);
-  assert.match(rewards, /claimAchievement\(platform, id, bestClean\)/);
+  assert.match(rewards, /redeemMilestoneReward\(platform, id, bestClean\)/);
 });
 
 test("web shop swatches resolve crane artwork from the catalog, not a stale hardcoded list", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const entry = fs.readFileSync(path.join(here, "../web/game-entry.js"), "utf8");
-  assert.match(entry, /CRANES\.find\(\(item\) => item\.spriteIndex === index\)/);
+  assert.match(entry, /CRANE_CATALOG\.find\(\(item\) => item\.spriteIndex === index\)/);
   assert.doesNotMatch(entry, /"sakura", "abyss", "jade", "glacier", "nebula"/);
   assert.match(entry, /\/art\/crane-\$\{crane\.art \|\| crane\.id\}\.png/);
+});
+
+test("web workshop pages products like milestones instead of using a scrollbar", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const entry = fs.readFileSync(path.join(here, "../web/game-entry.js"), "utf8");
+  const css = fs.readFileSync(path.join(here, "../web/style.css"), "utf8");
+  const html = fs.readFileSync(path.join(here, "../index.html"), "utf8");
+  // 工坊按 4 张一屏上下翻页，和成就共用同一套手势与尾部节流。
+  assert.match(entry, /const SHOP_PAGE_SIZE = 4/);
+  assert.match(entry, /function switchShopPage\(direction\)/);
+  assert.match(entry, /shopPanel\.addEventListener\("wheel"/);
+  assert.match(entry, /shopPanel\.addEventListener\("touchend"/);
+  assert.match(entry, /shopSwitchLockedUntil = now \+ 260/);
+  assert.match(entry, /shopPage = 0/);
+  assert.match(html, /id="shop-page-label"/);
+  // 面板与网格不再原生滚动，改成 flex 撑满的 2×2 固定页。
+  assert.match(css, /\.shop-screen \{[\s\S]*?overflow: hidden;/);
+  assert.match(css, /\.product-grid \{[\s\S]*?grid-template-rows: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.shop-guide/);
 });
 
 test("home layout and in-game HUD use the new lightweight composition", () => {
@@ -705,33 +760,33 @@ test("home layout and in-game HUD use the new lightweight composition", () => {
   assert.doesNotMatch(ui, /ctx\.fillText\("叠"/);
 });
 
-test("signature ultimates are decided at the landing instant, not by lingering combo", () => {
+test("signature ultimates are decided at the landing instant, not by lingering perfectChain", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
   // 常驻层已按需求撤销：大招只在每 5 次完美的那一发呈现约 1 秒后消散，不遮挡箱子。
   assert.doesNotMatch(source, /drawComboSurge/);
   assert.doesNotMatch(source, /drawUltimateAura/);
   assert.doesNotMatch(source, /专属大招常驻/);
-  // 判定固化在 land() 落箱瞬间：完美 + combo>=5（之后每一发完美都算），给本次 fx 打标记。
-  assert.match(source, /if \(this\.combo >= 5\) this\.craneFx\.ultimate = true;/);
-  // 渲染只读固化标记，绝不再每帧读 combo（否则 combo 挂着 5 的倍数期间会一直画大招）。
+  // 判定固化在 settleCargo() 落箱瞬间：完美 + perfectChain>=5（之后每一发完美都算），给本次 fx 打标记。
+  assert.match(source, /if \(this\.perfectChain >= 5\) this\.craneFx\.ultimate = true;/);
+  // 渲染只读固化标记，绝不再每帧读 perfectChain（否则 perfectChain 挂着 5 的倍数期间会一直画大招）。
   assert.match(source, /const fifthPerfect = fx\.ultimate === true;/);
   assert.ok(source.includes("if (fifthPerfect) this.drawVoltStorm(ctx, fxX, fxY, fx.life);"));
   assert.ok(source.includes("if (fifthPerfect) this.drawNebulaCollapse(ctx, fxX, fxY, fx.life);"));
-  // 蒸汽超大炮只认本次这一发 fx.kind，combo 不再让大炮常驻。
+  // 蒸汽超大炮只认本次这一发 fx.kind，perfectChain 不再让大炮常驻。
   assert.ok(source.includes('const isSuper = fx?.kind === "super";'));
   assert.ok(!source.includes('fx?.kind === "super" ||'));
   // craneFx 约 1 秒后清空、airCannon 到 total 后清空，大招自然消散。
   assert.ok(source.includes("if (this.craneFx.life <= 0) this.craneFx = null;"));
   assert.ok(source.includes("if (this.airCannon.life >= this.airCannon.total) this.airCannon = null;"));
 
-  // 真实调用 land()：完美落箱且 combo>=5 就打标记（第5、6、7…次都有），断连后归零不再触发。
-  const makeGame = (combo) => {
-    const game = Object.create(StackGame.prototype);
+  // 真实调用 settleCargo()：完美落箱且 perfectChain>=5 就打标记（第5、6、7…次都有），断连后归零不再触发。
+  const makeGame = (perfectChain) => {
+    const game = Object.create(TowerBuildGame.prototype);
     Object.assign(game, {
       state: "swing", autoMode: false, demoMode: false, assisted: false,
-      height: 10, cleanHeight: 10, score: 0, combo,
-      targetAngle: 0, angularVelocity: 0, angle: 0, cameraX: 0, camera: 0,
+      height: 10, cleanHeight: 10, score: 0, perfectChain,
+      targetAngle: 0, hookAngularSpeed: 0, angle: 0, cameraX: 0, camera: 0,
       blocks: [], craneStyle: craneById("nebula"), skin: skinById("wood"),
       ufoEncounterDone: true, challenge: null, pendingSwingTime: 0,
       dropBox: { x: 0, material: "wood" }, // x=0 与 towerTopX() 一致 → 完美落箱
@@ -741,17 +796,17 @@ test("signature ultimates are decided at the landing instant, not by lingering c
     });
     return game;
   };
-  const fourth = makeGame(3); fourth.land();
+  const fourth = makeGame(3); fourth.settleCargo();
   assert.equal(fourth.craneFx.ultimate, undefined, "fourth perfect must not mark ultimate");
-  const fifth = makeGame(4); fifth.land();
-  assert.equal(fifth.craneFx.ultimate, true, "fifth perfect drop must mark ultimate");
-  const sixth = makeGame(5); sixth.land();
-  assert.equal(sixth.craneFx.ultimate, true, "sixth perfect must STILL mark ultimate (combo>=5)");
-  const tenth = makeGame(9); tenth.land();
+  const fifth = makeGame(4); fifth.settleCargo();
+  assert.equal(fifth.craneFx.ultimate, true, "fifth perfect releaseCargo must mark ultimate");
+  const sixth = makeGame(5); sixth.settleCargo();
+  assert.equal(sixth.craneFx.ultimate, true, "sixth perfect must STILL mark ultimate (perfectChain>=5)");
+  const tenth = makeGame(9); tenth.settleCargo();
   assert.equal(tenth.craneFx.ultimate, true, "tenth perfect must mark ultimate");
 });
 
-test("steampunk fires a small air shell on every drop and a locked super shell every fifth perfect drop", () => {
+test("steampunk fires a small air shell on every releaseCargo and a locked super shell every fifth perfect releaseCargo", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
   // 炮口来自素材白椭圆坐标，旋转炮管从这里接出去；不再写死塔身左上角。
@@ -761,7 +816,7 @@ test("steampunk fires a small air shell on every drop and a locked super shell e
   assert.match(source, /AIR_CANNON_BARREL \* barrelScale/); // 炮口位置随炮管变长前移
   assert.match(source, /const sx = aim\.tip\.x/);
   // 每次落箱小炮，五连完美升级锁定大炮；独立生命周期。
-  assert.match(source, /if \(this\.craneStyle\.id === "steampunk"\) \{[\s\S]*?const superShot = ratio <= 0\.08 && this\.combo >= 5/);
+  assert.match(source, /if \(this\.craneStyle\.id === "steampunk"\) \{[\s\S]*?const superShot = ratio <= 0\.08 && this\.perfectChain >= 5/);
   assert.match(source, /this\.airCannon = \{[\s\S]*?total: superShot \? 1\.6 : 0\.72/);
   assert.match(source, /if \(this\.airCannon\) \{[\s\S]*?this\.airCannon\.life \+= dt/);
   assert.match(source, /this\.drawAirCannon\(ctx\)/);
@@ -807,7 +862,7 @@ test("steampunk fires a small air shell on every drop and a locked super shell e
 test("volt storm and nebula collapse are fifth-perfect ultimates, pure render only", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
-  // 五连完美开关在 land() 落箱瞬间固化到 fx.ultimate，渲染只读标记，不参与判定。
+  // 五连完美开关在 settleCargo() 落箱瞬间固化到 fx.ultimate，渲染只读标记，不参与判定。
   assert.match(source, /const fifthPerfect = fx\.ultimate === true/);
   assert.match(source, /if \(id === "volt"\) \{[\s\S]*?if \(fifthPerfect\) this\.drawVoltStorm\(ctx, fxX, fxY, fx\.life\)/);
   assert.match(source, /if \(id === "nebula"\) \{[\s\S]*?if \(fifthPerfect\) this\.drawNebulaCollapse\(ctx, fxX, fxY, fx\.life\)/);
@@ -823,7 +878,7 @@ test("volt storm and nebula collapse are fifth-perfect ultimates, pure render on
   assert.match(storm, /雷云/);
   assert.match(storm, /全屏冷光/);
   assert.match(storm, /if \(life <= 0\) return/);
-  assert.doesNotMatch(storm, /this\.(blocks|height|stability|score|angle|dropBox|combo|state)/);
+  assert.doesNotMatch(storm, /this\.(blocks|height|stability|score|angle|dropBox|perfectChain|state)/);
 
   // 星云黑洞极限扩大 + 内部星空 + 慢慢消散，纯视觉。
   const collapse = source.slice(
@@ -837,6 +892,76 @@ test("volt storm and nebula collapse are fifth-perfect ultimates, pure render on
   assert.match(collapse, /for \(let i = 0; i < 54; i \+= 1\)/); // 星点
   assert.match(collapse, /内部星空/);
   assert.match(collapse, /if \(life <= 0\) return/);
-  assert.doesNotMatch(collapse, /this\.(blocks|height|stability|score|angle|dropBox|combo|state)/);
+  assert.doesNotMatch(collapse, /this\.(blocks|height|stability|score|angle|dropBox|perfectChain|state)/);
   assert.doesNotMatch(collapse, /quadraticCurveTo|swirl|spiral/);
+});
+
+test("web entry DOM id selectors all exist in index.html", () => {
+  const base = path.dirname(fileURLToPath(import.meta.url));
+  const js = fs.readFileSync(path.join(base, "../web/game-entry.js"), "utf8");
+  const html = fs.readFileSync(path.join(base, "../index.html"), "utf8");
+  const htmlIds = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
+  const referenced = [...js.matchAll(/querySelector(?:All)?\("#([^"]+)"\)/g)].map((m) => m[1]);
+  const missing = [...new Set(referenced)].filter((id) => !htmlIds.has(id));
+  assert.deepEqual(missing, [], `JS 引用了 HTML 中不存在的 id: ${missing.join(", ")}`);
+});
+
+test("both clients use the real skin sprite on milestone cards, matching the workshop", () => {
+  const base = path.dirname(fileURLToPath(import.meta.url));
+  const web = fs.readFileSync(path.join(base, "../web/game-entry.js"), "utf8");
+  const ui = fs.readFileSync(path.join(base, "../src/wechat-ui.js"), "utf8");
+  const catalog = fs.readFileSync(path.join(base, "../src/catalog.js"), "utf8");
+  // 成就卡、工坊、游戏内都直接用皮肤自身的 spriteIndex，不能再有展示覆盖映射。
+  assert.doesNotMatch(catalog, /MILESTONE_ART_SKIN/);
+  assert.doesNotMatch(web, /MILESTONE_ART_SKIN/);
+  assert.doesNotMatch(ui, /MILESTONE_ART_SKIN/);
+  assert.match(web, /cargoPreviewUrl\(skin\.spriteIndex, skin\.id\)/);
+  assert.match(ui, /assets\[`cargo\$\{skin\.spriteIndex\}`\]/);
+  assert.match(fs.readFileSync(path.join(base, "../src/game.js"), "utf8"), /assets\[`cargo\$\{this\.skin\.spriteIndex\}`\]/);
+});
+
+test("milestone reward art: uniform square frame, skins stretched to match the workshop", () => {
+  const base = path.dirname(fileURLToPath(import.meta.url));
+  const css = fs.readFileSync(path.join(base, "../web/style.css"), "utf8");
+  const ui = fs.readFileSync(path.join(base, "../src/wechat-ui.js"), "utf8");
+  const imgRule = css.slice(css.indexOf(".milestone-art-zone img {"), css.indexOf(".milestone-art-zone.nuts"));
+  assert.match(imgRule, /width:\s*96px/);
+  assert.match(imgRule, /height:\s*96px/);
+  assert.match(imgRule, /object-fit:\s*cover/);
+  assert.doesNotMatch(imgRule, /max-width|max-height/);
+  // 箱皮必须整图拉伸填满（fill），和工坊 swatch 的 background-size:72px 72px 一致，
+  // 不能用 cover 裁掉左右灯条，否则成就卡和工坊看到的不是同一个箱子。
+  assert.match(css, /\.milestone-art-zone\.skin img\s*\{[^}]*object-fit:\s*fill/);
+  assert.match(ui, /drawImage\(art, x, y, w, h\)/);
+  // 塔吊是竖长图、塔臂在顶部：两端都从顶部取景并等比缩放，不能再居中裁掉塔臂。
+  assert.match(ui, /const artSize = 46/);
+  assert.match(css, /\.milestone-art-zone\.crane img\s*\{[^}]*object-position:\s*center 6%/);
+  assert.match(ui, /const scale = w \/ art\.width/);
+  assert.match(ui, /ctx\.drawImage\(art, 0, 0, art\.width, art\.height, x, y, w, dh\)/);
+  const rewardArt = ui.slice(ui.indexOf("drawMilestoneRewardArt(ctx, entry, rect)"), ui.indexOf("drawAchievements(ctx)"));
+  assert.doesNotMatch(rewardArt, /90 \/ 1280/);
+});
+
+test("carbon core glow is baked into the preview asset used by both clients", () => {
+  const base = path.dirname(fileURLToPath(import.meta.url));
+  const web = fs.readFileSync(path.join(base, "../web/game-entry.js"), "utf8");
+  const ui = fs.readFileSync(path.join(base, "../src/wechat-ui.js"), "utf8");
+  const game = fs.readFileSync(path.join(base, "../src/game.js"), "utf8");
+  const css = fs.readFileSync(path.join(base, "../web/style.css"), "utf8");
+  const processArt = fs.readFileSync(path.join(base, "../scripts/process-art.mjs"), "utf8");
+  const build = fs.readFileSync(path.join(base, "../scripts/build-wechat.mjs"), "utf8");
+  // 网页端工坊/成就/大预览都走烘焙图，不再依赖容易被盖住的 DOM 叠层。
+  assert.match(web, /if \(skinId === "orbitalPod"\) return "\/art\/cargo-carbon-effect\.png\?v=fx1"/);
+  assert.match(web, /cargoPreviewUrl\(skin\.spriteIndex, skin\.id\)/);
+  assert.doesNotMatch(web, /attachSkinEffect|drawSkinPreviewEffect/);
+  assert.doesNotMatch(css, /skin-effect-overlay/);
+  // 微信端工坊/成就也直接取同一张烘焙图。
+  assert.match(ui, /this\.game\.assets\.cargoCarbonFx/);
+  assert.match(ui, /skin\.id === "orbitalPod"/);
+  assert.match(ui, /item\.id === "orbitalPod"/);
+  assert.doesNotMatch(ui, /drawSkinPreviewEffect/);
+  // 游戏内仍加载原图，特效继续由 drawSkinEffect() 动态绘制。
+  assert.match(game, /\["cargoCarbonFx", "\/art\/cargo-carbon-effect\.png\?v=fx1"\]/);
+  assert.match(processArt, /cargo-carbon-effect\.png/);
+  assert.match(build, /cargo-carbon-effect\.png/);
 });

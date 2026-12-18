@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { access, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
@@ -173,6 +174,28 @@ for (const name of ["rescue", "gold", "mech", "quantum", "lunar", "carbon"]) {
     .png()
     .toFile(path.join(outputRoot, `cargo-${name}.png`));
   await rm(path.join(outputRoot, temporary));
+}
+
+// 碳纤维量子箱的动态光环只存在于游戏循环里，工坊/成就静态卡片看不到。
+// 这里把同一套椭圆光环＋核心烘焙成专用预览图，两端静态卡片直接引用，保证可见且一致。
+{
+  const input = path.join(outputRoot, "cargo-carbon.png");
+  const { width, height } = await sharp(input).metadata();
+  const sx = width / 76;
+  const sy = height / 76;
+  const cx = width / 2;
+  const cy = height / 2;
+  const overlay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <defs>
+      <radialGradient id="core"><stop offset="0" stop-color="#fffaff" stop-opacity=".95"/><stop offset="1" stop-color="#be8cff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="${cx}" cy="${cy}" rx="${(15 * sx).toFixed(1)}" ry="${(8.5 * sy).toFixed(1)}" fill="none" stroke="#ceaaff" stroke-opacity=".92" stroke-width="${(2.2 * Math.min(sx, sy)).toFixed(1)}"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${(10 * sx).toFixed(1)}" ry="${(10 * sy).toFixed(1)}" fill="url(#core)"/>
+  </svg>`);
+  await sharp(input)
+    .composite([{ input: overlay, blend: "screen" }])
+    .png()
+    .toFile(path.join(outputRoot, "cargo-carbon-effect.png"));
 }
 
 await generateTierCranes(outputRoot);

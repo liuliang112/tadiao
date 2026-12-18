@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
     <meta name="theme-color" content="#8ed5ee" />
     <title>塔吊叠叠乐</title>
     <link rel="stylesheet" href="/web/style.css" />
@@ -52,11 +55,14 @@
       <section id="achievements-panel" class="screen rank-screen hidden">
         <header class="shop-header">
           <button id="achievements-back" class="round-button" type="button" aria-label="返回">‹</button>
-          <div><p class="eyebrow">MILESTONES</p><h2>成就任务</h2></div>
-          <div class="wallet"><span>螺母</span><strong id="achievement-bolt-balance">100</strong></div>
+          <div><p class="eyebrow">HEIGHT ROUTE</p><h2>高度里程</h2></div>
         </header>
-        <p class="achievement-tip">到达指定高度即可领奖，每件奖励只领一次</p>
-        <ul id="achievement-list" class="achievement-list"></ul>
+        <div id="achievement-summary" class="milestone-summary"></div>
+        <div id="achievement-list" class="milestone-grid"></div>
+        <div class="milestone-guide">
+          <span id="achievement-segment"></span>
+          <span>上下滑动切段 · 点卡片领取</span>
+        </div>
       </section>
 
       <section id="shop-panel" class="screen shop-screen hidden">
@@ -84,6 +90,10 @@
         <div id="crane-grid" class="product-grid hidden"></div>
         <div id="background-grid" class="product-grid hidden"></div>
         <div id="coin-grid" class="coin-grid hidden"></div>
+        <div class="shop-guide">
+          <span id="shop-page-label"></span>
+          <span>上下滑动翻页</span>
+        </div>
       </section>
 
       <section id="result-panel" class="screen result-screen hidden">

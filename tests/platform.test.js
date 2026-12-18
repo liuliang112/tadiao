@@ -111,9 +111,9 @@ test("developer preview simulates reward ads without an ad unit", async () => {
     getStorageSync: () => undefined,
     setStorageSync: () => {},
   };
-  const { platform, rewardAdAvailable, rewardAdSimulated } = await import(`../src/platform.js?ads-preview=${Date.now()}`);
+  const { platform, rewardAdAvailable, isRewardAdPreview } = await import(`../src/platform.js?ads-preview=${Date.now()}`);
   assert.equal(rewardAdAvailable("continue"), true);
-  assert.equal(rewardAdSimulated("continue"), true);
+  assert.equal(isRewardAdPreview("continue"), true);
   assert.deepEqual(await platform.showRewardAd("continue"), { success: true, simulated: true });
   delete globalThis.wx;
 });

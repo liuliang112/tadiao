@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ACHIEVEMENTS } from "../src/catalog.js";
+import { HEIGHT_MILESTONES } from "../src/catalog.js";
 import {
   achievementRewardText,
   achievementStates,
-  claimAchievement,
+  redeemMilestoneReward,
   dailyShareState,
-  markDailyShareClaimed,
+  markShareBonusClaimed,
   todayKey,
 } from "../src/rewards.js";
 
@@ -26,14 +26,14 @@ test("todayKey uses local calendar day with zero padding", () => {
 
 test("height achievements unlock at their milestone and pay only once", () => {
   const platform = fakePlatform();
-  const first = ACHIEVEMENTS[0];
-  const locked = claimAchievement(platform, first.id, first.height - 1);
+  const first = HEIGHT_MILESTONES[0];
+  const locked = redeemMilestoneReward(platform, first.id, first.height - 1);
   assert.equal(locked.ok, false);
   assert.match(locked.reason, /层才能领/);
-  const granted = claimAchievement(platform, first.id, first.height);
+  const granted = redeemMilestoneReward(platform, first.id, first.height);
   assert.equal(granted.ok, true);
   assert.equal(granted.nuts, first.nuts);
-  assert.equal(claimAchievement(platform, first.id, first.height).ok, false);
+  assert.equal(redeemMilestoneReward(platform, first.id, first.height).ok, false);
   const states = achievementStates(platform, first.height);
   assert.equal(states[0].claimed, true);
   assert.equal(states[1].unlocked, false);
@@ -42,15 +42,15 @@ test("height achievements unlock at their milestone and pay only once", () => {
 
 test("skin and crane achievements grant their item and mark claimed", () => {
   const platform = fakePlatform();
-  for (const entry of ACHIEVEMENTS.filter((item) => item.item)) {
-    const granted = claimAchievement(platform, entry.id, entry.height);
+  for (const entry of HEIGHT_MILESTONES.filter((item) => item.item)) {
+    const granted = redeemMilestoneReward(platform, entry.id, entry.height);
     assert.equal(granted.ok, true, entry.id);
     assert.deepEqual(granted.item, entry.item);
     assert.equal(granted.nuts, 0);
   }
   assert.equal(
     platform.store.get("achievementsClaimed").length,
-    ACHIEVEMENTS.filter((entry) => entry.item).length,
+    HEIGHT_MILESTONES.filter((entry) => entry.item).length,
   );
 });
 
@@ -60,9 +60,9 @@ test("daily share reward is paid once per local day", () => {
   const evening = new Date(2026, 10, 24, 22, 0);
   const nextDay = new Date(2026, 10, 25, 8, 0);
   assert.equal(dailyShareState(platform, morning).claimed, false);
-  assert.equal(markDailyShareClaimed(platform, morning), true);
+  assert.equal(markShareBonusClaimed(platform, morning), true);
   assert.equal(dailyShareState(platform, morning).claimed, true);
-  assert.equal(markDailyShareClaimed(platform, evening), false);
+  assert.equal(markShareBonusClaimed(platform, evening), false);
   assert.equal(dailyShareState(platform, nextDay).claimed, false);
-  assert.equal(markDailyShareClaimed(platform, nextDay), true);
+  assert.equal(markShareBonusClaimed(platform, nextDay), true);
 });

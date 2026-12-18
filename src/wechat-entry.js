@@ -1,5 +1,5 @@
 import { playDrop, playGameOver, playLandingFeedback, primeAudio, startMusic } from "./audio.js";
-import { StackGame } from "./game.js";
+import { TowerBuildGame } from "./game.js";
 import { platform, prepareShareCard, shareContent } from "./platform.js";
 import { WechatUI, touchPoint } from "./wechat-ui.js";
 
@@ -17,7 +17,7 @@ try {
   // 分享菜单失败不影响开局。
 }
 
-const game = new StackGame(canvas, {
+const game = new TowerBuildGame(canvas, {
   onStart() {
     startMusic();
     ui?.onStart();
@@ -58,7 +58,9 @@ const onTouchEnd = (event) => {
   const dy = point.y - start.y;
   const dx = point.x - start.x;
   if (Math.abs(dy) > SWIPE_THRESHOLD && Math.abs(dy) > Math.abs(dx) * 1.2) {
-    ui.swipeShop(dy < 0 ? "up" : "down");
+    const direction = dy < 0 ? "up" : "down";
+    if (ui.screen === "achievements") ui.swipeMilestoneSegments(direction);
+    else ui.swipeShop(direction);
     return;
   }
   ui.touch(point.x, point.y);

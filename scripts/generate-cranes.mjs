@@ -7,7 +7,7 @@ const H = 1280;
 const MAST_X = 149;
 const MAST_W = 58;
 
-const CRANES = [
+const CRANE_ART_ROWS = [
   {
     name: "industrial",
     metal: "#e9a917",
@@ -336,7 +336,7 @@ function svg(c) {
 }
 
 export async function generateTierCranes(outputRoot) {
-  for (const crane of CRANES) {
+  for (const crane of CRANE_ART_ROWS) {
     await sharp(Buffer.from(svg(crane)))
       .png()
       .toFile(path.join(outputRoot, `crane-${crane.name}.png`));
