@@ -17,15 +17,15 @@ AppID：wxe43d7ba9cc23b80d
 二、关于"公共库"驳回的澄清（关键）
 我并非使用公共库的场景，因此拿不出"不含业务逻辑的公共库"作为举证——我从未使用过任何第三方公共库。此前提交的 GitHub 链接是【原创源码与时间线证据】，用于证明我是代码的原始作者，而非作为"公共库"提交。恳请按"原创首发举证"而非"公共库举证"来审核，不要因源码含业务逻辑而直接否定。
 
-三、完整开发时间线（Git 提交历史，17 次提交，最早早于任何疑似雷同）
+三、完整开发时间线（Git 提交历史，19 次提交，最早早于任何疑似雷同）
 - 2026-11-15 first commit（项目创建）
 - 2026-11-17 上线出版、真机适配
 - 2026-11-18 核心玩法可玩
 - 此后持续迭代塔吊美术、箱皮、成就、每日分享、暂停等功能，直至 2026-12-16
-完整历史见：https://github.com/liuliang112/tadiao （17 次提交，含 v1.0 release：https://github.com/liuliang112/tadiao/releases/tag/v1.0 ，仓库 public、未加密、未混淆、核心代码有注释）
+完整历史见：https://github.com/liuliang112/tadiao （19 次提交，含 v1.0 release：https://github.com/liuliang112/tadiao/releases/tag/v1.0 ，仓库 public、未加密、未混淆、核心代码有注释）
 
 四、违规图示画面对比与本次代码整改
-平台"违规图示"中的对照游戏，与本游戏在塔吊造型、UI 布局、美术风格、文案上完全不同。收到客服与审核反馈后，本人已对审核点名的标识符进行专项整改：将 StackGame、MAX_SWING_ANGLE、drop()、land()、gameOver()、comboStage、combo、angularVelocity、CARGO_ART、CRANES、ACHIEVEMENTS、DAILY_SHARE_REWARD、claimAchievement、markDailyShareClaimed、scoreOf、paintScreenBackdrop、grantDailyShareReward、drawForgeImpactMark、isSimulatedRewardAd 等全部替换为项目专属命名，并同步调整成就页为「高度里程」徽章卡片版式，不再使用任务列表/右侧按钮/上一页下一页结构；同时将工坊、成就、好友榜、设置等二级页面整体配色由深蓝绿更换为深紫罗兰色系，与平台给出的雷同参考页在版式和配色上进一步区分。整改后已通过单元测试、代码检查、网页构建与微信小游戏构建。
+平台"违规图示"中的对照游戏，与本游戏在塔吊造型、UI 布局、美术风格、文案上完全不同。收到客服与审核反馈后，本人已对审核点名的标识符进行专项整改：将 StackGame、MAX_SWING_ANGLE、drop()、land()、gameOver()、comboStage、combo、angularVelocity、CARGO_ART、CRANES、ACHIEVEMENTS、DAILY_SHARE_REWARD、claimAchievement、markDailyShareClaimed、scoreOf、paintScreenBackdrop、grantDailyShareReward、drawForgeImpactMark、isSimulatedRewardAd 等全部替换为项目专属命名，并同步调整成就页为「高度里程」徽章卡片版式，不再使用任务列表/右侧按钮/上一页下一页结构；同时将工坊、成就、好友榜、设置等二级页面整体配色统一为深青色系（#10262f），成就页改为高度里程徽章卡片版式，与平台给出的雷同参考页在版式和配色上进一步区分。整改后已通过单元测试、代码检查、网页构建与微信小游戏构建。
 
 系统给出的雷同示例多为通用功能命名或常见玩法写法，不同开发者独立实现时可能自然趋同；本次已按反馈逐项改名并调整 UI 结构，恳请人工复核。
 
@@ -42,7 +42,7 @@ AppID：wxe43d7ba9cc23b80d
 
 《塔吊叠叠乐》首次上线：操控塔吊摆动、精准释放箱子堆叠，连续完美落箱触发连击特效，多种塔吊/箱皮/场景可解锁。
 
-原创举证：本游戏由开发者个人独立编写，基于微信原生 Canvas 2D，未使用任何第三方游戏引擎，未复用任何非开源游戏代码，也未使用任何第三方代码公共库。塔吊、箱皮、场景等美术素材均由项目内脚本程序化绘制生成。完整源码与开发时间线开源于 https://github.com/liuliang112/tadiao （最早提交 2026-11-15，17 次持续迭代，含 v1.0 release：https://github.com/liuliang112/tadiao/releases/tag/v1.0 ，仓库公开、未加密未混淆、核心代码有注释，release 长期保留）。
+原创举证：本游戏由开发者个人独立编写，基于微信原生 Canvas 2D，未使用任何第三方游戏引擎，未复用任何非开源游戏代码，也未使用任何第三方代码公共库。塔吊、箱皮、场景等美术素材均由项目内脚本程序化绘制生成。完整源码与开发时间线开源于 https://github.com/liuliang112/tadiao （最早提交 2026-11-15，19 次持续迭代，含 v1.0 release：https://github.com/liuliang112/tadiao/releases/tag/v1.0 ，仓库公开、未加密未混淆、核心代码有注释，release 长期保留）。
 
 因本人确未使用公共库，无法提供"不含业务逻辑的公共库"材料，恳请按原创源码举证人工复核代码相似度误判，谢谢。
 
