@@ -547,7 +547,7 @@ export class WechatUI {
   milestoneCardRect(index, top) {
     const col = index % 2;
     const row = Math.floor(index / 2);
-    return { x: 16 + col * 186, y: 170 + top + row * 154, width: 172, height: 142 };
+    return { x: 16 + col * 186, y: 166 + top + row * 214, width: 172, height: 198 };
   }
 
   // 统一的螺母 logo：六角螺母 + 金属渐变 + 中心孔。首页胶囊与成就卡共用同一造型。
@@ -578,7 +578,7 @@ export class WechatUI {
   // 卡片中部放「奖励本身」：塔吊/箱皮用已加载的真实素材，螺母用统一的螺母 logo。
   drawMilestoneRewardArt(ctx, entry, rect) {
     // 统一的展示框：所有奖励图按同一个尺寸居中裁切填满，尺度一致、等比不变形。
-    const artSize = 46;
+    const artSize = 80;
     const x = rect.x + (rect.width - artSize) / 2;
     const y = rect.y + 60;
     const w = artSize;
@@ -592,9 +592,9 @@ export class WechatUI {
       // 螺母奖励不是图片，改为在展示框下方单独一行显示（此分支的框留作背景）。
       const cx = x + w / 2;
       const cy = y + h / 2;
-      this.drawNutLogo(ctx, cx, cy - 8, 13);
+      this.drawNutLogo(ctx, cx, cy - 10, 18);
       ctx.fillStyle = "#ffe7a8";
-      ctx.font = "bold 12px sans-serif";
+      ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(`+${entry.nuts}`, cx, cy + 12);
@@ -683,14 +683,14 @@ export class WechatUI {
       this.roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 18);
       ctx.stroke();
 
-      const badgeX = rect.x + 32;
-      const badgeY = rect.y + 32;
+      const badgeX = rect.x + 36;
+      const badgeY = rect.y + 36;
       ctx.fillStyle = entry.claimed ? "#ffc857" : entry.unlocked ? "#7de0e8" : "#355560";
       ctx.beginPath();
-      ctx.arc(badgeX, badgeY, 20, 0, Math.PI * 2);
+      ctx.arc(badgeX, badgeY, 23, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = entry.unlocked || entry.claimed ? "#10242b" : "#a9c6d6";
-      ctx.font = "bold 13px sans-serif";
+      ctx.font = "bold 14px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(entry.height), badgeX, badgeY + 1);
@@ -698,11 +698,11 @@ export class WechatUI {
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 13px sans-serif";
-      ctx.fillText(entry.title || "高度奖励", rect.x + 60, rect.y + 28, 100);
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText(entry.title || "高度奖励", rect.x + 68, rect.y + 31, 96);
       ctx.fillStyle = "#9fbcc8";
-      ctx.font = "10px sans-serif";
-      ctx.fillText(entry.reward || "奖励准备中", rect.x + 60, rect.y + 46, 100);
+      ctx.font = "11px sans-serif";
+      ctx.fillText(entry.reward || "奖励准备中", rect.x + 68, rect.y + 51, 96);
 
       this.drawMilestoneRewardArt(ctx, entry, rect);
 
@@ -712,15 +712,15 @@ export class WechatUI {
           ? "可领取 · 点卡片"
           : `距解锁 ${Math.max(0, entry.height - this.bestClean)} 层`;
       ctx.fillStyle = entry.claimed ? "#ffd979" : entry.unlocked ? "#b8f0f5" : "#9db8bd";
-      ctx.font = "10px sans-serif";
-      ctx.fillText(status, rect.x + 14, rect.y + 116, 144);
+      ctx.font = "11px sans-serif";
+      ctx.fillText(status, rect.x + 14, rect.y + 160, 144);
 
       const progress = clamp(this.bestClean / Math.max(1, entry.height), 0, 1);
       ctx.fillStyle = "rgba(255,255,255,.08)";
-      this.roundRect(ctx, rect.x + 14, rect.y + 126, 144, 3, 1.5);
+      this.roundRect(ctx, rect.x + 14, rect.y + 178, 144, 3, 1.5);
       ctx.fill();
       ctx.fillStyle = accent;
-      this.roundRect(ctx, rect.x + 14, rect.y + 126, 144 * progress, 3, 1.5);
+      this.roundRect(ctx, rect.x + 14, rect.y + 178, 144 * progress, 3, 1.5);
       ctx.fill();
     });
 

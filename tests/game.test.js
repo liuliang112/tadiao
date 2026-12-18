@@ -934,12 +934,26 @@ test("milestone reward art: uniform square frame, skins stretched to match the w
   assert.match(css, /\.milestone-art-zone\.skin img\s*\{[^}]*object-fit:\s*fill/);
   assert.match(ui, /drawImage\(art, x, y, w, h\)/);
   // 塔吊是竖长图、塔臂在顶部：两端都从顶部取景并等比缩放，不能再居中裁掉塔臂。
-  assert.match(ui, /const artSize = 46/);
+  // 奖励图框要够大（真机卡片放大后图也要跟着大），只断言下限避免尺寸微调就破坏测试。
+  const artSize = Number(ui.match(/const artSize = (\d+)/)?.[1]);
+  assert.ok(artSize >= 60, `微信端奖励图框过小：${artSize}`);
   assert.match(css, /\.milestone-art-zone\.crane img\s*\{[^}]*object-position:\s*center 6%/);
   assert.match(ui, /const scale = w \/ art\.width/);
   assert.match(ui, /ctx\.drawImage\(art, 0, 0, art\.width, art\.height, x, y, w, dh\)/);
   const rewardArt = ui.slice(ui.indexOf("drawMilestoneRewardArt(ctx, entry, rect)"), ui.indexOf("drawAchievements(ctx)"));
   assert.doesNotMatch(rewardArt, /90 \/ 1280/);
+});
+
+test("wechat milestone cards are large enough to fill the screen", () => {
+  const base = path.dirname(fileURLToPath(import.meta.url));
+  const ui = fs.readFileSync(path.join(base, "../src/wechat-ui.js"), "utf8");
+  const rect = ui.match(/return \{ x: 16 \+ col \* 186, y: (\d+) \+ top \+ row \* (\d+), width: (\d+), height: (\d+) \}/);
+  assert.ok(rect, "找不到 milestoneCardRect 尺寸定义");
+  const [, y, rowStep, width, height] = rect.map(Number);
+  assert.ok(height >= 190, `微信端高度里程卡片过矮：${height}`);
+  assert.ok(width >= 170, `微信端高度里程卡片过窄：${width}`);
+  // 两行卡片（含行距）应铺满到提示行之前，避免真机下半屏大片留白。
+  assert.ok(y + rowStep + height >= 560, `卡片区未铺满：${y + rowStep + height}`);
 });
 
 test("carbon core glow is baked into the preview asset used by both clients", () => {
