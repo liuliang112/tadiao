@@ -75,6 +75,79 @@ test("WeChat achievement cards draw the new description without empty or undefin
   assert.ok(texts.every((text) => !/undefined|null|NaN/.test(text)), "no undefined copy");
 });
 
+test("WeChat achievement badge sits in the title row and never overlaps card text", () => {
+  // 徽章并入标题行左侧后，18 档卡片在 2×2 版式下的标题、两行描述都不能与徽章圆相交。
+  const noop = () => {};
+  const ui = Object.create(WechatUI.prototype);
+  const ctx = {
+    measureText: (text) => {
+      const size = Number((/(\d+(?:\.\d+)?)px/.exec(ctx.font) || [0, 10])[1]);
+      return { width: String(text).length * size * 0.72, actualBoundingBoxAscent: size * 0.8, actualBoundingBoxDescent: size * 0.2 };
+    },
+    createLinearGradient: () => ({ addColorStop: noop }),
+  };
+  for (const k of ["fill", "stroke", "beginPath", "moveTo", "lineTo", "arcTo", "ellipse",
+    "closePath", "fillRect", "drawImage", "save", "restore", "clip"]) ctx[k] = noop;
+  const texts = [];
+  const arcs = [];
+  ctx.fillText = (text, x, y, maxWidth) => {
+    const metrics = ctx.measureText(text);
+    const width = Math.min(metrics.width, maxWidth ?? Infinity);
+    const left = ctx.textAlign === "center" ? x - width / 2 : ctx.textAlign === "right" ? x - width : x;
+    const top = ctx.textBaseline === "middle" ? y - (metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent) / 2
+      : y - metrics.actualBoundingBoxAscent;
+    texts.push({ text: String(text), font: ctx.font, left, top, width,
+      height: metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent });
+  };
+  ctx.arc = (x, y, r) => {
+    if (r >= 12 && r <= 18) arcs.push({ x, y, r });
+  };
+  Object.assign(ui, {
+    screen: "achievements",
+    welcomeOpen: false,
+    achievementPage: 0,
+    platform: { load: () => [], save: () => {} },
+    bestClean: 1000,
+    bolts: 100,
+    game: { chromeShift: () => 0, assets: {}, render: () => {} },
+  });
+
+  const circleGap = (circle, rect) => {
+    const cx = Math.max(rect.left, Math.min(circle.x, rect.left + rect.width));
+    const cy = Math.max(rect.top, Math.min(circle.y, rect.top + rect.height));
+    return Math.hypot(circle.x - cx, circle.y - cy) - circle.r;
+  };
+
+  let cards = 0;
+  for (let page = 0; page < 5; page += 1) {
+    texts.length = 0;
+    arcs.length = 0;
+    ui.achievementPage = page;
+    ui.drawAchievements(ctx);
+    for (let index = 0; index < 4; index += 1) {
+      const rect = ui.milestoneCardRect(index, 0);
+      const badge = arcs.find((arc) => arc.x > rect.x + 8 && arc.x < rect.x + rect.width - 8
+        && arc.y > rect.y + 6 && arc.y < rect.y + rect.height - 6);
+      const inside = texts.filter((entry) => entry.left >= rect.x - 1 && entry.left < rect.x + rect.width
+        && entry.top >= rect.y - 1 && entry.top < rect.y + rect.height);
+      if (!badge || !inside.length) continue;
+      cards += 1;
+      const isBadgeNumber = (entry) => Math.hypot(entry.left + entry.width / 2 - badge.x,
+        entry.top + entry.height / 2 - badge.y) < badge.r;
+      const body = inside.filter((entry) => !isBadgeNumber(entry));
+      for (const entry of body) {
+        assert.ok(circleGap(badge, entry) > 0,
+          `第 ${page + 1} 段卡 ${index + 1} 的「${entry.text}」压到了层数徽章`);
+      }
+      const title = body.find((entry) => entry.font.includes("bold 14px"));
+      assert.ok(title && title.left - (badge.x + badge.r) >= 8, "标题与徽章至少留 8px 间距");
+      const desc = body.find((entry) => entry.font === "10px sans-serif" && entry.text.includes("叠到"));
+      assert.ok(desc && desc.top - (badge.y + badge.r) >= 4, "描述首行要在徽章底边下方 ≥4px");
+    }
+  }
+  assert.equal(cards, 18, "must verify all 18 milestone cards");
+});
+
 test("WeChat shop background cards are labeled as scenes, not paid currency", () => {
   // 背景目录没有 rank/label 字段，旧写法会回落到「吊钩币」，这里必须显式显示「场景」。
   assert.match(src, /this\.tab === "backgrounds"\s*\? "场景"/);

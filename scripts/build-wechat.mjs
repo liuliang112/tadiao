@@ -63,6 +63,9 @@ const PACK_IGNORE = [
   { type: "file", value: "申诉材料-塔吊叠叠乐.txt" },
   { type: "file", value: "小程序项目档案.md" },
   { type: "file", value: "README.md" },
+  // 云函数只走「云端部署」，运行时通过 wx.cloud.callFunction 调用，代码不需要进小游戏包；
+  // 目录本身保留（cloudfunctionRoot 仍指向它），开发者工具里照旧可单独上传部署。
+  { type: "folder", value: "cloudfunctions" },
   { type: "folder", value: "qa" },
   { type: "folder", value: "screenshots" },
   { type: "folder", value: "tests" },

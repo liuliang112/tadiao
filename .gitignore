@@ -6,6 +6,9 @@ dist/
 dist-preview/
 dist-wechat/
 
+# QA 截图与报告（本地产物，不进仓库）
+qa/
+
 # 本地生成的视频素材（体积大，非游戏运行依赖）
 generated-videos/
 

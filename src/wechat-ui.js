@@ -634,7 +634,7 @@ export class WechatUI {
     // 卡片顶部新增条件描述后，图框收小一档，把高度留给文字。
     const artSize = 62;
     const x = rect.x + (rect.width - artSize) / 2;
-    const y = rect.y + 72;
+    const y = rect.y + 76;
     const w = artSize;
     const h = artSize;
     ctx.save();
@@ -729,14 +729,19 @@ export class WechatUI {
       this.roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 18);
       ctx.stroke();
 
-      const badgeX = rect.x + 31;
-      const badgeY = rect.y + 31;
+      // 徽章并入标题行左侧（与网页端 .milestone-card-head 同构），
+      // 标题跟在徽章右侧，条件描述整体下沉到徽章下方并独占整行宽度，
+      // 避免圆形徽章压住描述首行、也和标题拉开 8px 的呼吸位。
+      const badgeRadius = 15;
+      const badgeX = rect.x + 14 + badgeRadius;
+      const badgeY = rect.y + 14 + badgeRadius;
+      const badgeBottom = badgeY + badgeRadius;
       ctx.fillStyle = entry.claimed ? "#ffc857" : entry.unlocked ? "#7de0e8" : "#355560";
       ctx.beginPath();
-      ctx.arc(badgeX, badgeY, 19, 0, Math.PI * 2);
+      ctx.arc(badgeX, badgeY, badgeRadius, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = entry.unlocked || entry.claimed ? "#10242b" : "#a9c6d6";
-      ctx.font = `bold ${String(entry.height).length >= 4 ? 11 : 14}px sans-serif`;
+      ctx.font = `bold ${String(entry.height).length >= 4 ? 10 : 12}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(entry.height), badgeX, badgeY + 1);
@@ -745,14 +750,16 @@ export class WechatUI {
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#fff";
       ctx.font = "bold 14px sans-serif";
-      ctx.fillText(entry.title || "高度奖励", rect.x + 58, rect.y + 30, 106);
+      const titleX = badgeX + badgeRadius + 8;
+      ctx.fillText(entry.title || "高度奖励", titleX, badgeY + 5, rect.x + rect.width - 14 - titleX);
 
       // 条件描述最多两行，明确写出「叠到多少层」；缺失时用同一条条件兜底，避免出现空文案。
+      // 首行基线下沉到徽章底边以下 5px，行高 12px，两行也不会碰到徽章或下方的奖励图。
       ctx.fillStyle = "#9fbcc8";
       ctx.font = "10px sans-serif";
       const descLines = wrapCanvasText(ctx, entry.desc || `叠到 ${entry.height} 层即可领取。`, 144, 2);
       descLines.forEach((line, lineIndex) => {
-        ctx.fillText(line, rect.x + 14, rect.y + 52 + lineIndex * 12, 144);
+        ctx.fillText(line, rect.x + 14, badgeBottom + 13 + lineIndex * 12, 144);
       });
 
       this.drawMilestoneRewardArt(ctx, entry, rect);
