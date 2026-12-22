@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HEIGHT_MILESTONES } from "../src/catalog.js";
+import { CURRENCY_NAME, HEIGHT_MILESTONES } from "../src/catalog.js";
 import {
   achievementRewardText,
   achievementStates,
   redeemMilestoneReward,
-  dailyShareState,
-  markShareBonusClaimed,
+  dailyShareTicket,
+  redeemDailyShareTicket,
   todayKey,
 } from "../src/rewards.js";
 
@@ -37,7 +37,7 @@ test("height achievements unlock at their milestone and pay only once", () => {
   const states = achievementStates(platform, first.height);
   assert.equal(states[0].claimed, true);
   assert.equal(states[1].unlocked, false);
-  assert.match(achievementRewardText(first), /螺母/);
+  assert.match(achievementRewardText(first), new RegExp(CURRENCY_NAME));
 });
 
 test("skin and crane achievements grant their item and mark claimed", () => {
@@ -59,10 +59,10 @@ test("daily share reward is paid once per local day", () => {
   const morning = new Date(2026, 10, 24, 9, 0);
   const evening = new Date(2026, 10, 24, 22, 0);
   const nextDay = new Date(2026, 10, 25, 8, 0);
-  assert.equal(dailyShareState(platform, morning).claimed, false);
-  assert.equal(markShareBonusClaimed(platform, morning), true);
-  assert.equal(dailyShareState(platform, morning).claimed, true);
-  assert.equal(markShareBonusClaimed(platform, evening), false);
-  assert.equal(dailyShareState(platform, nextDay).claimed, false);
-  assert.equal(markShareBonusClaimed(platform, nextDay), true);
+  assert.equal(dailyShareTicket(platform, morning).claimed, false);
+  assert.equal(redeemDailyShareTicket(platform, morning), true);
+  assert.equal(dailyShareTicket(platform, morning).claimed, true);
+  assert.equal(redeemDailyShareTicket(platform, evening), false);
+  assert.equal(dailyShareTicket(platform, nextDay).claimed, false);
+  assert.equal(redeemDailyShareTicket(platform, nextDay), true);
 });

@@ -56,6 +56,24 @@ await writeFile(
   ),
 );
 
+// 上传包只保留运行必需文件：即使开发者工具误把仓库根目录当项目打开，
+// 也把文档、测试、截图、源码与构建脚本排除在上传之外。
+const PACK_IGNORE = [
+  { type: "file", value: "project.private.config.json" },
+  { type: "file", value: "申诉材料-塔吊叠叠乐.txt" },
+  { type: "file", value: "小程序项目档案.md" },
+  { type: "file", value: "README.md" },
+  { type: "folder", value: "qa" },
+  { type: "folder", value: "screenshots" },
+  { type: "folder", value: "tests" },
+  { type: "folder", value: "scripts" },
+  { type: "folder", value: "src" },
+  { type: "folder", value: "public" },
+  { type: "folder", value: "node_modules" },
+  { type: "folder", value: "dist" },
+  { type: "folder", value: "dist-preview" },
+];
+
 await writeFile(`${outdir}/project.config.json`, JSON.stringify({
   ...previousConfig,
   appid,
@@ -63,6 +81,10 @@ await writeFile(`${outdir}/project.config.json`, JSON.stringify({
   compileType: "game",
   cloudfunctionRoot: "cloudfunctions/",
   setting: { ...previousConfig.setting, es6: true, minified: false, urlCheck: false },
+  packOptions: {
+    ...previousConfig.packOptions,
+    ignore: PACK_IGNORE,
+  },
 }, null, 2));
 
 await cp("wechat/open-data/index.js", `${outdir}/open-data/index.js`);

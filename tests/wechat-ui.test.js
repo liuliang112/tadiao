@@ -50,6 +50,36 @@ test("WeChat milestone route uses badge cards and vertical swipes, not a task li
   assert.equal(ui.achievementPage, 0, "segment swipe must not affect other screens");
 });
 
+test("WeChat achievement cards draw the new description without empty or undefined text", () => {
+  const texts = [];
+  const noop = () => {};
+  const ctx = {};
+  for (const k of ["fill", "stroke", "beginPath", "moveTo", "lineTo", "arc", "arcTo",
+    "ellipse", "closePath", "fillRect", "drawImage", "save", "restore", "clip"]) ctx[k] = noop;
+  ctx.fillText = (text) => texts.push(String(text));
+  ctx.measureText = (text) => ({ width: String(text).length * 10 });
+  ctx.createLinearGradient = () => ({ addColorStop: noop });
+  const ui = Object.create(WechatUI.prototype);
+  Object.assign(ui, {
+    screen: "achievements",
+    welcomeOpen: false,
+    achievementPage: 0,
+    platform: { load: () => [], save: () => {} },
+    bestClean: 24,
+    bolts: 100,
+    game: { chromeShift: () => 0, assets: {}, render: () => {} },
+  });
+  assert.doesNotThrow(() => ui.drawAchievements(ctx));
+  assert.ok(texts.some((text) => text.includes("叠到 24 层")), "description must be drawn");
+  assert.ok(texts.some((text) => text.includes("配重块")), "currency name must be drawn");
+  assert.ok(texts.every((text) => !/undefined|null|NaN/.test(text)), "no undefined copy");
+});
+
+test("WeChat shop background cards are labeled as scenes, not paid currency", () => {
+  // 背景目录没有 rank/label 字段，旧写法会回落到「吊钩币」，这里必须显式显示「场景」。
+  assert.match(src, /this\.tab === "backgrounds"\s*\? "场景"/);
+});
+
 test("WeChat shop switches pages by vertical swipe instead of next/prev buttons", () => {
   const shopAt = src.indexOf("drawShop(ctx) {");
   assert.ok(shopAt >= 0, "drawShop not found");
@@ -164,9 +194,9 @@ test("WeChat achievement and daily share rewards pay once through shared helpers
   assert.equal(ui.bolts, 150);
   ui.claimHeightAchievement("alt-12");
   assert.equal(ui.bolts, 150);
-  ui.grantShareBonus();
+  ui.settleShareTicket();
   assert.equal(ui.bolts, 250);
-  ui.grantShareBonus();
+  ui.settleShareTicket();
   assert.equal(ui.bolts, 250);
 });
 

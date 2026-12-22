@@ -1,6 +1,6 @@
 // 成就 / 每日分享奖励的纯数据层：网页与微信小游戏共用同一套判定和日期去重。
 // 只依赖 platform.load/save，不碰游戏判定、渲染或Canvas。
-import { HEIGHT_MILESTONES, DAILY_SHARE_BONUS, craneById, skinById } from "./catalog.js";
+import { CURRENCY_NAME, HEIGHT_MILESTONES, DAILY_SHARE_BONUS, craneById, skinById } from "./catalog.js";
 
 const CLAIMED_KEY = "achievementsClaimed";
 
@@ -20,7 +20,7 @@ export function rewardItemName(item) {
 
 export function achievementRewardText(entry) {
   const parts = [];
-  if (entry.nuts) parts.push(`螺母 +${entry.nuts}`);
+  if (entry.nuts) parts.push(`${CURRENCY_NAME} +${entry.nuts}`);
   const itemName = rewardItemName(entry.item);
   if (itemName) parts.push(itemName);
   return parts.join(" · ");
@@ -53,19 +53,24 @@ export function redeemMilestoneReward(platform, id, bestClean) {
   return { ok: true, nuts: entry.nuts || 0, item: entry.item || null, reward: achievementRewardText(entry) };
 }
 
-export function dailyShareState(platform, now = new Date()) {
+export function dailyShareTicket(platform, now = new Date()) {
   const record = platform.load(DAILY_SHARE_BONUS.flag, null);
-  const claimed = Boolean(record && typeof record === "object" && record.date === todayKey(now));
+  const claimed = Boolean(record && typeof record === "object" && isSameDay(record, todayKey(now)));
   return {
     claimed,
     nuts: DAILY_SHARE_BONUS.nuts,
-    text: claimed ? "今日已领，明天再来" : `今日可领 +${DAILY_SHARE_BONUS.nuts} 螺母`,
+    text: claimed ? "今天的分享奖励已领" : `今日分享可领 ${DAILY_SHARE_BONUS.nuts} ${CURRENCY_NAME}`,
   };
 }
 
-// 分享成功后再调用；返回 false 表示今天已经领过，不会重复发。
-export function markShareBonusClaimed(platform, now = new Date()) {
-  if (dailyShareState(platform, now).claimed) return false;
-  platform.save(DAILY_SHARE_BONUS.flag, { date: todayKey(now) });
+// 旧存档只记了 { date }，新版再多记一个 version 便于以后换结构时不误判。
+function isSameDay(record, day) {
+  return record.day === day || record.date === day;
+}
+
+// 分享成功后再调用；返回 false 表示今天这张票券已经用掉，不会重复发。
+export function redeemDailyShareTicket(platform, now = new Date()) {
+  if (dailyShareTicket(platform, now).claimed) return false;
+  platform.save(DAILY_SHARE_BONUS.flag, { version: 2, day: todayKey(now) });
   return true;
 }

@@ -1,25 +1,22 @@
+import { createRewardGate } from "./core/ad-gate.js";
+import { pulse } from "./core/haptics.js";
+import { postOpenDataMessage, resizeSharedCanvas } from "./core/open-data.js";
+import { readValue, writeValue } from "./core/storage.js";
 import { createShareImageUrl, SHARE_IMAGE_URL } from "./share-card.js";
 
 const isWeChat = typeof wx !== "undefined";
 
+// 本文件是「业务适配层」：通用能力（存档 / 激励视频 / 触感 / 开放数据域）放在 src/core，
+// 这里只保留本项目自己的运营配置、分享文案、榜单字段与商品定义，保证业务逻辑始终在主包。
+
 // 激励视频广告位：开通流量主后，在「流量主 → 广告管理 → 激励视频」创建广告位，
 // 把生成的 adunit-xxx 填进来即可生效；留空时正式版不会出现任何广告入口。
 // 两个场景可分别配置，未单独配置时回退到另一个已配置的广告位。
-const REWARD_AD_UNIT_IDS = {
-  continue: "",
-  coins: "",
-};
+const AD_SCENES = ["continue", "coins"];
 
-// 供配置和单元测试使用，运行时也支持后续改成后台下发。
-export function configureRewardAds(ids = {}) {
-  for (const scene of ["continue", "coins"]) {
-    if (typeof ids[scene] === "string") REWARD_AD_UNIT_IDS[scene] = ids[scene].trim();
-  }
-}
-
-function rewardUnitId(scene) {
-  return REWARD_AD_UNIT_IDS[scene] || REWARD_AD_UNIT_IDS.continue || REWARD_AD_UNIT_IDS.coins;
-}
+// 好友榜 KV 字段：沿用微信开放数据域官方榜单协议，改名会导致历史成绩丢失。
+const SCORE_FIELDS = { clean: "cleanHeight", best: "bestClean", explore: "explore" };
+const FRIEND_BOARD = { width: 342, height: 470, type: "ranking", key: "bestClean" };
 
 function isDeveloperPreviewEnv() {
   try {
@@ -36,19 +33,23 @@ function isDeveloperPreviewEnv() {
   }
 }
 
-// 未配置广告位时，开发版用模拟广告提前走通奖励流程；正式版不模拟。
-function isLocalAdDryRun(scene) {
-  return isWeChat && !rewardUnitId(scene) && isDeveloperPreviewEnv();
+const rewardGate = createRewardGate({
+  scenes: AD_SCENES,
+  // 未配置广告位时，开发版用模拟广告提前走通奖励流程；正式版不模拟。
+  rehearse: isDeveloperPreviewEnv,
+});
+
+// 供配置和单元测试使用，运行时也支持后续改成后台下发。
+export function configureRewardAds(ids = {}) {
+  rewardGate.configure(ids);
 }
 
 export function rewardAdAvailable(scene) {
-  if (!isWeChat) return false;
-  if (rewardUnitId(scene)) return typeof wx.createRewardedVideoAd === "function";
-  return isLocalAdDryRun(scene);
+  return rewardGate.available(scene);
 }
 
 export function isRewardAdPreview(scene) {
-  return rewardAdAvailable(scene) && isLocalAdDryRun(scene);
+  return rewardGate.available(scene) && rewardGate.rehearsing(scene);
 }
 
 export { SHARE_IMAGE_URL } from "./share-card.js";
@@ -82,26 +83,11 @@ export const platform = {
   },
 
   load(key, fallback = 0) {
-    try {
-      if (isWeChat) {
-        const value = wx.getStorageSync(key);
-        if (value === "" || value === undefined || value === null) return fallback;
-        return value;
-      }
-      const value = localStorage.getItem(key);
-      return value === null ? fallback : JSON.parse(value);
-    } catch {
-      return fallback;
-    }
+    return readValue(key, fallback);
   },
 
   save(key, value) {
-    try {
-      if (isWeChat) wx.setStorageSync(key, value);
-      else localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // The game remains playable if storage is unavailable.
-    }
+    writeValue(key, value);
   },
 
   login() {
@@ -134,23 +120,15 @@ export const platform = {
   },
 
   hideSharedCanvas() {
-    if (!isWeChat || !wx.getOpenDataContext) return;
-    try {
-      const shared = wx.getOpenDataContext().canvas;
-      shared.width = 1;
-      shared.height = 1;
-    } catch {
-      // 没有开放数据域时不影响点击。
-    }
+    if (!isWeChat) return;
+    resizeSharedCanvas(1, 1);
   },
 
   openFriendRank() {
-    if (!isWeChat || !wx.getOpenDataContext) return null;
-    const context = wx.getOpenDataContext();
-    const shared = context.canvas;
-    shared.width = 342;
-    shared.height = 470;
-    context.postMessage({ type: "ranking", key: "bestClean" });
+    if (!isWeChat) return null;
+    const shared = resizeSharedCanvas(FRIEND_BOARD.width, FRIEND_BOARD.height);
+    if (!shared) return null;
+    postOpenDataMessage({ type: FRIEND_BOARD.type, key: FRIEND_BOARD.key });
     return shared;
   },
 
@@ -160,9 +138,9 @@ export const platform = {
     const value = (score) => JSON.stringify({ wxgame: { score, update_time: updateTime } });
     wx.setUserCloudStorage({
       KVDataList: [
-        { key: "cleanHeight", value: value(cleanHeight) },
-        { key: "bestClean", value: value(cleanHeight) },
-        { key: "explore", value: value(exploreHeight) },
+        { key: SCORE_FIELDS.clean, value: value(cleanHeight) },
+        { key: SCORE_FIELDS.best, value: value(cleanHeight) },
+        { key: SCORE_FIELDS.explore, value: value(exploreHeight) },
       ],
     });
   },
@@ -244,65 +222,24 @@ export const platform = {
       const result = await callFunction("commerce", { action: "spend", productId });
       return result.success ? result : { success: false, reason: result.reason || "购买失败" };
     } catch (error) {
-      return { success: false, reason: error?.errMsg || error?.message || "购买失败" };
+      return { success: false, reason: error?.errMsg || "购买失败" };
     }
   },
 
   rewardAdAvailable(scene) {
-    return rewardAdAvailable(scene);
+    return rewardGate.available(scene);
   },
 
   isRewardAdPreview(scene) {
     return isRewardAdPreview(scene);
   },
 
-  // 播放激励视频。只有 isEnded 为真才算看完，中途退出不发奖励。
   showRewardAd(scene = "continue") {
-    if (!rewardAdAvailable(scene)) {
-      return Promise.resolve({ success: false, reason: "广告暂未开放" });
-    }
-    if (isLocalAdDryRun(scene)) {
-      return new Promise((resolve) => {
-        setTimeout(() => resolve({ success: true, simulated: true }), 700);
-      });
-    }
-
-    let ad;
-    try {
-      ad = wx.createRewardedVideoAd({ adUnitId: rewardUnitId(scene) });
-    } catch {
-      return Promise.resolve({ success: false, reason: "广告暂未开放" });
-    }
-    if (!ad || typeof ad.show !== "function") {
-      return Promise.resolve({ success: false, reason: "广告暂未开放" });
-    }
-
-    return new Promise((resolve) => {
-      let settled = false;
-      let timer;
-      let onClose;
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (onClose) ad.offClose?.(onClose);
-        resolve(result);
-      };
-      onClose = (result) => {
-        finish(result?.isEnded
-          ? { success: true }
-          : { success: false, reason: "要看完广告才能拿到奖励" });
-      };
-      ad.onClose?.(onClose);
-      timer = setTimeout(() => finish({ success: false, reason: "广告加载超时，请稍后再试" }), 30000);
-      Promise.resolve(ad.load?.())
-        .then(() => ad.show())
-        .catch(() => finish({ success: false, reason: "广告加载失败，请稍后再试" }));
-    });
+    return rewardGate.play(scene);
   },
 
   vibrateFeedback(rating) {
-    if (!isWeChat || !wx.vibrateShort) return;
-    wx.vibrateShort({ type: rating === "perfect" || rating === "great" ? "medium" : "light" });
+    if (!isWeChat) return;
+    pulse(rating === "perfect" || rating === "great" ? "medium" : "light");
   },
 };

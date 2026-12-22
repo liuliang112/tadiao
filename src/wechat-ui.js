@@ -5,6 +5,7 @@ import {
   BACKGROUNDS,
   COIN_PACKS,
   CRANE_CATALOG,
+  CURRENCY_NAME,
   SKINS,
   WELCOME_GIFT,
   sortByRank,
@@ -16,8 +17,8 @@ import {
 import {
   achievementStates,
   redeemMilestoneReward,
-  dailyShareState,
-  markShareBonusClaimed,
+  dailyShareTicket,
+  redeemDailyShareTicket,
 } from "./rewards.js";
 
 const W = 390;
@@ -32,6 +33,30 @@ const TABS = [
 ];
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+// 成就描述最多两行：按字逐个测量宽度，超长时在末行补省略号，避免压到下方的奖励图。
+function wrapCanvasText(ctx, text, maxWidth, maxLines = 2) {
+  const chars = [...String(text || "")];
+  const lines = [];
+  let line = "";
+  for (const char of chars) {
+    const candidate = line + char;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = char;
+      if (lines.length === maxLines) break;
+    } else {
+      line = candidate;
+    }
+  }
+  if (lines.length < maxLines && line) lines.push(line);
+  if (lines.length === maxLines && lines.join("").length < chars.length) {
+    let last = lines[maxLines - 1];
+    while (last && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1);
+    lines[maxLines - 1] = `${last}…`;
+  }
+  return lines;
+}
 
 // 二级页统一深青，与网页端一致；只靠标题和强调色区分页面。
 // 首页等非二级页返回 null，保留实时画布背景。
@@ -240,7 +265,7 @@ export class WechatUI {
 
   price(item) {
     if (item.price === 0) return "免费";
-    return `${item.price} 螺母`;
+    return `${item.price} ${CURRENCY_NAME}`;
   }
 
   roundRect(ctx, x, y, width, height, radius) {
@@ -399,25 +424,25 @@ export class WechatUI {
 
   drawHome(ctx) {
     const top = this.game.chromeShift();
-    // 塔臂末端的右下方浮动胶囊：螺母在上、每日分享在下，替代顶部 logo/钱包和底部黄条。
+    // 塔臂末端的右下方浮动胶囊：配重块在上、每日分享在下，替代顶部 logo/钱包和底部黄条。
     const boltY = 144 + top;
-    this.panel(ctx, 272, boltY, 100, 28, 14, "rgba(8,24,33,.62)");
+    this.panel(ctx, 260, boltY, 112, 28, 14, "rgba(8,24,33,.62)");
     ctx.strokeStyle = "rgba(255,255,255,.14)";
     ctx.lineWidth = 1;
-    this.roundRect(ctx, 272, boltY, 100, 28, 14);
+    this.roundRect(ctx, 260, boltY, 112, 28, 14);
     ctx.stroke();
-    this.drawNutLogo(ctx, 287, boltY + 14, 8);
+    this.drawNutLogo(ctx, 276, boltY + 14, 8);
     ctx.font = "600 11px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#eaf6f8";
-    ctx.fillText("螺母", 298, boltY + 14);
+    ctx.fillText(CURRENCY_NAME, 288, boltY + 14);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
     ctx.fillStyle = "#ffd98a";
-    ctx.fillText(formatBolts(this.bolts), 363, boltY + 14);
+    ctx.fillText(formatBolts(this.bolts), 364, boltY + 14);
 
-    const share = dailyShareState(this.platform);
+    const share = dailyShareTicket(this.platform);
     const shareY = boltY + 36;
     this.panel(ctx, 172, shareY, 200, 28, 14,
       share.claimed ? "rgba(8,24,33,.56)" : "rgba(30,30,12,.62)");
@@ -432,8 +457,8 @@ export class WechatUI {
     ctx.font = "600 9px sans-serif";
     ctx.fillStyle = share.claimed ? "#9fb8c2" : "#ffe6a1";
     ctx.fillText(share.claimed
-      ? "每日分享一次 · 今日已领"
-      : `每日分享 +${share.nuts} 螺母 · 今日可领`, 199, shareY + 14);
+      ? "今日分享奖励已领 · 明天再来"
+      : `今日战绩发好友 · 领 ${share.nuts} ${CURRENCY_NAME}`, 199, shareY + 14);
 
     // 单一底部面板：顶边对齐箱子落点（534，约 77%），画布不再另画一块地面，
     // 避免「画布地面块 + UI 面板块」上下叠成两块、中间露天空缝。
@@ -550,37 +575,66 @@ export class WechatUI {
     return { x: 16 + col * 186, y: 166 + top + row * 214, width: 172, height: 198 };
   }
 
-  // 统一的螺母 logo：六角螺母 + 金属渐变 + 中心孔。首页胶囊与成就卡共用同一造型。
+  // 统一的配重块 logo：上窄下宽的混凝土配重、顶部吊耳、中间一道吊装槽。
+  // 内部字段仍沿用 nut(s) 命名，这里只换图标画法；首页胶囊与成就卡共用同一造型。
   drawNutLogo(ctx, cx, cy, radius) {
+    const height = radius * 1.35;
+    const topWidth = radius * 1.2;
+    const bottomWidth = radius * 1.7;
+    const top = cy - height / 2;
+    const bottom = cy + height / 2;
     ctx.save();
+    // 顶部吊耳：小圆环，尺寸很小也保留一圈深色轮廓。
+    ctx.strokeStyle = "#7d4f0b";
+    ctx.lineWidth = Math.max(1, radius * .2);
     ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const angle = Math.PI / 6 + i * Math.PI / 3;
-      const px = cx + Math.cos(angle) * radius;
-      const py = cy + Math.sin(angle) * radius;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    const metal = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-    metal.addColorStop(0, "#fff0b8");
+    ctx.arc(cx, top - radius * .12, radius * .3, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    // 梯形块体：上窄下宽，和圆形/六角形的货币图标明显不同。
+    const metal = ctx.createLinearGradient(cx - bottomWidth / 2, top, cx + bottomWidth / 2, bottom);
+    metal.addColorStop(0, "#fff2c2");
     metal.addColorStop(.45, "#ffc857");
-    metal.addColorStop(1, "#b87d16");
+    metal.addColorStop(1, "#a86c0e");
+    ctx.beginPath();
+    ctx.moveTo(cx - topWidth / 2, top);
+    ctx.lineTo(cx + topWidth / 2, top);
+    ctx.lineTo(cx + bottomWidth / 2, bottom);
+    ctx.lineTo(cx - bottomWidth / 2, bottom);
+    ctx.closePath();
     ctx.fillStyle = metal;
     ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius * .42, 0, Math.PI * 2);
-    ctx.fillStyle = "#0d1c26";
-    ctx.fill();
+    // 顶面亮边 + 底面暗边，让 8px 小图标也能看出厚度。
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fillRect(cx - topWidth / 2, top, topWidth, Math.max(1, height * .12));
+    ctx.fillStyle = "rgba(80,45,4,.5)";
+    ctx.fillRect(cx - bottomWidth / 2, bottom - Math.max(1, height * .12), bottomWidth, Math.max(1, height * .12));
+    // 中间的吊装槽：小尺寸下最清晰的一块深色细节。
+    ctx.fillStyle = "rgba(22,24,20,.82)";
+    ctx.fillRect(
+      cx - radius * .26,
+      top + height * .3,
+      radius * .52,
+      Math.max(1.5, height * .16),
+    );
+    // 大图标再补两道竖向凹槽，小图标不画以免糊成一团。
+    if (radius >= 12) {
+      ctx.fillStyle = "rgba(80,45,4,.38)";
+      const groove = Math.max(1, radius * .08);
+      const grooveTop = top + height * .5;
+      const grooveHeight = height * .36;
+      ctx.fillRect(cx - radius * .42, grooveTop, groove, grooveHeight);
+      ctx.fillRect(cx + radius * .34, grooveTop, groove, grooveHeight);
+    }
     ctx.restore();
   }
 
-  // 卡片中部放「奖励本身」：塔吊/箱皮用已加载的真实素材，螺母用统一的螺母 logo。
+  // 卡片中部放「奖励本身」：塔吊/箱皮用已加载的真实素材，配重块用统一的块状图标。
   drawMilestoneRewardArt(ctx, entry, rect) {
     // 统一的展示框：所有奖励图按同一个尺寸居中裁切填满，尺度一致、等比不变形。
-    const artSize = 80;
+    // 卡片顶部新增条件描述后，图框收小一档，把高度留给文字。
+    const artSize = 62;
     const x = rect.x + (rect.width - artSize) / 2;
-    const y = rect.y + 60;
+    const y = rect.y + 72;
     const w = artSize;
     const h = artSize;
     ctx.save();
@@ -589,15 +643,7 @@ export class WechatUI {
     ctx.fillStyle = "rgba(12,9,28,.45)";
     ctx.fillRect(x, y, w, h);
     if (entry.nuts) {
-      // 螺母奖励不是图片，改为在展示框下方单独一行显示（此分支的框留作背景）。
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      this.drawNutLogo(ctx, cx, cy - 10, 18);
-      ctx.fillStyle = "#ffe7a8";
-      ctx.font = "bold 14px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(`+${entry.nuts}`, cx, cy + 12);
+      this.drawNutLogo(ctx, x + w / 2, y + h / 2, 18);
     } else if (entry.item?.type === "crane") {
       const crane = craneById(entry.item.id);
       const art = this.game.assets[`crane${crane.spriteIndex}`];
@@ -632,7 +678,7 @@ export class WechatUI {
     this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
     const claimedCount = states.filter((entry) => entry.claimed).length;
 
-    // 顶部总览：高度 / 已领取 / 螺母三列，视觉重心与「任务列表」完全不同。
+    // 顶部总览：高度 / 已领取 / 配重块三列，视觉重心与「任务列表」完全不同。
     this.panel(ctx, 18, 72 + top, 354, 54, 16, "#1c3a44");
     ctx.strokeStyle = "rgba(255,255,255,.08)";
     ctx.lineWidth = 1;
@@ -647,7 +693,7 @@ export class WechatUI {
     const stats = [
       { x: 77, label: "最高", value: `${this.bestClean} 层` },
       { x: 195, label: "已领取", value: `${claimedCount}/${states.length}` },
-      { x: 313, label: "螺母", value: formatBolts(this.bolts) },
+      { x: 313, label: CURRENCY_NAME, value: formatBolts(this.bolts) },
     ];
     stats.forEach((item) => {
       ctx.fillStyle = "#9db8bd";
@@ -683,14 +729,14 @@ export class WechatUI {
       this.roundRect(ctx, rect.x, rect.y, rect.width, rect.height, 18);
       ctx.stroke();
 
-      const badgeX = rect.x + 36;
-      const badgeY = rect.y + 36;
+      const badgeX = rect.x + 31;
+      const badgeY = rect.y + 31;
       ctx.fillStyle = entry.claimed ? "#ffc857" : entry.unlocked ? "#7de0e8" : "#355560";
       ctx.beginPath();
-      ctx.arc(badgeX, badgeY, 23, 0, Math.PI * 2);
+      ctx.arc(badgeX, badgeY, 19, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = entry.unlocked || entry.claimed ? "#10242b" : "#a9c6d6";
-      ctx.font = "bold 14px sans-serif";
+      ctx.font = `bold ${String(entry.height).length >= 4 ? 11 : 14}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(String(entry.height), badgeX, badgeY + 1);
@@ -699,12 +745,22 @@ export class WechatUI {
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "#fff";
       ctx.font = "bold 14px sans-serif";
-      ctx.fillText(entry.title || "高度奖励", rect.x + 68, rect.y + 31, 96);
+      ctx.fillText(entry.title || "高度奖励", rect.x + 58, rect.y + 30, 106);
+
+      // 条件描述最多两行，明确写出「叠到多少层」；缺失时用同一条条件兜底，避免出现空文案。
       ctx.fillStyle = "#9fbcc8";
-      ctx.font = "11px sans-serif";
-      ctx.fillText(entry.reward || "奖励准备中", rect.x + 68, rect.y + 51, 96);
+      ctx.font = "10px sans-serif";
+      const descLines = wrapCanvasText(ctx, entry.desc || `叠到 ${entry.height} 层即可领取。`, 144, 2);
+      descLines.forEach((line, lineIndex) => {
+        ctx.fillText(line, rect.x + 14, rect.y + 52 + lineIndex * 12, 144);
+      });
 
       this.drawMilestoneRewardArt(ctx, entry, rect);
+
+      // 奖励文字统一放在图框下方，避免和标题、条件描述挤在同一个文字块里。
+      ctx.fillStyle = "#ffd77a";
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillText(entry.reward || "奖励准备中", rect.x + 14, rect.y + 150, 144);
 
       const status = entry.claimed
         ? "已领取 · 仓库可查看"
@@ -712,16 +768,19 @@ export class WechatUI {
           ? "可领取 · 点卡片"
           : `距解锁 ${Math.max(0, entry.height - this.bestClean)} 层`;
       ctx.fillStyle = entry.claimed ? "#ffd979" : entry.unlocked ? "#b8f0f5" : "#9db8bd";
-      ctx.font = "11px sans-serif";
-      ctx.fillText(status, rect.x + 14, rect.y + 160, 144);
+      ctx.font = "10px sans-serif";
+      ctx.fillText(status, rect.x + 14, rect.y + 167, 144);
 
-      const progress = clamp(this.bestClean / Math.max(1, entry.height), 0, 1);
-      ctx.fillStyle = "rgba(255,255,255,.08)";
-      this.roundRect(ctx, rect.x + 14, rect.y + 178, 144, 3, 1.5);
-      ctx.fill();
-      ctx.fillStyle = accent;
-      this.roundRect(ctx, rect.x + 14, rect.y + 178, 144 * progress, 3, 1.5);
-      ctx.fill();
+      // 六格吊装刻度替代连续进度条：一格一格数，比一根长条更像工地仪表。
+      const ratio = clamp(this.bestClean / Math.max(1, entry.height), 0, 1);
+      const lit = Math.ceil(ratio * 6);
+      const tickWidth = 19;
+      const tickGap = 5.8;
+      for (let tick = 0; tick < 6; tick += 1) {
+        ctx.fillStyle = tick < lit ? accent : "rgba(255,255,255,.1)";
+        this.roundRect(ctx, rect.x + 14 + tick * (tickWidth + tickGap), rect.y + 181, tickWidth, 4, 2);
+        ctx.fill();
+      }
     });
 
     ctx.textAlign = "center";
@@ -742,7 +801,7 @@ export class WechatUI {
     this.drawBackHeader(ctx, top, "吊装工坊", 38 + top);
     ctx.textAlign = "right";
     ctx.font = "bold 12px sans-serif";
-    ctx.fillText(`螺母 ${formatBolts(this.bolts)}`, 370, 37 + top);
+    ctx.fillText(`${CURRENCY_NAME} ${formatBolts(this.bolts)}`, 370, 37 + top);
     TABS.forEach(([id, label], index) => {
       const x = 16 + index * 91;
       this.panel(ctx, x, 58 + top, 84, 34, 17, this.tab === id ? "#f1f5f4" : "transparent");
@@ -784,7 +843,11 @@ export class WechatUI {
       : item.rank === "稀有" ? "#d7a6ff"
         : item.rank === "高级" ? "#7eb6ff" : "#8cd6ad";
     ctx.font = "bold 9px sans-serif";
-    ctx.fillText(item.rank || item.label || "吊钩币", x + 10, y + 104);
+    // 背景分类没有 rank/label 字段，不能回落到付费货币名，统一显示「场景」。
+    const categoryLabel = this.tab === "backgrounds"
+      ? "场景"
+      : item.rank || item.label || "吊钩币";
+    ctx.fillText(categoryLabel, x + 10, y + 104);
     ctx.fillStyle = "#fff";
     ctx.font = "bold 14px sans-serif";
     ctx.fillText(item.name || `${item.coins} 吊钩币`, x + 10, y + 122);
@@ -795,7 +858,7 @@ export class WechatUI {
     if (this.tab === "coins") status = this.paymentEnabled ? `¥${item.price}` : "尚未开通";
     else if (selected) status = "使用中";
     else if (owned) status = "已拥有";
-    else if (item.unlock > 0 && item.price > 0) status = `${item.unlock} 层 · ${item.price} 螺母`;
+    else if (item.unlock > 0 && item.price > 0) status = `${item.unlock} 层 · ${item.price} ${CURRENCY_NAME}`;
     ctx.fillText(status, x + 10, y + 145);
   }
 
@@ -862,7 +925,7 @@ export class WechatUI {
     const earned = this.result?.earnedBolts || 0;
     ctx.fillStyle = "#2c2446";
     ctx.font = "bold 18px sans-serif";
-    ctx.fillText(earned > 0 ? `本局螺母 +${earned}` : "本局没有新螺母", W / 2, 250 + top);
+    ctx.fillText(earned > 0 ? `本局${CURRENCY_NAME} +${earned}` : `本局没有新${CURRENCY_NAME}`, W / 2, 250 + top);
     const buttons = [];
     let y = 286 + top;
     const adContinue = Boolean(this.result?.canAdContinue) && this.platform.rewardAdAvailable?.("continue");
@@ -881,10 +944,10 @@ export class WechatUI {
     this.button(ctx, 44, y, 302, 48, "重新开始", true);
     y += 58;
     buttons.push({ id: "share", y, h: 48 });
-    const shareState = dailyShareState(this.platform);
+    const shareState = dailyShareTicket(this.platform);
     this.button(ctx, 44, y, 302, 48, shareState.claimed
-      ? "发给好友比一层 · 今日奖励已领"
-      : `发给好友比一层 · 每日 +${shareState.nuts} 螺母`);
+      ? "发给好友比一层（今日分享奖励已领）"
+      : `发给好友比一层 · 领 ${shareState.nuts} ${CURRENCY_NAME}`);
     y += 58;
     buttons.push({ id: "home", y, h: 48 });
     this.button(ctx, 44, y, 302, 48, "返回首页");
@@ -893,7 +956,7 @@ export class WechatUI {
       const label = this.platform.isRewardAdPreview?.("coins") ? "（预览）" : "";
       buttons.push({ id: "ad-coins", y, h: 48 });
       this.button(ctx, 44, y, 302, 48,
-        this.adBusy === "coins" ? "广告加载中…" : `看广告领 30 螺母${label}`);
+        this.adBusy === "coins" ? "广告加载中…" : `看广告领 30 ${CURRENCY_NAME}${label}`);
     }
     this.resultButtons = buttons;
   }
@@ -922,7 +985,7 @@ export class WechatUI {
     } else {
       this.bolts += 30;
       this.save();
-      this.showToast(`${preview}螺母 +30`);
+      this.showToast(`${preview}${CURRENCY_NAME} +30`);
     }
   }
 
@@ -953,7 +1016,7 @@ export class WechatUI {
         return;
       }
       if (this.bolts < item.price) {
-        this.showToast("螺母不够");
+        this.showToast(`${CURRENCY_NAME}不够`);
         return;
       }
       this.pendingExchange = item;
@@ -980,7 +1043,7 @@ export class WechatUI {
     this.pendingExchange = null;
     if (!item) return;
     if (this.bestClean < item.unlock || this.bolts < item.price) {
-      this.showToast(this.bolts < item.price ? "螺母不够" : `到 ${item.unlock} 层才能换`);
+      this.showToast(this.bolts < item.price ? `${CURRENCY_NAME}不够` : `到 ${item.unlock} 层才能换`);
       return;
     }
     this.bolts -= item.price;
@@ -1006,8 +1069,8 @@ export class WechatUI {
     ctx.fillText(item.name, W / 2, 262);
     ctx.fillStyle = "#5d717a";
     ctx.font = "bold 13px sans-serif";
-    ctx.fillText(`花费 ${item.price} 螺母`, W / 2, 300);
-    ctx.fillText(`兑换后还剩 ${formatBolts(this.bolts - item.price)} 螺母`, W / 2, 324);
+    ctx.fillText(`花费 ${item.price} ${CURRENCY_NAME}`, W / 2, 300);
+    ctx.fillText(`兑换后还剩 ${formatBolts(this.bolts - item.price)} ${CURRENCY_NAME}`, W / 2, 324);
     this.button(ctx, 58, 372, 120, 48, "再想想");
     this.button(ctx, 196, 372, 136, 48, "确认兑换", true);
   }
@@ -1096,21 +1159,21 @@ export class WechatUI {
     this.showToast(`成就达成，${granted.reward}`);
   }
 
-  grantShareBonus() {
-    const state = dailyShareState(this.platform);
-    if (state.claimed || !markShareBonusClaimed(this.platform)) {
+  settleShareTicket() {
+    const state = dailyShareTicket(this.platform);
+    if (state.claimed || !redeemDailyShareTicket(this.platform)) {
       this.showToast("今日分享奖励已领，明天再来");
       return;
     }
     this.bolts += state.nuts;
     this.save();
     this.game.render();
-    this.showToast(`分享成功，螺母 +${state.nuts}`);
+    this.showToast(`分享成功，${state.nuts} ${CURRENCY_NAME}已入库`);
   }
 
   async shareFromHome() {
     const sent = await this.platform.share();
-    if (sent) this.grantShareBonus();
+    if (sent) this.settleShareTicket();
     else this.showToast("分享未完成，今日奖励未发放");
   }
 
@@ -1269,7 +1332,7 @@ export class WechatUI {
           this.result?.zone || "工地",
           this.equippedCrane,
         );
-        if (sent) this.grantShareBonus();
+        if (sent) this.settleShareTicket();
         else this.showToast("分享未完成，今日奖励未发放");
       } else if (hit?.id === "retry") this.game.start();
       else if (hit?.id === "home") this.openHome();

@@ -107,7 +107,7 @@ canvas { display: block; width: 100%; height: 100%; }
   font-size: calc(14px * var(--s));
   font-weight: 600;
 }
-/* 首页浮动胶囊：塔臂加长后贴到塔臂末端的右下方，螺母在上、每日分享在下。
+/* 首页浮动胶囊：塔臂加长后贴到塔臂末端的右下方，配重块在上、每日分享在下。
    top 下移到塔臂末端太阳能板下方（≈22% / 153px），避免与垂下的太阳能板重叠。 */
 .home-floating-bar {
   position: absolute;
@@ -137,23 +137,36 @@ canvas { display: block; width: 100%; height: 100%; }
   pointer-events: auto;
 }
 .home-bolt-chip strong { color: #ffd98a; font-size: calc(12px * var(--s)); }
-/* 螺母 logo：六角螺母 + 中心孔 + 金属渐变，首页胶囊和成就卡共用同一造型。 */
+/* 配重块 logo：上窄下宽的块体 + 顶部吊耳位 + 金属渐变，首页胶囊和成就卡共用同一造型。
+   内部存档字段仍叫 bolts/nuts，这里只换图标画法，避免和旧的六角图标撞车。 */
 .bolt-dot {
   position: relative;
   flex: 0 0 auto;
-  width: calc(15px * var(--s));
-  height: calc(15px * var(--s));
-  clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
-  background: linear-gradient(145deg, #fff0b8 0%, #ffc857 45%, #b87d16 100%);
+  width: calc(18px * var(--s));
+  height: calc(14px * var(--s));
+  clip-path: polygon(18% 0, 82% 0, 100% 100%, 0 100%);
+  background: linear-gradient(160deg, #fff2c2 0%, #ffc857 45%, #a86c0e 100%);
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 35%));
 }
 .bolt-dot::before {
   content: "";
   position: absolute;
-  inset: 28%;
-  border-radius: 50%;
+  top: 24%;
+  left: 34%;
+  width: 32%;
+  height: 18%;
+  border-radius: 999px;
   background: #0d1c26;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
+}
+.bolt-dot::after {
+  content: "";
+  position: absolute;
+  right: 14%;
+  bottom: 12%;
+  left: 14%;
+  height: 1px;
+  background: rgb(80 45 4 / 45%);
 }
 .daily-share-chip {
   max-width: min(calc(290px * var(--s)), 72vw);
@@ -454,6 +467,16 @@ canvas { display: block; width: 100%; height: 100%; }
   background-position: 0% 14%;
 }
 .background-swatch.artwork-swatch { background-position: center 72%; }
+/* 背景分类是 2×2 固定页，预览图比其他分类高；这里收短预览并把副标题压成一行，
+   避免卡片文字越过卡片边界、压到下方翻页提示。 */
+#background-grid .product-card { padding: 8px; overflow: hidden; }
+#background-grid .background-swatch { height: 64px; margin-bottom: 6px; }
+#background-grid .product-meta > div > span:not(.unlock-line) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .artwork-swatch::before, .artwork-swatch::after { display: none; }
 .product-meta { display: flex; justify-content: space-between; align-items: end; gap: 8px; }
 .product-meta > div { min-width: 0; }
@@ -798,7 +821,7 @@ canvas { display: block; width: 100%; height: 100%; }
   flex-direction: column;
   align-items: flex-start;
   min-height: 0;
-  padding: 14px 14px 16px;
+  padding: 10px 12px;
   overflow: hidden;
   border: 1px solid rgb(255 255 255 / 8%);
   border-radius: 18px;
@@ -813,18 +836,18 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .milestone-card.done { opacity: .72; }
 .milestone-card:disabled { cursor: default; }
-.milestone-card-head { display: flex; align-items: center; gap: 10px; width: 100%; }
+.milestone-card-head { display: flex; align-items: center; gap: 8px; width: 100%; }
 .milestone-badge {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   border: 1px solid rgb(255 255 255 / 22%);
   border-radius: 50%;
   color: #9db8bd;
   background: rgb(255 255 255 / 8%);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
 }
 /* 金色＝已领取的收获，亮青＝可领取的操作态，灰青＝未解锁。 */
@@ -838,10 +861,21 @@ canvas { display: block; width: 100%; height: 100%; }
   color: #10262f;
   background: #ffc857;
 }
-.milestone-card-text { display: grid; min-width: 0; gap: 4px; }
+.milestone-card-text { display: block; min-width: 0; }
 .milestone-card strong { font-size: 14px; }
-.milestone-card .milestone-reward { color: #ffd77a; font-size: 12px; }
-/* 奖励实物图：塔吊/箱皮用真实素材缩略图，螺母用六边形图标，占据卡片中部空白。
+/* 条件描述固定占两行，避免不同长度的文案把卡片下半部分推得高低不一。 */
+.milestone-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 26px;
+  margin-top: 3px;
+  overflow: hidden;
+  color: #9fbcc8;
+  font-size: 10px;
+  line-height: 1.3;
+}
+/* 奖励实物图：塔吊/箱皮用真实素材缩略图，配重块用块状图标，占据卡片中部空白。
    卡片左上角已有层数徽章，故不再叠加背景层数水印，避免层数重复显示。 */
 .milestone-art-zone {
   position: relative;
@@ -849,19 +883,19 @@ canvas { display: block; width: 100%; height: 100%; }
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   place-items: center;
-  flex: 1 1 auto;
+  flex: 1 1 64px;
   width: 100%;
-  min-height: 0;
-  padding: 10px 20px;
-  margin: 6px 0 4px;
+  min-height: 64px;
+  padding: 0 12px;
+  margin: 2px 0 0;
   overflow: hidden;
   pointer-events: none;
 }
 /* 所有奖励图统一填满同样大小的方形展示框：尺寸一致、等比不变形（cover 只裁边缘留主体）。 */
 .milestone-art-zone img {
   display: block;
-  width: 96px;
-  height: 96px;
+  width: 64px;
+  height: 64px;
   object-fit: cover;
   object-position: center;
   border-radius: 8px;
@@ -878,53 +912,69 @@ canvas { display: block; width: 100%; height: 100%; }
   object-fit: cover;
   object-position: center 6%;
 }
-.milestone-art-zone.nuts { align-content: center; gap: 5px; }
-.milestone-art-zone.nuts small {
-  color: #ffd77a;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .3px;
-}
+.milestone-art-zone.nuts { align-content: center; }
+/* 配重块图标：上窄下宽的块体 + 吊装槽 + 两道竖向凹槽，与旧的六角图标轮廓区分开。 */
 .milestone-nut {
   position: relative;
   display: block;
-  width: 58px;
-  height: 58px;
-  clip-path: polygon(25% 6.7%, 75% 6.7%, 100% 50%, 75% 93.3%, 25% 93.3%, 0 50%);
-  background: linear-gradient(145deg, #fff0b8 0%, #ffc857 45%, #b87d16 100%);
+  width: 60px;
+  height: 44px;
+  clip-path: polygon(16% 0, 84% 0, 100% 100%, 0 100%);
+  background: linear-gradient(160deg, #fff2c2 0%, #ffc857 45%, #a86c0e 100%);
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 30%));
 }
 .milestone-nut::before {
   content: "";
   position: absolute;
-  inset: 28%;
-  border-radius: 50%;
-  background: #0d1c26;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%);
-}
-.milestone-progress {
-  position: relative;
-  width: 100%;
-  margin-top: auto;
-  padding-top: 4px;
-}
-.milestone-progress i {
-  position: absolute;
-  top: 4px;
-  left: 0;
-  height: 5px;
+  top: 22%;
+  left: 34%;
+  width: 32%;
+  height: 15%;
   border-radius: 999px;
+  background: #0d1c26;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%);
 }
-.milestone-progress i:first-child { width: 100%; background: rgb(255 255 255 / 10%); }
-.milestone-progress-fill { background: #ffc857; }
-.milestone-card.ready .milestone-progress-fill { background: #7de0e8; }
-.milestone-card:not(.ready):not(.done) .milestone-progress-fill { background: #4a6b73; }
+.milestone-nut::after {
+  content: "";
+  position: absolute;
+  top: 46%;
+  bottom: 12%;
+  left: 50%;
+  width: 2px;
+  background: rgb(80 45 4 / 38%);
+  box-shadow: -13px 0 0 rgb(80 45 4 / 38%), 13px 0 0 rgb(80 45 4 / 38%);
+}
+.milestone-card .milestone-reward {
+  display: block;
+  width: 100%;
+  margin-top: 2px;
+  overflow: hidden;
+  color: #ffd77a;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 六格吊装刻度替代连续长条进度：一眼数出还差几格，和任务列表的横条拉开差异。 */
+.milestone-progress { width: 100%; margin-top: 4px; }
+.milestone-rail { display: flex; gap: 4px; width: 100%; }
+.milestone-tick {
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+}
+.milestone-tick.on { background: #4a6b73; }
+.milestone-card.ready .milestone-tick.on { background: #7de0e8; }
+.milestone-card.done .milestone-tick.on { background: #ffc857; }
 .milestone-progress span {
   display: block;
-  margin-top: 13px;
+  margin-top: 3px;
   color: #9db8bd;
   font-size: 10px;
 }
-.milestone-card .milestone-status { margin-top: 6px; color: #b8d0d6; font-size: 11px; }
+.milestone-card .milestone-status { margin-top: 3px; color: #b8d0d6; font-size: 10px; }
 .milestone-card.ready .milestone-status { color: #b8f0f5; }
 .milestone-card.done .milestone-status { color: #ffd979; }
 .milestone-guide {

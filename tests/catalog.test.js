@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { HEIGHT_MILESTONES, BACKGROUNDS, CARGO_SPRITE_NAMES, COIN_PACKS, CRANE_CATALOG, DAILY_SHARE_BONUS, RANK_ORDER, SKINS, TOP_TIER_CRANE_IDS, WELCOME_GIFT, sortByRank, formatBolts } from "../src/catalog.js";
+import { HEIGHT_MILESTONES, BACKGROUNDS, CARGO_SPRITE_NAMES, COIN_PACKS, CRANE_CATALOG, CURRENCY_NAME, DAILY_SHARE_BONUS, RANK_ORDER, SKINS, TOP_TIER_CRANE_IDS, WELCOME_GIFT, sortByRank, formatBolts } from "../src/catalog.js";
 
 test("formatBolts abbreviates large balances without touching stored values", () => {
   assert.equal(formatBolts(100), "100");
@@ -53,7 +53,7 @@ test("signature cranes use independent structure blueprints", () => {
   for (const crane of CRANE_CATALOG) {
     assert.match(source, new RegExp(`function ${crane.id}\\(t\\)`), crane.id);
   }
-  // 不再共用 latticeBoom / bridge / tip 这类同骨架模板，11 套各自拥有完整剪影。
+  // 不再共用 latticeBoom / bridge / tip 这类同骨架写法，11 套各自拥有完整剪影。
   assert.doesNotMatch(source, /latticeBoom/);
   assert.doesNotMatch(source, /function bridge\(/);
   assert.doesNotMatch(source, /function tip\(/);
@@ -276,17 +276,49 @@ test("every milestone cargo reward maps to its real in-game sprite (no display o
   );
 });
 
-test("milestone titles match the actual reward item name", () => {
-  // 成就标题必须和发到手的奖品对应，避免出现「深空信标 -> 极地冰川塔吊」这种文不对题。
+test("milestone copy is original, non-empty, and states each height condition", () => {
+  // 标题不再直接复用奖品名，描述必须真的写出「叠到多少层」，且不能出现空值/undefined。
+  assert.equal(CURRENCY_NAME, "配重块");
+  assert.equal(new Set(HEIGHT_MILESTONES.map((entry) => entry.title)).size, HEIGHT_MILESTONES.length);
   for (const milestone of HEIGHT_MILESTONES) {
+    assert.equal(typeof milestone.title, "string", milestone.id);
+    assert.ok(milestone.title.trim().length >= 2, `${milestone.id} 标题过短`);
+    assert.equal(typeof milestone.desc, "string", `${milestone.id} 缺少描述`);
+    assert.match(milestone.desc, new RegExp(`${milestone.height}\\s*层`), `${milestone.id} 描述未写层数条件`);
+    assert.doesNotMatch(milestone.desc, /undefined|null|NaN/, milestone.id);
     if (milestone.nuts) {
-      assert.equal(milestone.title, "螺母", `${milestone.id} 螺母奖励标题应统一为「螺母」`);
+      assert.notEqual(milestone.title, CURRENCY_NAME, `${milestone.id} 标题不应只是货币名`);
       continue;
     }
     const rewardName = milestone.item.type === "crane"
       ? CRANE_CATALOG.find((c) => c.id === milestone.item.id)?.name
       : SKINS.find((s) => s.id === milestone.item.id)?.name;
     assert.ok(rewardName, `${milestone.id} 奖品存在`);
-    assert.equal(milestone.title, rewardName, `${milestone.id} 标题应与奖品「${rewardName}」一致`);
+    assert.notEqual(milestone.title, rewardName, `${milestone.id} 标题不应直接复用奖品名`);
   }
+});
+
+test("currency display rename keeps the legacy bolts/nuts save contract", () => {
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
+  const runtime = {
+    catalog: read("../src/catalog.js"),
+    rewards: read("../src/rewards.js"),
+    wechatUi: read("../src/wechat-ui.js"),
+    webEntry: read("../web/game-entry.js"),
+    html: read("../index.html"),
+    css: read("../web/style.css"),
+  };
+  // 界面文案统一改为配重块，旧叫法不得再露出。
+  for (const [name, source] of Object.entries(runtime)) {
+    assert.doesNotMatch(source, /螺母/, `${name} 仍残留旧货币名`);
+  }
+  // 存档字段与奖励字段保持原样，旧存档无需迁移。
+  assert.match(runtime.webEntry, /platform\.load\("bolts", 100\)/);
+  assert.match(runtime.webEntry, /platform\.save\("bolts", bolts\)/);
+  assert.match(runtime.wechatUi, /this\.bolts = Number\(platform\.load\("bolts", 100\)\)/);
+  assert.match(runtime.wechatUi, /bolts: this\.bolts/);
+  assert.match(runtime.rewards, /entry\.nuts/);
+  assert.match(runtime.rewards, /DAILY_SHARE_BONUS\.nuts/);
+  assert.match(runtime.catalog, /nuts: 150/);
 });

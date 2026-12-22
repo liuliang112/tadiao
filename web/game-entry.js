@@ -13,6 +13,7 @@ import {
   BACKGROUNDS,
   CARGO_SPRITE_NAMES,
   CRANE_CATALOG,
+  CURRENCY_NAME,
   SKINS,
   WELCOME_GIFT,
   backgroundById,
@@ -24,8 +25,8 @@ import {
 import {
   achievementStates,
   redeemMilestoneReward,
-  dailyShareState,
-  markShareBonusClaimed,
+  dailyShareTicket,
+  redeemDailyShareTicket,
 } from "../src/rewards.js";
 
 const canvas = document.querySelector("#game");
@@ -215,7 +216,7 @@ function renderAchievements() {
   const summary = [
     { label: "最高层数", value: `${bestClean} 层` },
     { label: "已领取", value: `${claimedCount}/${states.length}` },
-    { label: "螺母", value: formatBolts(bolts) },
+    { label: CURRENCY_NAME, value: formatBolts(bolts) },
   ];
   document.querySelector("#achievement-summary").replaceChildren(...summary.map((item) => {
     const stat = document.createElement("div");
@@ -246,11 +247,13 @@ function renderAchievements() {
     texts.className = "milestone-card-text";
     const title = document.createElement("strong");
     title.textContent = entry.title || "高度奖励";
-    const reward = document.createElement("span");
-    reward.className = "milestone-reward";
-    reward.textContent = entry.reward;
-    texts.append(title, reward);
+    texts.append(title);
     head.append(badge, texts);
+
+    // 描述固定说明「叠到多少层」这个条件，文案缺失时也给出同一条件的兜底，避免空白。
+    const desc = document.createElement("span");
+    desc.className = "milestone-desc";
+    desc.textContent = entry.desc || `叠到 ${entry.height} 层即可领取。`;
 
     const artwork = rewardArtwork(entry);
     const artZone = document.createElement("div");
@@ -264,21 +267,28 @@ function renderAchievements() {
     } else if (artwork?.kind === "nuts") {
       const nut = document.createElement("span");
       nut.className = "milestone-nut";
-      const amount = document.createElement("small");
-      amount.textContent = `+${entry.nuts}`;
-      artZone.append(nut, amount);
+      artZone.append(nut);
     }
 
+    const reward = document.createElement("span");
+    reward.className = "milestone-reward";
+    reward.textContent = entry.reward || "奖励准备中";
+
+    // 进度不用常见的连续长条，改成六格吊装刻度：一眼能数出距离下一档还差几格。
     const progress = document.createElement("div");
     progress.className = "milestone-progress";
-    const track = document.createElement("i");
-    const fill = document.createElement("i");
-    fill.className = "milestone-progress-fill";
     const ratio = Math.max(0, Math.min(1, bestClean / Math.max(1, entry.height)));
-    fill.style.width = `${Math.round(ratio * 100)}%`;
+    const rail = document.createElement("div");
+    rail.className = "milestone-rail";
+    const lit = Math.ceil(ratio * 6);
+    for (let tickIndex = 0; tickIndex < 6; tickIndex += 1) {
+      const tick = document.createElement("i");
+      tick.className = `milestone-tick${tickIndex < lit ? " on" : ""}`;
+      rail.append(tick);
+    }
     const progressLabel = document.createElement("span");
     progressLabel.textContent = `${Math.min(bestClean, entry.height)} / ${entry.height} 层`;
-    progress.append(track, fill, progressLabel);
+    progress.append(rail, progressLabel);
 
     const status = document.createElement("span");
     status.className = "milestone-status";
@@ -288,7 +298,7 @@ function renderAchievements() {
         ? "可领取 · 点卡片"
         : `距解锁 ${Math.max(0, entry.height - bestClean)} 层`;
 
-    card.append(head, artZone, progress, status);
+    card.append(head, desc, artZone, reward, progress, status);
     return card;
   }));
   document.querySelector("#achievement-segment").textContent = `第 ${achievementSegment + 1}/${pages} 段`;
@@ -348,19 +358,19 @@ function grantAchievement(id) {
 }
 
 function updateDailyShareHint() {
-  const state = dailyShareState(platform);
+  const state = dailyShareTicket(platform);
   const chip = document.querySelector("#daily-share-button");
   chip.querySelector(".daily-share-text").textContent = state.claimed
-    ? "每日分享一次 · 今日已领，明天再来"
-    : `每日分享一次 · 今日可领 +${state.nuts} 螺母`;
+    ? "今天的分享奖励已领 · 明天再来"
+    : `今日战绩发好友 · 领 ${state.nuts} ${CURRENCY_NAME}`;
   chip.classList.toggle("claimed", state.claimed);
   document.querySelector("#share-button").textContent = state.claimed
-    ? "发给好友比一层（今日奖励已领）"
-    : `发给好友比一层 · 每日 +${state.nuts} 螺母`;
+    ? "发给好友比一层（今日分享奖励已领）"
+    : `发给好友比一层 · 领 ${state.nuts} ${CURRENCY_NAME}`;
 }
 
 async function shareForReward() {
-  const state = dailyShareState(platform);
+  const state = dailyShareTicket(platform);
   const hasScore = Boolean(lastResult.height);
   const height = hasScore ? lastResult.height : bestClean;
   const zone = hasScore ? lastResult.zone : "工地";
@@ -385,13 +395,13 @@ async function shareForReward() {
       showToast(text);
     }
   }
-  if (shared && markShareBonusClaimed(platform)) {
+  if (shared && redeemDailyShareTicket(platform)) {
     bolts += state.nuts;
     platform.save("bolts", bolts);
     updateWallets();
     renderAchievements();
     updateDailyShareHint();
-    showToast(`分享成功，螺母 +${state.nuts}`);
+    showToast(`分享成功，${state.nuts} ${CURRENCY_NAME}已入库`);
   }
 }
 
@@ -426,7 +436,7 @@ function backgroundArtworkUrl(index) {
   return `/art/background-${background.id}.jpg`;
 }
 
-// 成就卡片里展示「奖励本身」：塔吊和箱皮用仓库里的真实美术素材，螺母用 CSS 图标。
+// 成就卡片里展示「奖励本身」：塔吊和箱皮用仓库里的真实美术素材，配重块用 CSS 图标。
 function rewardArtwork(entry) {
   if (entry.nuts) return { kind: "nuts" };
   if (!entry.item) return null;
@@ -531,7 +541,7 @@ function updatePreview(options = {}) {
 
 function priceText(item) {
   if (item.price === 0) return "免费";
-  return `${item.price} 螺母`;
+  return `${item.price} ${CURRENCY_NAME}`;
 }
 
 function productStatus(item, owned, equipped) {
@@ -542,8 +552,8 @@ function productStatus(item, owned, equipped) {
 function unlockText(item, owned) {
   if (owned) return "已拥有";
   if (item.price === 0) return "免费";
-  if (item.unlock > 0) return `${item.unlock} 层解锁 · ${item.price} 螺母`;
-  return `${item.price} 螺母`;
+  if (item.unlock > 0) return `${item.unlock} 层解锁 · ${item.price} ${CURRENCY_NAME}`;
+  return `${item.price} ${CURRENCY_NAME}`;
 }
 
 function spendFor(item) {
@@ -552,7 +562,7 @@ function spendFor(item) {
     return false;
   }
   if (bolts < item.price) {
-    showToast(`还差 ${item.price - bolts} 个螺母`);
+    showToast(`还差 ${item.price - bolts} ${CURRENCY_NAME}`);
     return false;
   }
   bolts -= item.price;
@@ -568,12 +578,12 @@ function askExchange(item, apply) {
     return;
   }
   if (bolts < item.price) {
-    showToast(`还差 ${item.price - bolts} 个螺母`);
+    showToast(`还差 ${item.price - bolts} ${CURRENCY_NAME}`);
     return;
   }
   pendingExchange = { item, apply };
   document.querySelector("#exchange-name").textContent = item.name;
-  document.querySelector("#exchange-detail").textContent = `花费 ${item.price} 螺母。当前 ${bolts}，兑换后还剩 ${bolts - item.price}。`;
+  document.querySelector("#exchange-detail").textContent = `花费 ${item.price} ${CURRENCY_NAME}。当前 ${bolts}，兑换后还剩 ${bolts - item.price}。`;
   document.querySelector("#exchange-dialog").classList.remove("hidden");
 }
 

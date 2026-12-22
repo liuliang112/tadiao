@@ -1,4 +1,6 @@
 import { BACKGROUNDS, CARGO_SPRITE_NAMES, CRANE_CATALOG, backgroundById, craneById, skinById } from "./catalog.js";
+import { hammerShock, quenchPlume, weldSplash } from "./fx/forge.js";
+import { paintSceneBackdrop } from "./render/backdrop.js";
 
 const W = 390;
 const H = 693;
@@ -976,7 +978,7 @@ export class TowerBuildGame {
     // 设计坐标范围，设备顶部那条缝隙靠这层纯色盖住。solid 同时作为「跳过游戏场景」
     // 的开关：二级页面不需要塔吊/箱子，画了就可能从缝隙透出来，直接不画最干净。
     const solid = this.hooks?.backdropColor?.();
-    this.paintFullBackdrop(ctx, solid);
+    this.paintBackdrop(ctx, solid);
     this.applyTransform();
     if (solid) {
       // 纯色底已在单位矩阵下铺满整块画布；直接应用设计变换画 UI，跳过全部场景绘制。
@@ -1049,44 +1051,23 @@ export class TowerBuildGame {
     ctx.restore();
   }
 
-  paintFullBackdrop(ctx, solidColor) {
-    if (solidColor) {
-      ctx.fillStyle = solidColor;
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      return;
-    }
-    const artwork = this.assets[`background${this.backgroundStyle.spriteIndex}`];
-    const dpr = this.pixelRatio || 1;
-    const destX = Math.round((this.viewOffsetX || 0) * dpr);
-    const destW = Math.max(1, Math.round(W * (this.viewScale || 1) * dpr));
-    const destH = Math.max(1, Math.round(((this.viewOffsetY || 0) + H * (this.viewScale || 1)) * dpr));
-    if (artwork?.width && artwork?.height && this.height < ALTITUDE.clouds) {
-      ctx.fillStyle = "#94b6db";
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      ctx.drawImage(artwork, 0, 0, artwork.width, artwork.height, destX, 0, destW, destH);
-      ctx.fillStyle = "rgba(7,16,24,.14)";
-      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-      return;
-    }
-    // 高空：胶囊安全区与宽高比留白原本只填一层纯色，和下方渐变星空形成硬分界
-    // （真机看起来就是顶部一块黑）。这里用与 drawAltitudeSky 同一组颜色和同一段
-    // 屏幕映射铺满整块画布，视口上方先铺起始色，保证逻辑 y=0 处无缝衔接。
-    const zone = getZone(this.height);
-    const inSpace = this.height >= ALTITUDE.orbit;
-    const usePurchasedSky = !inSpace && this.height < ALTITUDE.clouds && this.backgroundStyle?.id !== "daybreak";
-    const topColor = usePurchasedSky ? this.backgroundStyle?.top : zone.top;
-    const bottomColor = inSpace ? "#05070f" : zone.bottom;
-    const viewTopPx = (this.viewOffsetY || 0) * dpr;
-    if (viewTopPx > 0) {
-      ctx.fillStyle = topColor;
-      ctx.fillRect(0, 0, this.canvas.width, viewTopPx);
-    }
-    const gradient = ctx.createLinearGradient(0, viewTopPx, 0, this.canvas.height);
-    gradient.addColorStop(0, topColor);
-    gradient.addColorStop(0.58, usePurchasedSky ? this.backgroundStyle?.bottom : zone.bottom);
-    gradient.addColorStop(1, bottomColor);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, viewTopPx, this.canvas.width, this.canvas.height - viewTopPx);
+  paintBackdrop(ctx, solidColor) {
+    paintSceneBackdrop(ctx, {
+      canvas: this.canvas,
+      solidColor,
+      artwork: this.assets[`background${this.backgroundStyle.spriteIndex}`],
+      height: this.height,
+      pixelRatio: this.pixelRatio,
+      offsetX: this.viewOffsetX,
+      offsetY: this.viewOffsetY,
+      scale: this.viewScale,
+      designWidth: W,
+      designHeight: H,
+      cloudLine: ALTITUDE.clouds,
+      orbitLine: ALTITUDE.orbit,
+      style: this.backgroundStyle,
+      zone: getZone(this.height),
+    });
   }
 
   drawSky(ctx) {
@@ -2299,229 +2280,19 @@ export class TowerBuildGame {
     }
   }
 
-  // 温度插值：heat=1 白热 → heat=0 淬火后的青黑钢，供黑钢锻造叙事共用。
-  forgeHeatColor(hot, cold, heat) {
-    const h = Math.max(0, Math.min(1, heat));
-    const r = Math.round(cold[0] + (hot[0] - cold[0]) * h);
-    const g = Math.round(cold[1] + (hot[1] - cold[1]) * h);
-    const b = Math.round(cold[2] + (hot[2] - cold[2]) * h);
-    return `rgb(${r},${g},${b})`;
+  // —— 黑钢命中视觉的三个绘制端口 ——
+  // 具体画法在 src/fx/forge.js（纯绘制、不读写状态），这里只转发参数，
+  // 主类保留「什么时候触发哪种效果」的业务判断。
+  paintWeldMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
+    weldSplash(ctx, x, y, size, alpha, spread, heat);
   }
 
-  // 锤头砸中箱面的撞击火花：白热接触闪光 + 放射状火星，一眼看懂是「锤子砸下去」。
-  // 刻意不画横向弧线（旧版像一条凭空冒出的橙线）。heat 控制火星亮度与冷却。
-  drawForgeWeldMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
-    if (alpha <= 0.002) return;
-    const h = Math.max(0, Math.min(1, heat));
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.globalAlpha = alpha;
-    // 接触点白热闪光：一小团亮斑，不是一条线。
-    const flash = ctx.createRadialGradient(x, y, 0.5, x, y, size * 1.25);
-    flash.addColorStop(0, `rgba(255,255,246,${(0.98 * h).toFixed(3)})`);
-    flash.addColorStop(0.3, `rgba(255,208,130,${(0.7 * h).toFixed(3)})`);
-    flash.addColorStop(0.62, `rgba(255,112,40,${(0.3 * h).toFixed(3)})`);
-    flash.addColorStop(1, "rgba(150,36,8,0)");
-    ctx.fillStyle = flash;
-    ctx.beginPath(); ctx.ellipse(x, y, size * 1.25 * spread, size * 0.85, 0, 0, Math.PI * 2); ctx.fill();
-    // 放射状火星：从接触点向外迸射，上半球为主（锤击溅射方向），末端带亮点。
-    for (let i = 0; i < 9; i += 1) {
-      const a = -Math.PI + (i / 8) * Math.PI;
-      const r0 = size * (0.35 + (i % 3) * 0.12);
-      const r1 = size * (1.1 + (i % 2) * 0.55) * spread;
-      const ex = x + Math.cos(a) * r1;
-      const ey = y + Math.sin(a) * r1 * 0.7;
-      ctx.strokeStyle = this.forgeHeatColor([255, 140, 60], [90, 120, 130], h);
-      ctx.lineWidth = Math.max(1, size * 0.09);
-      ctx.globalAlpha = alpha * h * (0.55 + (i % 3) * 0.18);
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 * 0.7);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      ctx.fillStyle = "#fff3d0";
-      ctx.beginPath(); ctx.arc(ex, ey, Math.max(1, size * 0.07), 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
+  paintQuench(ctx, x, y, size, alpha, progress) {
+    quenchPlume(ctx, x, y, size, alpha, progress);
   }
 
-  // 淬火蒸汽：白热钢遇冷的那一刻，两侧"滋"地喷出白色蒸汽刃，随后翻卷上升消散。
-  // 用竖向拉长的软蒸汽团(scale 椭圆渐变)，而不是一团圆灰雾——其余塔吊都是"发光"，
-  // 只有黑钢是"冒汽"，这是它独有的物理质感。
-  drawForgeQuench(ctx, x, y, size, alpha, progress) {
-    if (alpha <= 0.002) return;
-    ctx.save();
-    const rise = Math.max(0, Math.min(1, progress));
-    // ① 淬火瞬间：钢口两侧横向喷出的两股蒸汽刃，快进快出。
-    if (rise < 0.36) {
-      const burst = Math.min(1, rise / 0.1) * Math.max(0, (0.36 - rise) / 0.26);
-      for (const dir of [-1, 1]) {
-        const px = x + dir * size * (0.45 + rise * 1.6);
-        const py = y - size * 0.12 - rise * size * 0.34;
-        const rx = size * (0.7 + rise * 1.3);
-        const ry = size * (0.16 + rise * 0.16);
-        const a = alpha * burst * 0.72;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.scale(rx, ry);
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        g.addColorStop(0, `rgba(250,253,255,${a.toFixed(3)})`);
-        g.addColorStop(0.5, `rgba(224,238,248,${(a * 0.4).toFixed(3)})`);
-        g.addColorStop(1, "rgba(210,230,242,0)");
-        ctx.fillStyle = g;
-        ctx.globalAlpha = 1;
-        ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-    }
-    // ② 上升蒸汽：八团竖向拉长的软蒸汽错落翻卷，越高越大越淡。
-    const puffs = 8;
-    for (let i = 0; i < puffs; i += 1) {
-      const q = (i + 0.5) / puffs;
-      const local = Math.max(0, Math.min(1, (rise - q * 0.24) / (1 - q * 0.24)));
-      if (local <= 0) continue;
-      const drift = Math.sin(i * 2.6 + rise * 3.2) * size * (0.22 + q * 0.7);
-      const px = x + drift;
-      const py = y - size * (0.12 + q * 1.9) - local * size * 1.4;
-      const rx = size * (0.36 + q * 0.62 + local * 0.4);
-      const ry = size * (0.5 + q * 0.85 + local * 0.65);
-      const a = alpha * (1 - local) * (1 - local) * (0.52 - q * 0.2);
-      if (a <= 0.004) continue;
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.scale(rx, ry);
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, `rgba(248,252,255,${a.toFixed(3)})`);
-      g.addColorStop(0.5, `rgba(216,234,246,${(a * 0.45).toFixed(3)})`);
-      g.addColorStop(1, "rgba(200,222,238,0)");
-      ctx.fillStyle = g;
-      ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    // 蒸汽里未熄的余烬：随淬火推进向上飘、逐渐熄灭。
-    ctx.fillStyle = "#ff9a4a";
-    for (let i = 0; i < 4; i += 1) {
-      const ember = Math.max(0, 1 - rise * 1.5);
-      if (ember <= 0.02) break;
-      const px = x + Math.sin(i * 3.1 + rise * 4) * size * 0.8;
-      const py = y - size * (0.3 + rise * (0.8 + i * 0.25));
-      ctx.globalAlpha = alpha * ember * 0.85;
-      ctx.beginPath(); ctx.arc(px, py, 1 + (i % 2) * 0.6, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  // 每 5 次锤击的加强：一记重锤把箱面砸出一圈又粗又亮的强气浪，向四周扩散。
-  // 12 段近连续的厚气流带（波锋白热→橙红→透明渐变）+ 波前厚弧 + 翻卷气流 + 径向推力线
-  // + 触发瞬间白核 + 滞后余波 + 掀起的火星，做出"空气被锤头狠狠推开"的体积感。
-  // 刻意不做细的均匀闭合发光环：靠厚度、翻卷、明暗与分段缺口区分于其他塔吊的"光圈"。
-  // progress 0→1 扩散殆尽，alpha 由命中层按生命周期淡入淡出。只消费传入参数。
-  drawForgePulse(ctx, x, y, progress, alpha) {
-    if (alpha <= 0.002 || progress <= 0 || progress >= 1) return;
-    const p = Math.max(0, Math.min(1, progress));
-    const ease = 1 - (1 - p) * (1 - p);       // 先猛后缓的冲击波锋面
-    const r = 16 + ease * 150;                // 波前半径 16 → 166，扩散更远
-    const band = 62 * (1 - p * 0.48) + 12;    // 气浪厚度 74 → 42，粗大厚实
-    const fade = alpha * (1 - p * 0.32);      // 消散更慢，后期仍明显
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(1, 0.68);                       // 沿箱面透视压扁，但保留体积
-
-    const rin = Math.max(3, r - band);
-    const rout = r + band * 0.42;
-
-    // ① 一圈粗厚的气流带：12 段近连续（每段留极小缺口），白热波锋在外、橙红在内。
-    const segs = 12;
-    for (let i = 0; i < segs; i += 1) {
-      const a0 = (Math.PI * 2 * i) / segs + 0.012 + p * 0.1;
-      const a1 = a0 + (Math.PI * 2 / segs) * 0.94;
-      const wob = 1 + Math.sin(i * 2.1 + p * 4) * 0.06;
-      const rinI = rin * wob;
-      const routI = rout * wob;
-      const g = ctx.createRadialGradient(0, 0, rinI, 0, 0, routI);
-      g.addColorStop(0, `rgba(255,96,32,${(fade * 0.18).toFixed(3)})`);
-      g.addColorStop(0.28, `rgba(255,140,56,${(fade * 0.78).toFixed(3)})`);
-      g.addColorStop(0.62, `rgba(255,226,170,${(fade * 0.96).toFixed(3)})`);
-      g.addColorStop(0.86, `rgba(255,252,240,${fade.toFixed(3)})`);
-      g.addColorStop(1, "rgba(255,246,222,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, routI, a0, a1);
-      ctx.arc(0, 0, rinI, a1, a0, true);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // ② 波前锋面：厚白热弧压在外缘，是空气壁最亮的部分。
-    ctx.lineCap = "round";
-    for (let i = 0; i < 9; i += 1) {
-      const a0 = (Math.PI * 2 * i) / 9 + 0.06 + p * 0.16;
-      const a1 = a0 + (Math.PI * 2 / 9) * 0.62;
-      ctx.strokeStyle = `rgba(255,253,246,${(fade * 0.95).toFixed(3)})`;
-      ctx.lineWidth = Math.max(2, 12 * (1 - p * 0.6));
-      ctx.beginPath();
-      ctx.arc(0, 0, rout - band * 0.08, a0, a1);
-      ctx.stroke();
-    }
-
-    // ③ 翻卷气流：外缘厚弧向内回卷，制造翻滚层次，避免平滑光圈。
-    for (let i = 0; i < 7; i += 1) {
-      const a = (Math.PI * 2 * i) / 7 + p * 0.5;
-      ctx.strokeStyle = `rgba(255,214,166,${(fade * 0.7).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.5, 5 * (1 - p * 0.5));
-      ctx.beginPath();
-      ctx.arc(0, 0, rout + band * 0.14, a - 0.34, a + 0.18);
-      ctx.stroke();
-    }
-
-    // ④ 径向推力线：只在气流段的后缘冲出细线，长短不齐，不做等距车轮辐条。
-    for (let i = 0; i < 9; i += 1) {
-      if (i % 3 === 1) continue; // 留空档，打散规整感
-      const a = (Math.PI * 2 * i) / 9 + 0.1 + p * 0.2 + Math.sin(i * 4.3) * 0.09;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const reach = (0.45 + (i % 3) * 0.22) * band;
-      ctx.strokeStyle = `rgba(255,190,120,${(fade * 0.5).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1, 2.6 * (1 - p * 0.5));
-      ctx.beginPath();
-      ctx.moveTo(c * (r - reach * 0.5), s * (r - reach * 0.5));
-      ctx.lineTo(c * (r + reach * 0.6), s * (r + reach * 0.6));
-      ctx.stroke();
-    }
-
-    // ⑤ 触发瞬间白核：刚炸开时中心一团白热闪光，随后被气浪带推开。
-    if (p < 0.32) {
-      const k = 1 - p / 0.32;
-      const rg = ctx.createRadialGradient(0, 0, 1, 0, 0, band * 1.5);
-      rg.addColorStop(0, `rgba(255,255,250,${(alpha * k * 0.95).toFixed(3)})`);
-      rg.addColorStop(0.5, `rgba(255,232,190,${(alpha * k * 0.5).toFixed(3)})`);
-      rg.addColorStop(1, "rgba(255,180,110,0)");
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.arc(0, 0, band * 1.5, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // ⑥ 滞后余波：慢半拍的第二圈（分段），让这一锤很重、有余响。
-    const p2 = Math.max(0, p - 0.2);
-    if (p2 > 0) {
-      const r2 = 16 + (1 - (1 - p2) * (1 - p2)) * 180;
-      ctx.strokeStyle = `rgba(255,232,196,${(alpha * (1 - p2) * 0.5).toFixed(3)})`;
-      ctx.lineWidth = Math.max(1, 6 * (1 - p2));
-      for (let i = 0; i < 8; i += 1) {
-        const a0 = (Math.PI * 2 * i) / 8 + p2 * 0.25;
-        ctx.beginPath(); ctx.arc(0, 0, r2, a0, a0 + 0.5); ctx.stroke();
-      }
-    }
-
-    // ⑦ 被气浪掀起的火星：沿外缘抛出，说明气浪是砸出来的。
-    ctx.fillStyle = `rgba(255,224,170,${(fade * 0.95).toFixed(3)})`;
-    for (let i = 0; i < 12; i += 1) {
-      const a = (Math.PI * 2 * i) / 12 + p * 0.6;
-      const rr = rout + Math.sin(i * 2.3) * band * 0.9;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, Math.max(1, 3.2 * (1 - p)), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+  paintForgeWave(ctx, x, y, progress, alpha) {
+    hammerShock(ctx, x, y, progress, alpha);
   }
 
   // 打铁匠（黑钢熔炉专属）：站在箱子左侧，侧脸 profile 朝右方（对着箱子）抡大锤砸箱。
@@ -4714,8 +4485,8 @@ export class TowerBuildGame {
       const q = Math.min(1, (p - 0.34) / 0.66);
       const impactSize = 15 + q * 16 + tier * 4;
       const heat = 1 - Math.min(1, q / 0.7);
-      this.drawForgeQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
-      this.drawForgeWeldMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
+      this.paintQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
+      this.paintWeldMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
     }
     // 炉火级：短促全屏暖闪
     if (tier >= 1 && p < 0.16) {
@@ -5873,9 +5644,9 @@ export class TowerBuildGame {
     // 凤凰例外：不画任何环绕环与环绕符号——那看起来是"一圈三角形火圈"，
     // 用户要的是凤凰身上冒火，所以凤凰只有本体火焰＋白热光＋上升火星。
     const isBlazeBody = id === "phoenix";
-    // 黑钢熔炉由 drawForgeWeldMark 统一画白热锻缝，不再叠公共环＋四芒符号。
-    const hasOwnImpactMark = id === "blacksteel";
-    if (!isBlazeBody && !hasOwnImpactMark) {
+    // 黑钢熔炉由 paintWeldMark 统一画白热锻缝，不再叠公共环＋四芒符号。
+    const hasOwnWeldMark = id === "blacksteel";
+    if (!isBlazeBody && !hasOwnWeldMark) {
       for (let k = 0; k < 2; k += 1) {
         const r = (32 + k * 18 + progress * 48) * scale;
         ctx.lineWidth = (3 + level * 1.6 - k * 1.1) * fade;
@@ -6264,8 +6035,8 @@ export class TowerBuildGame {
       // 这里只叠加更宽的锻缝与更盛的汽，不重复画人/锤，也不铺环与四芒。
       const markSize = (14 + progress * 10) * reach;
       const heat = 1 - Math.min(1, Math.max(0, (progress - 0.2) / 0.55));
-      this.drawForgeQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
-      this.drawForgeWeldMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
+      this.paintQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
+      this.paintWeldMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
     } else if (id === "aureate") {
       // 鎏金圣殿：金色日冕环由箱心荡开，小冠尖沿环巡游，与鎏金圣殿箱同语汇。
       ctx.strokeStyle = theme.main;
@@ -6971,17 +6742,17 @@ export class TowerBuildGame {
       // ③ 淬火蒸汽：锤落之后(0.34+)从撞击点翻卷上升。
       if (progress > 0.34) {
         const q = (progress - 0.34) / 0.66;
-        this.drawForgeQuench(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
+        this.paintQuench(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
       }
       // ① 撞击火花：锤头接触箱面瞬间(0.3)最亮，之后冷却熄灭。
       if (progress > 0.26) {
         const spark = 22 + Math.min(1, (progress - 0.26) / 0.08) * 18;
-        this.drawForgeWeldMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
+        this.paintWeldMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
       }
       // 每 5 次这一锤格外重：接触瞬间炸开一圈强气浪向四周扩散。
       if (everyFifth && progress > 0.3) {
         const wp = (progress - 0.3) / 0.7;
-        this.drawForgePulse(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
+        this.paintForgeWave(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
       }
       // 打铁匠：0~0.14 举锤蓄力，0.14~0.34 抡下砸中箱面，0.34~0.95 收势退场。
       if (progress < 0.95) {

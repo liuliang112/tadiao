@@ -4,43 +4,45 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { SCENES, TowerBuildGame } from "../src/game.js";
+import { paintSceneBackdrop } from "../src/render/backdrop.js";
 import { CRANE_CATALOG, skinById, craneById, backgroundById } from "../src/catalog.js";
 
 test("the capsule top gap shares the sky gradient instead of a flat dark block", () => {
-  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  assert.match(source, /paintFullBackdrop\(ctx, solidColor\)[\s\S]*?const viewTopPx = \(this\.viewOffsetY \|\| 0\) \* dpr/);
-  assert.match(source, /ctx\.createLinearGradient\(0, viewTopPx, 0, this\.canvas\.height\)/);
-  assert.doesNotMatch(source, /ctx\.fillStyle = this\.backgroundStyle\?\.top \|\| "#8ec8ee";\n\s*ctx\.fillRect\(0, 0, this\.canvas\.width, this\.canvas\.height\);/);
+  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/render/backdrop.js"), "utf8");
+  assert.match(source, /const viewTopPx = offsetY \* dpr;/);
+  assert.match(source, /ctx\.createLinearGradient\(0, viewTopPx, 0, canvas\.height\)/);
+  assert.doesNotMatch(source, /style\?\.top \|\| "#8ec8ee"/);
 });
 
 test("opaque sub-pages paint a solid backdrop so the clipped capsule gap cannot leak the home scene", () => {
-  const game = Object.create(TowerBuildGame.prototype);
   const calls = [];
   const ctx = {
     fillRect: (...args) => calls.push({ style: ctx.fillStyle, rect: args }),
   };
-  Object.assign(game, {
+  const view = {
     canvas: { width: 780, height: 1386 },
-    assets: {},
-    backgroundStyle: { spriteIndex: 0 },
+    artwork: null,
     height: 0,
     pixelRatio: 2,
-    viewOffsetY: 0,
-    viewScale: 1,
-  });
-  game.paintFullBackdrop(ctx, "#14262f");
+    offsetX: 0,
+    offsetY: 0,
+    scale: 1,
+    style: { spriteIndex: 0 },
+    zone: { top: "#8ec8ee", bottom: "#bfe3f6" },
+  };
+  paintSceneBackdrop(ctx, { ...view, solidColor: "#14262f" });
   assert.deepEqual(calls, [{ style: "#14262f", rect: [0, 0, 780, 1386] }]);
 
   // 不传纯色时仍走原来的渐变/背景图逻辑，不影响首页与游戏内画面。
   calls.length = 0;
   ctx.createLinearGradient = () => ({ addColorStop: () => {} });
-  game.paintFullBackdrop(ctx);
+  paintSceneBackdrop(ctx, view);
   assert.ok(calls.length > 0, "normal backdrop must still paint");
 });
 
 test("opaque screens skip the whole game scene so no crane can leak through the capsule gap", () => {
   const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/game.js"), "utf8");
-  const render = source.slice(source.indexOf("render() {"), source.indexOf("paintFullBackdrop(ctx, solidColor)"));
+  const render = source.slice(source.indexOf("render() {"), source.indexOf("  paintBackdrop(ctx, solidColor) {"));
   // solid 分支必须在画塔吊/天空之前 return，且把 onPaint 绘制夹在应用变换之后。
   assert.match(render, /const solid = this\.hooks\?\.backdropColor\?\.\(\);/);
   const at = render.indexOf("if (solid) {");
@@ -201,7 +203,7 @@ test("only blacksteel keeps a tower-top launch; aureate laser is removed", () =>
   assert.match(forge, /自然下垂成弧/); // 熔流是有重力的弧线，不是僵直斜线
   assert.match(forge, /炉口火光/);
   assert.match(forge, /落点只做「送料」/); // 钢流只送料，铁匠由落箱命中层统一画一次，避免同帧两个铁匠
-  assert.match(forge, /drawForgeQuench/); // 钢流砸中也要淬火，不只是白热锻缝
+  assert.match(forge, /paintQuench/); // 钢流砸中也要淬火，不只是白热锻缝
   assert.doesNotMatch(forge, /drawForgeSmith/); // 塔顶钢流段不画铁匠
   // 落箱日冕 sanctumBurst 仍保留，属于落稳特效、不是激光。
   assert.match(source, /impact === "sanctumBurst"/);
@@ -217,11 +219,14 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
     return source.slice(a, b);
   };
   // 主角是打铁匠，配以撞击火花(白热闪光+放射火星) + 淬火蒸汽；都是黑钢独有方法。
-  const mark = between("  forgeHeatColor(hot, cold, heat)", "  drawCelebrationBirds(ctx");
-  assert.match(mark, /forgeHeatColor/); // 火星颜色随温度冷却
+  // 命中三件套已拆到 src/fx/forge.js，铁匠本体仍在主类里，两块一起检查。
+  const fxSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/fx/forge.js"), "utf8");
+  const smith = between("  drawForgeSmith(ctx, x, y, size, alpha, swing) {", "  drawCelebrationBirds(ctx");
+  const mark = `${fxSource}\n${smith}`;
+  assert.match(mark, /heatTint/); // 火星颜色随温度冷却
   assert.match(mark, /放射状火星/); // 撞击点迸射，不是横向弧线
   assert.doesNotMatch(mark, /quadraticCurveTo\(x, y \+ size \* 0\.24/); // 旧锻缝弧线已删
-  assert.match(mark, /drawForgeQuench/); // 淬火蒸汽：其他塔吊没有的"冒汽"质感
+  assert.match(mark, /quenchPlume/); // 淬火蒸汽：其他塔吊没有的"冒汽"质感
   assert.match(mark, /蒸汽刃/); // 淬火瞬间两侧喷出的白汽刃，不是圆灰雾
   assert.match(mark, /drawForgeSmith/); // 打铁匠是主角：侧脸+络腮胡+护目镜+围裙+大锤
   assert.match(mark, /蓬松络腮胡/); // 可爱精致的络腮胡，分绺+高光
@@ -231,7 +236,7 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.match(mark, /侧脸 profile/); // 侧脸朝右（对着箱子），不是正脸朝用户
   assert.match(mark, /腮红/); // 圆润可爱
   // 加强重定义：每 5 次锤击砸出一圈强气浪向四周扩散，柔边环带/翻卷气流/滞后余波，不读游戏状态。
-  assert.match(mark, /drawForgePulse/);
+  assert.match(mark, /hammerShock/);
   assert.match(mark, /向四周扩散/);
   assert.match(mark, /翻卷气流/);
   assert.match(mark, /滞后余波/);
@@ -247,24 +252,24 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.doesNotMatch(forgeFlair, /drawComboMotif/);
   // 箱顶命中：打铁匠是主角，举锤砸下+锻缝火星，不再是同心环 + 12 枚四芒火星。
   const hammer = between('impact === "forgeHammer"', 'impact === "sanctumBurst"', source.indexOf("  drawSignatureFx(ctx, id, accent"));
-  assert.match(hammer, /drawForgeWeldMark/);
+  assert.match(hammer, /paintWeldMark/);
   assert.match(hammer, /drawForgeSmith/); // 铁匠只在落箱命中这一层出现
   assert.match(hammer, /drawForgeSmith\(ctx, -BOX \* 0\.78, -BOX \* 0\.3, 92/); // 站位在箱子左侧（用户指定区域）
   assert.match(hammer, /strikeY = -BOX \* 0\.5/); // 撞击点在箱子上表面，与锤头落点重合
   assert.match(hammer, /this\.height % 5 === 0/); // 加强 = 每 5 次锤击触发气浪，不再靠连击档位放大
-  assert.match(hammer, /drawForgePulse\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
+  assert.match(hammer, /paintForgeWave\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
   assert.doesNotMatch(hammer, /const boost =|tier \* 0\.14/); // 旧的连击 boost 已移除
   assert.doesNotMatch(hammer, /drawComboMotif|const rings|ctx\.ellipse\(0, 0, r/);
   // 连击进化：加宽同一道锻缝，不重复画铁匠。
   const evoStart = source.indexOf("  drawComboEvolutionForm(ctx, id, tier");
   const forgeEvo = between('} else if (id === "blacksteel") {', '} else if (id === "aureate") {', evoStart);
-  assert.match(forgeEvo, /drawForgeWeldMark/);
+  assert.match(forgeEvo, /paintWeldMark/);
   assert.doesNotMatch(forgeEvo, /drawComboMotif|ctx\.ellipse|drawForgeSmith/);
   // 塔顶钢流落点沿用同一符号，保留发射加强但不再叠第二套环、不重复画铁匠。
   const forgeStrike = between("  drawForgeStrike(ctx, landX", "// 蒸汽铁师瞄准");
   assert.match(forgeStrike, /落点只做「送料」/);
-  assert.match(forgeStrike, /drawForgeWeldMark/);
-  assert.match(forgeStrike, /drawForgeQuench/);
+  assert.match(forgeStrike, /paintWeldMark/);
+  assert.match(forgeStrike, /paintQuench/);
   assert.doesNotMatch(forgeStrike, /drawForgeSmith/);
   assert.doesNotMatch(forgeStrike, /const rings =|drawComboMotif/);
   // 专属是符号本身，不是把公共 spark 换个转速：数据源不再指向 spark。
@@ -282,7 +287,7 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
   ctx.createLinearGradient = () => ({ addColorStop: noop });
   const game = Object.create(TowerBuildGame.prototype);
   let waves = 0;
-  game.drawForgePulse = () => { waves += 1; };
+  game.paintForgeWave = () => { waves += 1; };
   // 锤头接触箱面之后(progress>0.3)才触发气浪；第 5/10 次落箱各一次，其他次数没有。
   for (const height of [1, 2, 3, 4, 5, 6, 9, 10]) {
     game.height = height;
@@ -296,7 +301,7 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
   assert.equal(waves, 0);
   // 气浪绘制方法本身只消费参数，多个扩散进度都能安全渲染。
   for (const p of [0.05, 0.3, 0.6, 0.99]) {
-    assert.doesNotThrow(() => TowerBuildGame.prototype.drawForgePulse.call(game, ctx, 0, 0, p, 0.7));
+    assert.doesNotThrow(() => TowerBuildGame.prototype.paintForgeWave.call(game, ctx, 0, 0, p, 0.7));
   }
 });
 
@@ -409,8 +414,8 @@ test("tower-top perfectChain ring removed; perfectChain feedback lives only in t
   // 升级层对凤凰跳过双层冲击环＋环绕符号（用户：那是假火圈，不是身上冒火）。
   const boostBody = source.slice(boostStart, source.indexOf("  drawComboEvolutionForm", boostStart));
   assert.match(boostBody, /isBlazeBody = id === "phoenix"/);
-  assert.match(boostBody, /hasOwnImpactMark = id === "blacksteel"/);
-  assert.match(boostBody, /if \(!isBlazeBody && !hasOwnImpactMark\)/);
+  assert.match(boostBody, /hasOwnWeldMark = id === "blacksteel"/);
+  assert.match(boostBody, /if \(!isBlazeBody && !hasOwnWeldMark\)/);
   // 命中剪影：连续完美时改用浴火素材，且不画落点火环。
   assert.match(source, /phoenixBlazeSprite \|\| this\.assets\?\.phoenixSprite/);
   assert.doesNotMatch(source, /impact === "phoenixBurst"[^\n]*\n[^\n]*\n[^\n]*ring = /);
@@ -634,7 +639,8 @@ test("achievement panel and daily share reward are wired into both clients", () 
   assert.match(css, /\.bolt-dot[\s\S]*?clip-path: polygon/);
   assert.match(ui, /drawMilestoneRewardArt\(ctx, entry, rect\)/);
   assert.match(ui, /drawNutLogo\(ctx,/);
-  assert.match(web, /milestone-progress-fill/);
+  assert.match(web, /milestone-rail/);
+  assert.match(web, /milestone-desc/);
   assert.match(html, /上下滑动切段 · 点卡片领取/);
   assert.match(css, /\.milestone-grid/);
   // 二级页统一深青，只靠标题和强调色区分，避免一个游戏里出现多种颜色。
@@ -651,13 +657,13 @@ test("achievement panel and daily share reward are wired into both clients", () 
   assert.match(web, /achievementStates\(platform, bestClean\)/);
   assert.match(web, /formatBolts\(bolts\)/);
   assert.match(ui, /formatBolts\(this\.bolts\)/);
-  assert.match(web, /markShareBonusClaimed\(platform\)/);
+  assert.match(web, /redeemDailyShareTicket\(platform\)/);
   assert.match(web, /shareForReward/);
   assert.match(ui, /drawAchievements\(ctx\)/);
   assert.match(ui, /claimHeightAchievement\(id\)/);
-  assert.match(ui, /grantShareBonus\(\)/);
+  assert.match(ui, /settleShareTicket\(\)/);
   assert.match(ui, /screen === "achievements"/);
-  assert.match(rewards, /record\.date === todayKey\(now\)/);
+  assert.match(rewards, /record\.day === day \|\| record\.date === day/);
   assert.match(rewards, /redeemMilestoneReward\(platform, id, bestClean\)/);
 });
 
@@ -925,8 +931,8 @@ test("milestone reward art: uniform square frame, skins stretched to match the w
   const css = fs.readFileSync(path.join(base, "../web/style.css"), "utf8");
   const ui = fs.readFileSync(path.join(base, "../src/wechat-ui.js"), "utf8");
   const imgRule = css.slice(css.indexOf(".milestone-art-zone img {"), css.indexOf(".milestone-art-zone.nuts"));
-  assert.match(imgRule, /width:\s*96px/);
-  assert.match(imgRule, /height:\s*96px/);
+  assert.match(imgRule, /width:\s*64px/);
+  assert.match(imgRule, /height:\s*64px/);
   assert.match(imgRule, /object-fit:\s*cover/);
   assert.doesNotMatch(imgRule, /max-width|max-height/);
   // 箱皮必须整图拉伸填满（fill），和工坊 swatch 的 background-size:72px 72px 一致，
