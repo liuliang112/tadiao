@@ -1,7 +1,7 @@
-import { createRewardGate } from "./core/ad-gate.js";
-import { pulse } from "./core/haptics.js";
-import { postOpenDataMessage, resizeSharedCanvas } from "./core/open-data.js";
-import { readValue, writeValue } from "./core/storage.js";
+import { createRewardGate } from "../vendor/wx-canvas-kit/src/reward-gate.js";
+import { pulse } from "../vendor/wx-canvas-kit/src/haptics.js";
+import { postOpenDataMessage, resizeSharedCanvas } from "../vendor/wx-canvas-kit/src/open-data.js";
+import { readValue, writeValue } from "../vendor/wx-canvas-kit/src/storage.js";
 import { createShareImageUrl, SHARE_IMAGE_URL } from "./share-card.js";
 
 const isWeChat = typeof wx !== "undefined";
@@ -13,6 +13,14 @@ const isWeChat = typeof wx !== "undefined";
 // 把生成的 adunit-xxx 填进来即可生效；留空时正式版不会出现任何广告入口。
 // 两个场景可分别配置，未单独配置时回退到另一个已配置的广告位。
 const AD_SCENES = ["continue", "coins"];
+
+// 通用闸门只回传结果，提示文案由业务层提供，保证本项目的文案只留在主包。
+const AD_MESSAGES = {
+  unavailable: "广告暂未开放",
+  notCompleted: "要看完广告才能拿到奖励",
+  timeout: "广告加载超时，请稍后再试",
+  loadFailed: "广告加载失败，请稍后再试",
+};
 
 // 好友榜 KV 字段：沿用微信开放数据域官方榜单协议，改名会导致历史成绩丢失。
 const SCORE_FIELDS = { clean: "cleanHeight", best: "bestClean", explore: "explore" };
@@ -37,6 +45,7 @@ const rewardGate = createRewardGate({
   scenes: AD_SCENES,
   // 未配置广告位时，开发版用模拟广告提前走通奖励流程；正式版不模拟。
   rehearse: isDeveloperPreviewEnv,
+  messages: AD_MESSAGES,
 });
 
 // 供配置和单元测试使用，运行时也支持后续改成后台下发。

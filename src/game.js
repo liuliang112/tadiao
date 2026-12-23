@@ -1,6 +1,6 @@
 import { BACKGROUNDS, CARGO_SPRITE_NAMES, CRANE_CATALOG, backgroundById, craneById, skinById } from "./catalog.js";
 import { hammerShock, quenchPlume, weldSplash } from "./fx/forge.js";
-import { paintSceneBackdrop } from "./render/backdrop.js";
+import { paintSceneBackdrop } from "../vendor/wx-canvas-kit/src/backdrop.js";
 
 const W = 390;
 const H = 693;
@@ -1066,6 +1066,8 @@ export class TowerBuildGame {
       cloudLine: ALTITUDE.clouds,
       orbitLine: ALTITUDE.orbit,
       style: this.backgroundStyle,
+      // 晨光这款背景沿用区域天空渐变，其余已购背景用自身配色染天。
+      useStyleTint: (style) => style?.id !== "daybreak",
       zone: getZone(this.height),
     });
   }

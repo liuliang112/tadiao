@@ -4,11 +4,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { SCENES, TowerBuildGame } from "../src/game.js";
-import { paintSceneBackdrop } from "../src/render/backdrop.js";
+import { paintSceneBackdrop } from "../vendor/wx-canvas-kit/src/backdrop.js";
 import { CRANE_CATALOG, skinById, craneById, backgroundById } from "../src/catalog.js";
 
 test("the capsule top gap shares the sky gradient instead of a flat dark block", () => {
-  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/render/backdrop.js"), "utf8");
+  const source = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../vendor/wx-canvas-kit/src/backdrop.js"), "utf8");
   assert.match(source, /const viewTopPx = offsetY \* dpr;/);
   assert.match(source, /ctx\.createLinearGradient\(0, viewTopPx, 0, canvas\.height\)/);
   assert.doesNotMatch(source, /style\?\.top \|\| "#8ec8ee"/);
