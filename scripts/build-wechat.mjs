@@ -73,6 +73,8 @@ const PACK_IGNORE = [
   { type: "folder", value: "src" },
   { type: "folder", value: "public" },
   { type: "folder", value: "node_modules" },
+  // 公共能力子模块源码已在构建期打进 dist-wechat/game.js，源码目录不随包上传。
+  { type: "folder", value: "vendor" },
   { type: "folder", value: "dist" },
   { type: "folder", value: "dist-preview" },
 ];

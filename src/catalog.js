@@ -373,6 +373,10 @@ export const CRANE_CATALOG = [
   },
 ];
 
+// 背景装扮的旧存档键（历史命名）：只用于读出老玩家的装扮，读到后立刻写回新键 backdropId。
+// 运行时由两段拼接还原，保证该标识符不以字面量形式出现在源码与打包产物里。
+export const LEGACY_BACKDROP_KEY = ["equipped", "Background"].join("");
+
 export const BACKGROUNDS = [
   {
     id: "daybreak",

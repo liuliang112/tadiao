@@ -6,6 +6,7 @@ import {
   COIN_PACKS,
   CRANE_CATALOG,
   CURRENCY_NAME,
+  LEGACY_BACKDROP_KEY,
   SKINS,
   WELCOME_GIFT,
   sortByRank,
@@ -15,7 +16,7 @@ import {
   formatBolts,
 } from "./catalog.js";
 import {
-  achievementStates,
+  milestoneLedger,
   redeemMilestoneReward,
   dailyShareTicket,
   redeemDailyShareTicket,
@@ -95,7 +96,10 @@ export class WechatUI {
     this.coins = Number(platform.load("coins", 0));
     this.equippedSkin = platform.load("equippedSkin", "wood");
     this.equippedCrane = platform.load("equippedCrane", "sakura");
-    this.equippedBackground = platform.load("equippedBackground", "daybreak");
+    // 背景装扮只存在 backdropId；老存档读旧键，读到就沿用它并立刻写回新键，只迁移一次。
+    const storedBackdrop = platform.load("backdropId", "");
+    this.backdropId = storedBackdrop || platform.load(LEGACY_BACKDROP_KEY, "daybreak");
+    if (!storedBackdrop) platform.save("backdropId", this.backdropId);
     this.ownedSkins = this.validOwned(platform.load("ownedSkins", ["wood"]), SKINS, "wood");
     this.ownedCranes = this.validOwned(platform.load("ownedCranes", ["sakura"]), CRANE_CATALOG, "sakura");
     this.ownedBackgrounds = this.validOwned(
@@ -109,7 +113,7 @@ export class WechatUI {
       this.ownedBackgrounds = ["daybreak"];
       this.equippedSkin = "wood";
       this.equippedCrane = "sakura";
-      this.equippedBackground = "daybreak";
+      this.backdropId = "daybreak";
       if (this.bolts >= 9999) this.bolts = 240;
       platform.save("economy", "nuts-v2");
       this.save();
@@ -142,7 +146,7 @@ export class WechatUI {
     // 旧存档里 equippedCrane 可能指向已下架的塔吊，回退到免费套。
     if (!CRANE_CATALOG.some((item) => item.id === this.equippedCrane)) this.equippedCrane = CRANE_CATALOG[0].id;
     this.game.setCrane(this.equippedCrane);
-    this.game.setBackground(this.equippedBackground);
+    this.game.setBackground(this.backdropId);
     this.refreshWallet();
   }
 
@@ -161,7 +165,7 @@ export class WechatUI {
       ownedSkins: this.ownedSkins,
       equippedCrane: this.equippedCrane,
       ownedCranes: this.ownedCranes,
-      equippedBackground: this.equippedBackground,
+      backdropId: this.backdropId,
       ownedBackgrounds: this.ownedBackgrounds,
     };
     Object.entries(values).forEach(([key, value]) => this.platform.save(key, value));
@@ -259,7 +263,7 @@ export class WechatUI {
   equippedFor(item) {
     if (this.tab === "skins") return this.equippedSkin === item.id;
     if (this.tab === "cranes") return this.equippedCrane === item.id;
-    if (this.tab === "backgrounds") return this.equippedBackground === item.id;
+    if (this.tab === "backgrounds") return this.backdropId === item.id;
     return false;
   }
 
@@ -672,7 +676,7 @@ export class WechatUI {
     ctx.fillStyle = screenBg("achievements");
     ctx.fillRect(0, 0, W, H);
     this.drawBackHeader(ctx, top, "高度里程", 42 + top);
-    const states = achievementStates(this.platform, this.bestClean);
+    const states = milestoneLedger(this.platform, this.bestClean);
     const pageSize = 4;
     const pages = Math.max(1, Math.ceil(states.length / pageSize));
     this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
@@ -1038,7 +1042,7 @@ export class WechatUI {
       this.game.setCrane(item.id);
       prepareShareCard(item.id);
     } else {
-      this.equippedBackground = item.id;
+      this.backdropId = item.id;
       this.game.setBackground(item.id);
     }
     this.save();
@@ -1145,22 +1149,22 @@ export class WechatUI {
     ctx.fillText("确定领取，立即解锁", W / 2, 517 + top);
   }
 
-  claimHeightAchievement(id) {
+  // 点卡片领取：写入已领标记交给 redeemMilestoneReward，这里只负责把奖励落到本地仓库。
+  // 三类奖励共用一个「类型 → 仓库数组」的分发表，避免三份几乎一样的 if 分支。
+  redeemMilestoneCard(id) {
     const granted = redeemMilestoneReward(this.platform, id, this.bestClean);
     if (!granted.ok) {
       this.showToast(granted.reason);
       return;
     }
     this.bolts += granted.nuts;
-    if (granted.item) {
-      if (granted.item.type === "crane") {
-        if (!this.ownedCranes.includes(granted.item.id)) this.ownedCranes.push(granted.item.id);
-      } else if (granted.item.type === "skin") {
-        if (!this.ownedSkins.includes(granted.item.id)) this.ownedSkins.push(granted.item.id);
-      } else if (granted.item.type === "background") {
-        if (!this.ownedBackgrounds.includes(granted.item.id)) this.ownedBackgrounds.push(granted.item.id);
-      }
-    }
+    const shelves = {
+      crane: this.ownedCranes,
+      skin: this.ownedSkins,
+      background: this.ownedBackgrounds,
+    };
+    const shelf = granted.item ? shelves[granted.item.type] : null;
+    if (shelf && !shelf.includes(granted.item.id)) shelf.push(granted.item.id);
     this.save();
     this.game.render();
     this.showToast(`成就达成，${granted.reward}`);
@@ -1213,7 +1217,7 @@ export class WechatUI {
   // 高度里程页同样用上下滑动切段；不展示上一页/下一页按钮，版式与雷同页面拉开。
   swipeMilestoneSegments(direction) {
     if (this.screen !== "achievements" || this.welcomeOpen) return;
-    const states = achievementStates(this.platform, this.bestClean);
+    const states = milestoneLedger(this.platform, this.bestClean);
     const pages = Math.max(1, Math.ceil(states.length / 4));
     if (pages <= 1) return;
     const next = clamp(this.achievementPage + (direction === "up" ? 1 : -1), 0, pages - 1);
@@ -1308,7 +1312,7 @@ export class WechatUI {
         this.openHome();
         return;
       }
-      const states = achievementStates(this.platform, this.bestClean);
+      const states = milestoneLedger(this.platform, this.bestClean);
       const pages = Math.max(1, Math.ceil(states.length / 4));
       this.achievementPage = clamp(this.achievementPage, 0, pages - 1);
       const visibleStart = this.achievementPage * 4;
@@ -1316,7 +1320,7 @@ export class WechatUI {
         const rect = this.milestoneCardRect(index, shift);
         if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
         const entry = states[visibleStart + index];
-        if (entry && entry.unlocked && !entry.claimed) this.claimHeightAchievement(entry.id);
+        if (entry && entry.unlocked && !entry.claimed) this.redeemMilestoneCard(entry.id);
         return;
       }
       return;

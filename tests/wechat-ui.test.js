@@ -252,20 +252,20 @@ test("WeChat achievement and daily share rewards pay once through shared helpers
     ownedBackgrounds: ["daybreak"],
     equippedSkin: "wood",
     equippedCrane: "sakura",
-    equippedBackground: "daybreak",
+    backdropId: "daybreak",
     coins: 0,
     toast: "",
     showToast: () => {},
   });
-  ui.claimHeightAchievement("alt-24");
+  ui.redeemMilestoneCard("alt-24");
   assert.ok(ui.ownedCranes.includes("abyss"));
   assert.equal(ui.bolts, 0);
-  ui.claimHeightAchievement("alt-24");
+  ui.redeemMilestoneCard("alt-24");
   assert.equal(ui.ownedCranes.filter((id) => id === "abyss").length, 1);
   ui.bestClean = 12;
-  ui.claimHeightAchievement("alt-12");
+  ui.redeemMilestoneCard("alt-12");
   assert.equal(ui.bolts, 150);
-  ui.claimHeightAchievement("alt-12");
+  ui.redeemMilestoneCard("alt-12");
   assert.equal(ui.bolts, 150);
   ui.settleShareTicket();
   assert.equal(ui.bolts, 250);

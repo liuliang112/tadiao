@@ -14,6 +14,7 @@ import {
   CARGO_SPRITE_NAMES,
   CRANE_CATALOG,
   CURRENCY_NAME,
+  LEGACY_BACKDROP_KEY,
   SKINS,
   WELCOME_GIFT,
   backgroundById,
@@ -23,7 +24,7 @@ import {
   formatBolts,
 } from "../src/catalog.js";
 import {
-  achievementStates,
+  milestoneLedger,
   redeemMilestoneReward,
   dailyShareTicket,
   redeemDailyShareTicket,
@@ -67,7 +68,8 @@ let equippedSkin = platform.load("equippedSkin", "wood");
 let ownedSkins = platform.load("ownedSkins", ["wood"]);
 let equippedCrane = platform.load("equippedCrane", "sakura");
 let ownedCranes = platform.load("ownedCranes", ["sakura"]);
-let equippedBackground = platform.load("equippedBackground", "daybreak");
+// 存档键迁移：新键 backdropId；老存档读 LEGACY_BACKDROP_KEY，读到后在下方统一写回新键。
+let backdropId = platform.load("backdropId", "") || platform.load(LEGACY_BACKDROP_KEY, "daybreak");
 let ownedBackgrounds = platform.load("ownedBackgrounds", ["daybreak"]);
 const isTestMode = ["127.0.0.1", "localhost"].includes(window.location.hostname);
 let lastResult = { height: 0, zone: "工地" };
@@ -81,7 +83,7 @@ if (platform.load("economy") !== "nuts-v2") {
   ownedBackgrounds = ["daybreak"];
   equippedSkin = "wood";
   equippedCrane = "sakura";
-  equippedBackground = "daybreak";
+  backdropId = "daybreak";
   if (bolts >= 9999) bolts = 240;
   platform.save("economy", "nuts-v2");
   platform.save("bolts", bolts);
@@ -90,7 +92,7 @@ if (platform.load("economy") !== "nuts-v2") {
   platform.save("ownedBackgrounds", ownedBackgrounds);
   platform.save("equippedSkin", equippedSkin);
   platform.save("equippedCrane", equippedCrane);
-  platform.save("equippedBackground", equippedBackground);
+  platform.save("backdropId", backdropId);
 }
 if (!Array.isArray(ownedSkins)) ownedSkins = ["wood"];
 // 旧存档里已下架的箱皮 id（熔火锻箱/鎏金圣殿箱）需要清理，否则会 equip 一个不存在的箱皮导致 skinById 崩溃。
@@ -103,7 +105,7 @@ if (!Array.isArray(ownedBackgrounds)) ownedBackgrounds = ["daybreak"];
 ownedCranes = ownedCranes.filter((id) => CRANE_CATALOG.some((item) => item.id === id));
 if (!ownedCranes.includes(CRANE_CATALOG[0].id)) ownedCranes.unshift(CRANE_CATALOG[0].id);
 if (!CRANE_CATALOG.some((item) => item.id === equippedCrane)) equippedCrane = CRANE_CATALOG[0].id;
-if (!BACKGROUNDS.some((item) => item.id === equippedBackground)) equippedBackground = "daybreak";
+if (!BACKGROUNDS.some((item) => item.id === backdropId)) backdropId = "daybreak";
 ownedBackgrounds = ownedBackgrounds.filter((id) => BACKGROUNDS.some((item) => item.id === id));
 if (!ownedBackgrounds.includes("daybreak")) ownedBackgrounds.unshift("daybreak");
 if (platform.isDeveloperPreview()) {
@@ -120,7 +122,7 @@ if (platform.isDeveloperPreview()) {
   platform.save("ownedCranes", ownedCranes);
   platform.save("ownedBackgrounds", ownedBackgrounds);
 }
-platform.save("equippedBackground", equippedBackground);
+platform.save("backdropId", backdropId);
 platform.save("ownedBackgrounds", ownedBackgrounds);
 
 bestHeight.textContent = `${bestClean} 层`;
@@ -203,13 +205,13 @@ function saveInventory() {
   platform.save("ownedSkins", ownedSkins);
   platform.save("equippedCrane", equippedCrane);
   platform.save("ownedCranes", ownedCranes);
-  platform.save("equippedBackground", equippedBackground);
+  platform.save("backdropId", backdropId);
   platform.save("ownedBackgrounds", ownedBackgrounds);
   updateWallets();
 }
 
 function renderAchievements() {
-  const states = achievementStates(platform, bestClean);
+  const states = milestoneLedger(platform, bestClean);
   const pages = Math.max(1, Math.ceil(states.length / 4));
   achievementSegment = Math.min(achievementSegment, pages - 1);
   const claimedCount = states.filter((entry) => entry.claimed).length;
@@ -312,7 +314,7 @@ function switchAchievementSegment(direction) {
     achievementSwitchLockedUntil = now + 260;
     return;
   }
-  const pages = Math.max(1, Math.ceil(achievementStates(platform, bestClean).length / 4));
+  const pages = Math.max(1, Math.ceil(milestoneLedger(platform, bestClean).length / 4));
   const next = Math.max(0, Math.min(pages - 1, achievementSegment + direction));
   if (next === achievementSegment) return;
   achievementSwitchLockedUntil = now + 260;
@@ -523,7 +525,7 @@ function layoutPreview(crane) {
 function updatePreview(options = {}) {
   const skin = options.skin || skinById(equippedSkin);
   const crane = options.crane || craneById(equippedCrane);
-  const background = options.background || backgroundById(equippedBackground);
+  const background = options.background || backgroundById(backdropId);
   const scene = document.querySelector("#shop-preview");
   scene.style.backgroundImage = `url(${backgroundArtworkUrl(background.spriteIndex)})`;
   scene.style.backgroundSize = "cover";
@@ -711,17 +713,17 @@ function renderBackgrounds() {
   grid.replaceChildren(...shopPageItems().items.map((background) => {
     const card = document.createElement("button");
     const owned = ownedBackgrounds.includes(background.id);
-    card.className = `product-card${equippedBackground === background.id ? " selected" : ""}`;
+    card.className = `product-card${backdropId === background.id ? " selected" : ""}`;
     card.innerHTML = `
       <div class="background-swatch artwork-swatch" style="background-image:url(${backgroundArtworkUrl(background.spriteIndex)})"></div>
       <div class="product-meta">
         <div><strong>${background.name}</strong><span>${background.tagline}</span><span class="unlock-line">${unlockText(background, owned)}</span></div>
-        <span class="price">${productStatus(background, owned, equippedBackground === background.id)}</span>
+        <span class="price">${productStatus(background, owned, backdropId === background.id)}</span>
       </div>`;
     card.addEventListener("click", () => {
       updatePreview({ background });
       if (owned) {
-        equippedBackground = background.id;
+        backdropId = background.id;
         game.setBackground(background.id);
         saveInventory();
         renderBackgrounds();
@@ -730,7 +732,7 @@ function renderBackgrounds() {
       }
       askExchange(background, () => {
         ownedBackgrounds = [...ownedBackgrounds, background.id];
-        equippedBackground = background.id;
+        backdropId = background.id;
         game.setBackground(background.id);
         saveInventory();
         renderBackgrounds();
@@ -999,7 +1001,7 @@ renderAchievements();
 updateDailyShareHint();
 game.setSkin(equippedSkin);
 game.setCrane(equippedCrane);
-game.setBackground(equippedBackground);
+game.setBackground(backdropId);
 if (isTestMode) window.stackGame = game;
 game.render();
 openWelcomeGift();

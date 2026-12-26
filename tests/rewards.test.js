@@ -3,7 +3,7 @@ import test from "node:test";
 import { CURRENCY_NAME, HEIGHT_MILESTONES } from "../src/catalog.js";
 import {
   achievementRewardText,
-  achievementStates,
+  milestoneLedger,
   redeemMilestoneReward,
   dailyShareTicket,
   redeemDailyShareTicket,
@@ -34,7 +34,7 @@ test("height achievements unlock at their milestone and pay only once", () => {
   assert.equal(granted.ok, true);
   assert.equal(granted.nuts, first.nuts);
   assert.equal(redeemMilestoneReward(platform, first.id, first.height).ok, false);
-  const states = achievementStates(platform, first.height);
+  const states = milestoneLedger(platform, first.height);
   assert.equal(states[0].claimed, true);
   assert.equal(states[1].unlocked, false);
   assert.match(achievementRewardText(first), new RegExp(CURRENCY_NAME));

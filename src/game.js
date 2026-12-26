@@ -211,7 +211,7 @@ export class TowerBuildGame {
       ...CRANE_ART.map((name, index) => [`crane${index}`, `/art/crane-${name}.png?v=tier10`]),
       ...BACKGROUND_ART.map((name, index) => [`background${index}`, `/art/background-${name}.jpg`]),
       ["phoenixSprite", "/art/phoenix-sprite.png?v=1"],
-      ["phoenixBlazeSprite", "/art/phoenix-blaze-sprite.png?v=1"],
+      ["phoenixEmberArt", "/art/phoenix-blaze-sprite.png?v=1"],
       ["icePhoenixGrand", "/art/ice-phoenix-grand-sprite.png?v=1"],
       ["phoenixGrand", "/art/phoenix-grand-sprite.png?v=1"],
       ["icePhoenixSprite", "/art/ice-phoenix-sprite.png?v=2"],
@@ -352,9 +352,9 @@ export class TowerBuildGame {
     this.landingText = "";
     this.landingTextTime = 0;
     this.frostShield = 0;
-    // 首次突破地球的一次性 UFO 接触事件：每局只触发一次，纯视觉状态。
+    // 首次突破地球的一次性 UFO 接触事件：每局只播一次，纯视觉状态。
     this.ufoEncounter = null;
-    this.ufoEncounterDone = false;
+    this.ufoContactPlayed = false;
     this.demoMode = false;
     this.autoMode = false;
     this.demoTimer = 0.5;
@@ -678,7 +678,7 @@ export class TowerBuildGame {
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.updateTower(dt);
     this.updateCamera(dt);
-    this.updateCelebrations(dt);
+    this.tickOverlayTimers(dt);
 
     if (this.demoMode && this.state === "swing") {
       this.demoTimer -= dt;
@@ -727,18 +727,15 @@ export class TowerBuildGame {
     this.cameraX = lerp(this.cameraX, horizontalTarget, clamp(dt * 4.8, 0, 1));
   }
 
-  updateCelebrations(dt) {
-    if (this.feedback) {
-      this.feedback.time -= dt;
-      if (this.feedback.time <= 0) this.feedback = null;
-    }
-    if (this.zoneBanner) {
-      this.zoneBanner.time -= dt;
-      if (this.zoneBanner.time <= 0) this.zoneBanner = null;
-    }
-    if (this.arrival) {
-      this.arrival.time -= dt;
-      if (this.arrival.time <= 0) this.arrival = null;
+  // 短暂 HUD 提示（落点评价 / 区域横幅 / 到达闪白）统一倒计时：谁的时间归零就清掉谁，
+  // 评价消失后连带清空吉祥物台词，避免留下上一句。
+  tickOverlayTimers(dt) {
+    for (const key of ["feedback", "zoneBanner", "arrival"]) {
+      const overlay = this[key];
+      if (!overlay) continue;
+      overlay.time -= dt;
+      if (overlay.time > 0) continue;
+      this[key] = null;
     }
     if (!this.feedback) this.mascotText = "";
   }
@@ -789,8 +786,7 @@ export class TowerBuildGame {
     this.height += 1;
     if (!this.assisted) this.cleanHeight = this.height;
     this.dropBox = null;
-    // 首次叠出地球（进入近地轨道）：触发一次性 UFO 接触大事件。
-    if (!this.ufoEncounterDone && this.height >= ALTITUDE.orbit) this.startUfoEncounter();
+    this.maybePlayUfoContact();
 
     if (ratio <= 0.08) {
       this.perfectChain += 1;
@@ -891,8 +887,15 @@ export class TowerBuildGame {
   // （玻璃罩里的两个外星人正在交谈）→冒出幽默气泡夸玩家→停留片刻→飞走。
   // 纯视觉状态，只写 ufoEncounter，不读写任何判定数值。
   startUfoEncounter() {
-    this.ufoEncounterDone = true;
+    this.ufoContactPlayed = true;
     this.ufoEncounter = { life: 0, total: 11 };
+  }
+
+  // 首次叠出地球（进入近地轨道）才播一次 UFO 接触大事件，之后即使继续升高也不再重复。
+  maybePlayUfoContact() {
+    if (this.ufoContactPlayed) return;
+    if (this.height < ALTITUDE.orbit) return;
+    this.startUfoEncounter();
   }
 
   checkZoneChange() {
@@ -2285,15 +2288,15 @@ export class TowerBuildGame {
   // —— 黑钢命中视觉的三个绘制端口 ——
   // 具体画法在 src/fx/forge.js（纯绘制、不读写状态），这里只转发参数，
   // 主类保留「什么时候触发哪种效果」的业务判断。
-  paintWeldMark(ctx, x, y, size, alpha, spread = 1, heat = 1) {
+  stampWeldScar(ctx, x, y, size, alpha, spread = 1, heat = 1) {
     weldSplash(ctx, x, y, size, alpha, spread, heat);
   }
 
-  paintQuench(ctx, x, y, size, alpha, progress) {
+  ventQuenchSteam(ctx, x, y, size, alpha, progress) {
     quenchPlume(ctx, x, y, size, alpha, progress);
   }
 
-  paintForgeWave(ctx, x, y, progress, alpha) {
+  blastAnvilShock(ctx, x, y, progress, alpha) {
     hammerShock(ctx, x, y, progress, alpha);
   }
 
@@ -2301,7 +2304,7 @@ export class TowerBuildGame {
   // 可爱精致风：圆润身形、大眼高光、蓬松络腮胡、护目镜+红头巾、围裙口袋、金属高光大锤。
   // 统一深色描边 + 渐变 + 高光，避免粗糙色块。只消费传入参数，不读游戏状态。
   // x,y=脚底站位，size=身高，swing 0=举锤 1=砸到箱口。
-  drawForgeSmith(ctx, x, y, size, alpha, swing) {
+  paintSmithFigure(ctx, x, y, size, alpha, swing) {
     if (alpha <= 0.002) return;
     const h = size;
     const s = Math.min(1, Math.max(0, swing));
@@ -3392,7 +3395,7 @@ export class TowerBuildGame {
       return;
     }
     if (mode === "forgeTongs") {
-      this.drawForgeTongsAim(ctx, reach, cfg.glow);
+      this.paintTongsReticle(ctx, reach, cfg.glow);
       ctx.restore();
       return;
     }
@@ -3485,7 +3488,7 @@ export class TowerBuildGame {
   }
 
   // 黑钢熔炉瞄准：两把火钳自左右向中心咬合，钳口带一点橙热，中心留空。静态，不读 worldTime。
-  drawForgeTongsAim(ctx, reach, glow) {
+  paintTongsReticle(ctx, reach, glow) {
     ctx.save();
     ctx.strokeStyle = "#4b5155";
     ctx.lineWidth = 2.4;
@@ -3749,7 +3752,7 @@ export class TowerBuildGame {
         else this.drawNebulaBeam(ctx, fxX, fxY, fx.life, stage);
       }
       // 蒸汽铁师的塔顶发射交给气压炮 drawAirCannon，不再叠加高压蒸汽射流。
-      else if (id === "blacksteel") this.drawForgeStrike(ctx, fxX, fxY, fx.life, comboTier);
+      else if (id === "blacksteel") this.pourMoltenStream(ctx, fxX, fxY, fx.life, comboTier);
       // 鎏金圣殿的塔顶圣光柱激光已按用户要求移除，落箱日冕 sanctumBurst 保留。
     }
     ctx.translate(fxX, fxY);
@@ -4407,7 +4410,7 @@ export class TowerBuildGame {
 
   // 黑钢熔炉发射类加强：吊臂炉口倾倒一道受重力下垂的熔融钢流，砸中箱口爆出锻打热浪。
   // 与 drawVoltBolt 同层（绝对坐标、translate 之前）；纯视觉，只接收 life/tier，不读任何游戏状态。
-  drawForgeStrike(ctx, landX, landY, life, tier = 0) {
+  pourMoltenStream(ctx, landX, landY, life, tier = 0) {
     const t = 1 - life;
     if (t > 0.42) return;
     const p = Math.min(1, Math.max(0, t / 0.42));
@@ -4487,8 +4490,8 @@ export class TowerBuildGame {
       const q = Math.min(1, (p - 0.34) / 0.66);
       const impactSize = 15 + q * 16 + tier * 4;
       const heat = 1 - Math.min(1, q / 0.7);
-      this.paintQuench(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
-      this.paintWeldMark(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
+      this.ventQuenchSteam(ctx, landX, landY - 3, impactSize, (1 - q * 0.4) * Math.min(1, p / 0.04), q);
+      this.stampWeldScar(ctx, landX, landY, impactSize, (1 - q * 0.5) * Math.min(1, p / 0.04), 1, heat);
     }
     // 炉火级：短促全屏暖闪
     if (tier >= 1 && p < 0.16) {
@@ -4587,25 +4590,38 @@ export class TowerBuildGame {
     };
   }
 
-  // 常驻可旋转炮管：黄铜筒身 + 深孔炮膛 + 暖铜发光内环 + 旋转涡轮叶片，
-  // 炮口外溢体积白雾与朝目标流动的气带。charge 只改变亮度，不读写任何游戏状态。
-  // muzzleScale：炮口段在整炮缩放之上再放大的倍数（普通炮 1；超级炮 1.5）。
-  // barrelScale：整门炮的缩放（普通炮 1；五连超级炮 2，炮管变长变粗、炮口位置前移）。
-  //   炮口总放大 = barrelScale × muzzleScale = 2 × 1.5 = 3 倍，与"炮口放大 3 倍"一致；
-  //   但炮管同步变长变粗，比例协调，不会只剩一个大炮口挂在细短管上。
-  // focus：五连超级炮的炮口聚光强度（0=普通炮不做聚光）。
-  drawAirCannonBarrel(ctx, aim, charge = 0, muzzleScale = 1, focus = 0, barrelScale = 1) {
-    const t = this.worldTime || 0;
-    const { pivot, angle } = aim;
-    const pulse = 0.5 + 0.5 * Math.sin(t * 4.6);
-    const tip = AIR_CANNON_BARREL;
+  // 常驻可旋转炮管总入口，按「铰接座/筒身 → 炮口 → 炮口外气流」三段画：
+  //   heat        气压余热（只调亮度，不读写任何游戏状态）
+  //   nozzleZoom  炮口段在整炮缩放之上再放大的倍数（普通炮 1；超级炮 1.5）
+  //   focusGlow   五连超级炮的炮口聚光强度（0 = 不做聚光）
+  //   assemblyZoom 整门炮缩放（五连超级炮 2：筒身变长变粗、炮口随之前移）。
+  //   炮口绝对放大 = assemblyZoom × nozzleZoom = 2 × 1.5 = 3 倍，与「炮口放大 3 倍」一致。
+  paintPneumaticBarrel(ctx, aim, heat = 0, nozzleZoom = 1, focusGlow = 0, assemblyZoom = 1) {
+    const clock = this.worldTime || 0;
     ctx.save();
-    ctx.translate(pivot.x, pivot.y);
-    ctx.rotate(angle);
-    ctx.scale(barrelScale, barrelScale); // 整门炮（铰接座→筒身→炮口）一起放大
+    ctx.translate(aim.pivot.x, aim.pivot.y);
+    ctx.rotate(aim.angle);
+    ctx.scale(assemblyZoom, assemblyZoom);
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
-    // 铰接座盖住素材里原本朝右的白色炮口，避免看起来是两根炮管。
+    this.paintBarrelBody(ctx);
+    // 炮口段以筒身末端为中心单独缩放，筒身本身保持不动。
+    ctx.save();
+    ctx.translate(AIR_CANNON_BARREL, 0);
+    ctx.scale(nozzleZoom, nozzleZoom);
+    ctx.translate(-AIR_CANNON_BARREL, 0);
+    this.paintNozzleCrown(ctx, clock, heat);
+    if (focusGlow > 0) this.paintMuzzleFocus(ctx, clock, heat, focusGlow);
+    ctx.restore();
+    ctx.restore();
+
+    this.paintBarrelAirflow(ctx, aim, heat);
+  }
+
+  // 铰接座 + 黄铜筒身 + 两道金属箍 + 暖铜气室。
+  // 铰接座正好盖住素材里原本朝右的白色炮口，避免看起来是两根炮管。
+  paintBarrelBody(ctx) {
+    const tip = AIR_CANNON_BARREL;
     ctx.fillStyle = "#2a1b08";
     ctx.strokeStyle = "#c8953f";
     ctx.lineWidth = 2;
@@ -4617,30 +4633,28 @@ export class TowerBuildGame {
     ctx.beginPath();
     ctx.ellipse(2, 0, 6, 8, 0, 0, Math.PI * 2);
     ctx.fill();
-    // 筒身与两道金属箍。
     ctx.fillStyle = "#c8953f";
     ctx.strokeStyle = "#38240f";
     ctx.lineWidth = 2.4;
     this.roundRect(ctx, 2, -10, tip - 8, 20, 5);
     ctx.fill();
     ctx.stroke();
-    for (const bx of [9, 20]) {
+    for (const hoopX of [9, 20]) {
       ctx.fillStyle = "#77501d";
-      this.roundRect(ctx, bx, -11, 4, 22, 2);
+      this.roundRect(ctx, hoopX, -11, 4, 22, 2);
       ctx.fill();
       ctx.fillStyle = "rgba(243,205,120,0.6)";
-      ctx.fillRect(bx + 1, -9, 1, 18);
+      ctx.fillRect(hoopX + 1, -9, 1, 18);
     }
-    // 暖铜气室：筒身中段一小段发光腔体。
     ctx.fillStyle = "rgba(255,205,110,0.75)";
     this.roundRect(ctx, 12, -5, 10, 10, 3);
     ctx.fill();
-    // —— 炮口段：五连超级炮时整体放大 muzzleScale 倍（以 tip 为中心，筒身不动）——
-    ctx.save();
-    ctx.translate(tip, 0);
-    ctx.scale(muzzleScale, muzzleScale);
-    ctx.translate(-tip, 0);
-    // 喇叭口外壳：比筒身更宽，真正像喷嘴而不是细管。
+  }
+
+  // 炮口冠：喇叭口外壳 → 深孔炮膛（内凹近黑）→ 暖铜内环 → 旋转涡轮 → 暗芯。
+  paintNozzleCrown(ctx, clock, heat) {
+    const tip = AIR_CANNON_BARREL;
+    const pulse = 0.5 + 0.5 * Math.sin(clock * 4.6);
     ctx.fillStyle = "#c8953f";
     ctx.strokeStyle = "#38240f";
     ctx.lineWidth = 2.4;
@@ -4657,7 +4671,6 @@ export class TowerBuildGame {
     ctx.beginPath();
     ctx.ellipse(tip - 0.5, 0, 6, 12, 0, 0, Math.PI * 2);
     ctx.stroke();
-    // 深孔炮膛：近黑内凹，中心更暗，让内环有「洞」的纵深。
     const bore = ctx.createRadialGradient(tip - 1, 0, 1, tip, 0, 11);
     bore.addColorStop(0, "#120b03");
     bore.addColorStop(0.72, "#050300");
@@ -4666,20 +4679,20 @@ export class TowerBuildGame {
     ctx.beginPath();
     ctx.ellipse(tip, 0, 5.2, 10.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // 暖铜内环：强发光但只有一圈，不做公共光圈。
+    // 暖铜内环：强发光但只有一圈，不铺公共光圈。
     ctx.shadowColor = "#ffc46b";
-    ctx.shadowBlur = 7 + charge * 6;
+    ctx.shadowBlur = 7 + heat * 6;
     ctx.strokeStyle = `rgba(255,196,107,${(0.82 + pulse * 0.18).toFixed(3)})`;
     ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.ellipse(tip, 0, 4.4, 9, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    // 旋转涡轮叶片：内环内侧 6 段短弧随 worldTime 转，表现空气在炮膛里跑。
+    // 六段短弧随 worldTime 转，表现空气在炮膛里跑。
     ctx.strokeStyle = "rgba(255,240,191,0.72)";
     ctx.lineWidth = 1.4;
-    for (let i = 0; i < 6; i += 1) {
-      const a = t * 2.4 + (Math.PI * 2 * i) / 6;
+    for (let blade = 0; blade < 6; blade += 1) {
+      const a = clock * 2.4 + (Math.PI * 2 * blade) / 6;
       const px = tip + Math.cos(a) * 2.6;
       const py = Math.sin(a) * 6;
       ctx.beginPath();
@@ -4687,58 +4700,59 @@ export class TowerBuildGame {
       ctx.lineTo(px + Math.cos(a + 1.2) * 1.8, py + Math.sin(a + 1.2) * 4);
       ctx.stroke();
     }
-    // 内孔暗芯：保证内环里是真的黑，不是实心色块。
+    // 暗芯：保证内环里是真的黑，不是实心色块。
     ctx.fillStyle = "#050300";
     ctx.beginPath();
     ctx.ellipse(tip + 1.2, 0, 2.5, 6, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
 
-    // 五连超级炮的炮口聚光：焦点在炮膛深处，多层向炮口收束的光锥 + 亮核，
-    // 只画在炮口内，不铺到筒身与天空。focus 0 时完全不画（普通炮无聚光）。
-    if (focus > 0) {
-      ctx.globalCompositeOperation = "lighter";
-      // 收束光锥：从炮口外沿向炮膛焦点汇聚的暖白光带（沿炮管轴向前方）。
-      for (let i = 0; i < 7; i += 1) {
-        const a = (Math.PI * 2 * i) / 7 + t * 0.6;
-        const ox = Math.cos(a) * 11;
-        const oy = Math.sin(a) * 14;
-        const beam = ctx.createLinearGradient(tip + ox, oy, tip + 2, 0);
-        beam.addColorStop(0, `rgba(255,236,190,0)`);
-        beam.addColorStop(1, `rgba(255,250,232,${(0.28 * focus * (0.7 + pulse * 0.3)).toFixed(3)})`);
-        ctx.fillStyle = beam;
-        ctx.beginPath();
-        ctx.moveTo(tip + ox, oy - 1.6);
-        ctx.lineTo(tip + 2, -1.2);
-        ctx.lineTo(tip + 2, 1.2);
-        ctx.lineTo(tip + ox, oy + 1.6);
-        ctx.closePath(); ctx.fill();
-      }
-      // 焦点亮核：炮膛深处一团随 charge 变亮的白热光。
-      const coreR = 5 + charge * 3 + pulse * 1.2;
-      const core = ctx.createRadialGradient(tip, 0, 0.4, tip, 0, coreR);
-      core.addColorStop(0, `rgba(255,255,250,${(0.92 * focus).toFixed(3)})`);
-      core.addColorStop(0.45, `rgba(255,238,192,${(0.5 * focus).toFixed(3)})`);
-      core.addColorStop(1, "rgba(255,196,107,0)");
-      ctx.fillStyle = core;
-      ctx.beginPath(); ctx.ellipse(tip, 0, coreR, coreR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
+  // 五连超级炮的炮口聚光：焦点在炮膛深处，多层收束光锥 + 亮核，只画在炮口内。
+  paintMuzzleFocus(ctx, clock, heat, strength) {
+    const tip = AIR_CANNON_BARREL;
+    const pulse = 0.5 + 0.5 * Math.sin(clock * 4.6);
+    ctx.globalCompositeOperation = "lighter";
+    for (let cone = 0; cone < 7; cone += 1) {
+      const a = (Math.PI * 2 * cone) / 7 + clock * 0.6;
+      const ox = Math.cos(a) * 11;
+      const oy = Math.sin(a) * 14;
+      const beam = ctx.createLinearGradient(tip + ox, oy, tip + 2, 0);
+      beam.addColorStop(0, "rgba(255,236,190,0)");
+      beam.addColorStop(1, `rgba(255,250,232,${(0.28 * strength * (0.7 + pulse * 0.3)).toFixed(3)})`);
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(tip + ox, oy - 1.6);
+      ctx.lineTo(tip + 2, -1.2);
+      ctx.lineTo(tip + 2, 1.2);
+      ctx.lineTo(tip + ox, oy + 1.6);
+      ctx.closePath(); ctx.fill();
     }
-    ctx.restore(); // 结束炮口段缩放
-    ctx.restore();
+    // 焦点亮核：炮膛深处一团随余热变亮的白热光。
+    const coreR = 5 + heat * 3 + pulse * 1.2;
+    const core = ctx.createRadialGradient(tip, 0, 0.4, tip, 0, coreR);
+    core.addColorStop(0, `rgba(255,255,250,${(0.92 * strength).toFixed(3)})`);
+    core.addColorStop(0.45, `rgba(255,238,192,${(0.5 * strength).toFixed(3)})`);
+    core.addColorStop(1, "rgba(255,196,107,0)");
+    ctx.fillStyle = core;
+    ctx.beginPath(); ctx.ellipse(tip, 0, coreR, coreR * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
 
-    // —— 空气跑动：炮口周围体积白雾 + 朝目标流动的半透明气带 ——
+  // 炮口外的空气跑动：体积白雾 + 向炮口收拢的环 + 朝目标流动的半透明气带。
+  paintBarrelAirflow(ctx, aim, heat) {
+    const clock = this.worldTime || 0;
     ctx.save();
     ctx.translate(aim.tip.x, aim.tip.y);
-    ctx.rotate(angle);
-    for (let i = 0; i < 12; i += 1) {
-      const life = (t * 0.38 + i / 12) % 1;
-      const side = i % 2 === 0 ? -1 : 1;
-      const a = side * (0.5 + (i % 3) * 0.35) + Math.sin(t * 0.9 + i) * 0.15;
+    ctx.rotate(aim.angle);
+    for (let puffIndex = 0; puffIndex < 12; puffIndex += 1) {
+      const life = (clock * 0.38 + puffIndex / 12) % 1;
+      const side = puffIndex % 2 === 0 ? -1 : 1;
+      const a = side * (0.5 + (puffIndex % 3) * 0.35) + Math.sin(clock * 0.9 + puffIndex) * 0.15;
       const px = -8 - life * 16 + Math.cos(a) * (5 + life * 13);
       const py = Math.sin(a) * (7 + life * 20);
       const r = 5 + life * 13;
       const puff = ctx.createRadialGradient(px, py, 0.5, px, py, r);
-      const alpha = 0.26 * (1 - life) * (0.75 + charge * 0.25);
+      const alpha = 0.26 * (1 - life) * (0.75 + heat * 0.25);
       puff.addColorStop(0, `rgba(246,252,252,${alpha.toFixed(3)})`);
       puff.addColorStop(0.45, `rgba(224,236,232,${(alpha * 0.55).toFixed(3)})`);
       puff.addColorStop(1, "rgba(200,220,216,0)");
@@ -4748,27 +4762,27 @@ export class TowerBuildGame {
       ctx.fill();
     }
     // 收缩环：从远处向炮口收拢，越近越小越亮。
-    for (let k = 0; k < 3; k += 1) {
-      const phase = (t * 1.35 + k / 3) % 1;
+    for (let ring = 0; ring < 3; ring += 1) {
+      const phase = (clock * 1.35 + ring / 3) % 1;
       const d = 34 - phase * 26;
       const r = 13 - phase * 7.5;
       const alpha = 0.28 + 0.55 * Math.sin(Math.PI * phase);
-      ctx.strokeStyle = k === 0
+      ctx.strokeStyle = ring === 0
         ? `rgba(255,255,255,${alpha.toFixed(3)})`
         : `rgba(255,214,150,${(alpha * 0.8).toFixed(3)})`;
-      ctx.lineWidth = k === 0 ? 2.2 : 1.5;
+      ctx.lineWidth = ring === 0 ? 2.2 : 1.5;
       ctx.beginPath();
       ctx.ellipse(d, 0, r * 0.42, r, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // 朝箱子流动的半透明气带：3 条羽化梯形 + 沿气带跑的亮段。
-    for (let k = 0; k < 3; k += 1) {
-      const off = (k - 1) * 5;
-      const band = ctx.createLinearGradient(6, off, 72, off * 1.6);
-      band.addColorStop(0, `rgba(246,252,252,${(0.28 + charge * 0.25).toFixed(3)})`);
-      band.addColorStop(0.5, "rgba(230,240,236,0.12)");
-      band.addColorStop(1, "rgba(220,230,226,0)");
-      ctx.fillStyle = band;
+    // 朝箱子流动的气带：三条羽化梯形 + 沿气带跑的亮段。
+    for (let band = 0; band < 3; band += 1) {
+      const off = (band - 1) * 5;
+      const stream = ctx.createLinearGradient(6, off, 72, off * 1.6);
+      stream.addColorStop(0, `rgba(246,252,252,${(0.28 + heat * 0.25).toFixed(3)})`);
+      stream.addColorStop(0.5, "rgba(230,240,236,0.12)");
+      stream.addColorStop(1, "rgba(220,230,226,0)");
+      ctx.fillStyle = stream;
       ctx.beginPath();
       ctx.moveTo(6, off - 3);
       ctx.lineTo(72, off * 1.6 - 7);
@@ -4776,7 +4790,7 @@ export class TowerBuildGame {
       ctx.lineTo(6, off + 3);
       ctx.closePath();
       ctx.fill();
-      const flow = (t * 1.6 + k * 0.33) % 1;
+      const flow = (clock * 1.6 + band * 0.33) % 1;
       const hx = 8 + flow * 58;
       const hy = off * (1 - flow * 0.4);
       ctx.strokeStyle = `rgba(255,255,255,${(0.5 * (1 - flow)).toFixed(3)})`;
@@ -4863,7 +4877,7 @@ export class TowerBuildGame {
     // 发射的空气炮也放大到 3 倍（普通炮 scale 0.6 → 超级炮 1.8）。
     const scale = isSuper ? 1.8 : 0.6;
     const chargeBoost = fx ? Math.min(1, fx.life / 0.16) : 0;
-    this.drawAirCannonBarrel(ctx, aim, chargeBoost, isSuper ? 1.5 : 1, isSuper ? 1 : 0, barrelScale);
+    this.paintPneumaticBarrel(ctx, aim, chargeBoost, isSuper ? 1.5 : 1, isSuper ? 1 : 0, barrelScale);
     if (!fx || !block) return;
     const p = Math.min(1, Math.max(0, fx.life / fx.total));
     const sx = aim.tip.x;
@@ -5646,7 +5660,7 @@ export class TowerBuildGame {
     // 凤凰例外：不画任何环绕环与环绕符号——那看起来是"一圈三角形火圈"，
     // 用户要的是凤凰身上冒火，所以凤凰只有本体火焰＋白热光＋上升火星。
     const isBlazeBody = id === "phoenix";
-    // 黑钢熔炉由 paintWeldMark 统一画白热锻缝，不再叠公共环＋四芒符号。
+    // 黑钢熔炉由 stampWeldScar 统一画白热锻缝，不再叠公共环＋四芒符号。
     const hasOwnWeldMark = id === "blacksteel";
     if (!isBlazeBody && !hasOwnWeldMark) {
       for (let k = 0; k < 2; k += 1) {
@@ -5673,7 +5687,7 @@ export class TowerBuildGame {
     // ③ 连击进化：由每套塔吊的专属形态随连击质变，不常驻数字。
     this.drawComboEvolutionForm(ctx, id, stage, progress, fade);
     // ④ 5 连起塔身能量增强：用绝对坐标短促扫过塔身，随后立刻恢复。
-    if (stage >= 3) this.drawComboTowerCharge(ctx, id, stage, progress, fade, fxX, fxY);
+    if (stage >= 3) this.paintMastChargeBand(ctx, id, stage, progress, fade, fxX, fxY);
     // ⑤ 冰川 3 连里程碑：只短暂出现一次，不做常驻连击数。
     if (stage === 2 && id === "glacier" && progress < 0.32) {
       ctx.save();
@@ -5690,34 +5704,37 @@ export class TowerBuildGame {
     ctx.restore();
   }
 
-  // 塔身能量增强：5 连/10 连时，沿塔身短促流过主题色充能带与扫描脉冲。
-  // 从落箱局部坐标还原到绝对坐标绘制，不读写游戏状态；透明度随 life 衰减。
-  drawComboTowerCharge(ctx, id, stage, progress, fade, fxX = 0, fxY = 0) {
+  // 塔身充能：5 连/10 连时沿左侧塔身短促流过一道主题色光柱与几条扫描横线。
+  // 传入的是落箱局部坐标，先还原成绝对坐标；只读 worldTime 与连击档位，不写任何游戏状态。
+  paintMastChargeBand(ctx, id, stage, progress, fade, originX = 0, originY = 0) {
     const theme = COMBO_THEME[id];
     if (!theme) return;
-    const mastX = MAST_LEFT + 22;
-    const top = BOOM_Y + 12;
-    const bottom = Math.max(top + 60, Math.min(GROUND, fxY + 120));
+    const railX = MAST_LEFT + 22;
+    const railTop = BOOM_Y + 12;
+    const railBottom = Math.max(railTop + 60, Math.min(GROUND, originY + 120));
+    const railHeight = railBottom - railTop;
+    const ultimate = stage >= 4;
     ctx.save();
-    ctx.translate(-fxX, -fxY);
-    const band = ctx.createLinearGradient(mastX, top, mastX, bottom);
-    band.addColorStop(0, themeRgba(theme.hot, 0));
-    band.addColorStop(0.35, themeRgba(theme.main, 0.55));
-    band.addColorStop(1, themeRgba(theme.main, 0));
-    ctx.fillStyle = band;
-    ctx.globalAlpha = fade * (stage >= 4 ? 0.72 : 0.55);
-    ctx.fillRect(mastX - 8, top, 16, bottom - top);
+    ctx.translate(-originX, -originY);
+    const glow = ctx.createLinearGradient(railX, railTop, railX, railBottom);
+    glow.addColorStop(0, themeRgba(theme.hot, 0));
+    glow.addColorStop(0.35, themeRgba(theme.main, 0.55));
+    glow.addColorStop(1, themeRgba(theme.main, 0));
+    ctx.fillStyle = glow;
+    ctx.globalAlpha = fade * (ultimate ? 0.72 : 0.55);
+    ctx.fillRect(railX - 8, railTop, 16, railHeight);
     ctx.strokeStyle = theme.hot;
     ctx.lineWidth = 1.6;
-    const pulses = stage >= 4 ? 7 : 4;
-    const t = this.worldTime || 0;
-    for (let i = 0; i < pulses; i += 1) {
-      const q = (t * 0.35 + i / pulses) % 1;
-      const y = top + (bottom - top) * q;
-      ctx.globalAlpha = fade * (0.22 + 0.5 * Math.sin(q * Math.PI)) * (1 - Math.abs(q - 0.5) * 0.4);
+    const sweeps = ultimate ? 7 : 4;
+    const clock = this.worldTime || 0;
+    for (let index = 0; index < sweeps; index += 1) {
+      const bite = (clock * 0.35 + index / sweeps) % 1;
+      const lineY = railTop + railHeight * bite;
+      // 中段最亮、两端收暗，读起来是「一层光沿塔身扫过」。
+      ctx.globalAlpha = fade * (0.22 + 0.5 * Math.sin(bite * Math.PI)) * (1 - Math.abs(bite - 0.5) * 0.4);
       ctx.beginPath();
-      ctx.moveTo(mastX - 9, y);
-      ctx.lineTo(mastX + 9, y);
+      ctx.moveTo(railX - 9, lineY);
+      ctx.lineTo(railX + 9, lineY);
       ctx.stroke();
     }
     ctx.restore();
@@ -5988,7 +6005,7 @@ export class TowerBuildGame {
       // 浴火重生：命中层已把凤凰换成「浑身火焰」的火凤素材，羽毛本身就是火。
       // 这里绝不再画任何环绕的火圈/锥形火舌，只叠加白热羽缘光与向上飘的火星；
       // 连击越高白热越亮、火星越多。素材与命中层同一变换，不会出现两只凤凰。
-      const blaze = this.assets?.phoenixBlazeSprite || this.assets?.phoenixSprite;
+      const blaze = this.assets?.phoenixEmberArt || this.assets?.phoenixSprite;
       const t = this.worldTime || 0;
       const rise = progress * 18;
       const scale = 1.28 + progress * 0.18;
@@ -6037,8 +6054,8 @@ export class TowerBuildGame {
       // 这里只叠加更宽的锻缝与更盛的汽，不重复画人/锤，也不铺环与四芒。
       const markSize = (14 + progress * 10) * reach;
       const heat = 1 - Math.min(1, Math.max(0, (progress - 0.2) / 0.55));
-      this.paintQuench(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
-      this.paintWeldMark(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
+      this.ventQuenchSteam(ctx, 0, -5, markSize * 1.05, fade * (strong ? 1 : 0.72), progress * 0.9);
+      this.stampWeldScar(ctx, 0, 0, markSize, fade * 0.9, strong ? 1.15 : 1, heat);
     } else if (id === "aureate") {
       // 鎏金圣殿：金色日冕环由箱心荡开，小冠尖沿环巡游，与鎏金圣殿箱同语汇。
       ctx.strokeStyle = theme.main;
@@ -6744,23 +6761,23 @@ export class TowerBuildGame {
       // ③ 淬火蒸汽：锤落之后(0.34+)从撞击点翻卷上升。
       if (progress > 0.34) {
         const q = (progress - 0.34) / 0.66;
-        this.paintQuench(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
+        this.ventQuenchSteam(ctx, strikeX, strikeY - 4, 20 + q * 16, fade * 0.85, q);
       }
       // ① 撞击火花：锤头接触箱面瞬间(0.3)最亮，之后冷却熄灭。
       if (progress > 0.26) {
         const spark = 22 + Math.min(1, (progress - 0.26) / 0.08) * 18;
-        this.paintWeldMark(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
+        this.stampWeldScar(ctx, strikeX, strikeY, spark, fade * 0.98, 1, heat);
       }
       // 每 5 次这一锤格外重：接触瞬间炸开一圈强气浪向四周扩散。
       if (everyFifth && progress > 0.3) {
         const wp = (progress - 0.3) / 0.7;
-        this.paintForgeWave(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
+        this.blastAnvilShock(ctx, strikeX, strikeY, wp, Math.min(1, fade * 1.5));
       }
       // 打铁匠：0~0.14 举锤蓄力，0.14~0.34 抡下砸中箱面，0.34~0.95 收势退场。
       if (progress < 0.95) {
         const swing = Math.min(1, Math.max(0, (progress - 0.14) / 0.2));
         const smithAlpha = fade * Math.min(1, (progress + 0.04) / 0.1) * Math.min(1, (0.95 - progress) / 0.22);
-        this.drawForgeSmith(ctx, -BOX * 0.78, -BOX * 0.3, 92, smithAlpha, swing);
+        this.paintSmithFigure(ctx, -BOX * 0.78, -BOX * 0.3, 92, smithAlpha, swing);
       }
     } else if (impact === "sanctumBurst") {
       // 鎏金圣殿：箱面绽开金色日冕光环 + 小冠尖上升，与鎏金圣殿箱联动。
@@ -6803,7 +6820,7 @@ export class TowerBuildGame {
     // 连续完美（stage≥1）直接用浑身火焰的浴火素材：火在羽毛上，不是绕一圈。
     const stage = chainTier(this.perfectChain);
     const sprite = stage >= 1
-      ? (this.assets?.phoenixBlazeSprite || this.assets?.phoenixSprite)
+      ? (this.assets?.phoenixEmberArt || this.assets?.phoenixSprite)
       : this.assets?.phoenixSprite;
     if (sprite?.width && sprite?.height) {
       ctx.save();
@@ -7253,62 +7270,6 @@ export class TowerBuildGame {
     ctx.fillRect(MAST_LEFT + 29, boomY + 24, 2, 2);
     ctx.fillRect(MAST_LEFT + 35, boomY + 24, 2, 2);
 
-    ctx.restore();
-  }
-
-  drawImperialCraneDetails(ctx, boomY) {
-    ctx.save();
-    ctx.shadowColor = "#d3a342";
-    ctx.shadowBlur = 6;
-    ctx.strokeStyle = "#d3a342";
-    ctx.lineWidth = 2;
-    for (let x = 102; x < 330; x += 58) {
-      ctx.beginPath();
-      ctx.arc(x, boomY, 10, 0, Math.PI);
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = "#171512";
-    ctx.beginPath();
-    ctx.moveTo(40, boomY + 14);
-    ctx.lineTo(91, boomY + 14);
-    ctx.lineTo(82, boomY + 7);
-    ctx.lineTo(50, boomY + 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#d3a342";
-    ctx.stroke();
-
-    for (const x of [112, 340]) {
-      ctx.strokeStyle = "#8b6a31";
-      ctx.beginPath();
-      ctx.moveTo(x, boomY + 15);
-      ctx.lineTo(x, boomY + 34);
-      ctx.stroke();
-      ctx.fillStyle = "#b92d25";
-      this.roundRect(ctx, x - 5, boomY + 31, 10, 15, 4);
-      ctx.fill();
-      ctx.fillStyle = "#ffb25a";
-      ctx.fillRect(x - 1, boomY + 34, 2, 8);
-    }
-
-    ctx.translate(350, boomY);
-    ctx.fillStyle = "#171512";
-    ctx.beginPath();
-    ctx.moveTo(-10, -8);
-    ctx.lineTo(4, -12);
-    ctx.lineTo(14, -4);
-    ctx.lineTo(7, 7);
-    ctx.lineTo(-9, 9);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#d3a342";
-    ctx.stroke();
-    ctx.fillStyle = "#ff664f";
-    ctx.beginPath();
-    ctx.arc(5, -4, 2, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 

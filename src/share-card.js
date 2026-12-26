@@ -63,7 +63,7 @@ function getCanvas() {
   return offscreenCanvas;
 }
 
-function roundRect(ctx, x, y, width, height, radius) {
+function roundedPath(ctx, x, y, width, height, radius) {
   ctx.beginPath();
   ctx.moveTo(x + radius, y);
   ctx.lineTo(x + width - radius, y);
@@ -77,8 +77,47 @@ function roundRect(ctx, x, y, width, height, radius) {
   ctx.closePath();
 }
 
+// 成绩模块的几何契约：与 scripts/generate-share-card.mjs 的画布坐标一致。
+const SCORE_BOX = { x: 76, y: 380, w: 516, h: 116, r: 20 };
+const SCORE_SPLIT_X = 376;
+const SCORE_LABEL_Y = 412;
+
+// 只负责成绩模块：深色底、金色描边、中间竖分隔线、左右两栏文字。
+function paintScoreModule(ctx, layers, areaName) {
+  const { x, y, w, h, r } = SCORE_BOX;
+  ctx.fillStyle = "#0a131a";
+  roundedPath(ctx, x, y, w, h, r);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 199, 77, 0.95)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(255, 199, 77, 0.28)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(SCORE_SPLIT_X, 404);
+  ctx.lineTo(SCORE_SPLIT_X, 474);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#9fb6c2";
+  ctx.font = '700 19px "PingFang SC", "Heiti SC", sans-serif';
+  ctx.fillText("本局成绩", 100, SCORE_LABEL_Y);
+  ctx.fillStyle = "#ffd45c";
+  ctx.font = '800 50px "PingFang SC", "Heiti SC", sans-serif';
+  ctx.fillText(`${layers} 层`, 100, 470, 200);
+
+  ctx.fillStyle = "#9fb6c2";
+  ctx.font = '700 18px "PingFang SC", "Heiti SC", sans-serif';
+  ctx.fillText("到达区域", 398, SCORE_LABEL_Y);
+  ctx.fillStyle = "#ffe6a8";
+  ctx.font = '700 32px "PingFang SC", "Heiti SC", sans-serif';
+  ctx.fillText(areaName, 398, 468, 170);
+}
+
 // 返回带本局层数与当前装备塔吊的临时图片；素材或导出不可用时退回静态分享图。
-export function createShareImageUrl(height, zone = getZone(height).name, craneId = activeCraneId) {
+export function composeShareCardImage(height, zone = getZone(height).name, craneId = activeCraneId) {
   const crane = craneImages.get(craneId || activeCraneId);
   if (!baseImage || !crane) return SHARE_IMAGE_URL;
   const canvas = getCanvas();
@@ -90,37 +129,7 @@ export function createShareImageUrl(height, zone = getZone(height).name, craneId
   ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   ctx.drawImage(baseImage, 0, 0, CARD_WIDTH, CARD_HEIGHT);
   ctx.drawImage(crane, CRANE_X, CRANE_Y, CRANE_W, CRANE_H);
-
-  // 与 scripts/generate-share-card.mjs 的成绩模块保持同一坐标契约。
-  ctx.fillStyle = "#0a131a";
-  roundRect(ctx, 76, 380, 516, 116, 20);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255, 199, 77, 0.95)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(255, 199, 77, 0.28)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(376, 404);
-  ctx.lineTo(376, 474);
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#9fb6c2";
-  ctx.font = '700 19px "PingFang SC", "Heiti SC", sans-serif';
-  ctx.fillText("本局成绩", 100, 412);
-  ctx.fillStyle = "#ffd45c";
-  ctx.font = '800 50px "PingFang SC", "Heiti SC", sans-serif';
-  ctx.fillText(`${height} 层`, 100, 470, 200);
-
-  ctx.fillStyle = "#9fb6c2";
-  ctx.font = '700 18px "PingFang SC", "Heiti SC", sans-serif';
-  ctx.fillText("到达区域", 398, 412);
-  ctx.fillStyle = "#ffe6a8";
-  ctx.font = '700 32px "PingFang SC", "Heiti SC", sans-serif';
-  ctx.fillText(zone, 398, 468, 170);
+  paintScoreModule(ctx, height, zone);
 
   try {
     return canvas.toTempFilePathSync({

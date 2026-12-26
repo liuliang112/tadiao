@@ -31,14 +31,21 @@ export function claimedAchievementIds(platform) {
   return Array.isArray(value) ? value.filter((id) => typeof id === "string") : [];
 }
 
-export function achievementStates(platform, bestClean) {
-  const claimed = claimedAchievementIds(platform);
-  return HEIGHT_MILESTONES.map((entry) => ({
+// 单条里程碑的状态视图：把「配置 + 已领存档 + 最高层」合成界面需要的三项派生字段。
+function milestoneView(entry, claimedIds, best) {
+  return {
     ...entry,
     reward: achievementRewardText(entry),
-    claimed: claimed.includes(entry.id),
-    unlocked: bestClean >= entry.height,
-  }));
+    claimed: claimedIds.has(entry.id),
+    unlocked: best >= entry.height,
+  };
+}
+
+// 高度里程（成就）页的数据源：存档只读一次放进集合，再逐条算领取状态。
+// 网页端与微信端都拿这一份结果渲染卡片，两边判定不会分叉。
+export function milestoneLedger(platform, bestClean) {
+  const claimedIds = new Set(claimedAchievementIds(platform));
+  return HEIGHT_MILESTONES.map((entry) => milestoneView(entry, claimedIds, bestClean));
 }
 
 // 返回奖励内容，由调用方自行加到钱包/仓库；只有达成且未领时才写入已领标记。

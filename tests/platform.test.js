@@ -13,9 +13,11 @@ test("share card generator keeps a crane-free base and a nebula default card", (
   assert.match(source, /width="580" height="688"/);
   assert.match(source, /const SCORE_PANEL = \{ x: 76, y: 380, w: 516, h: 116, radius: 20 \}/);
   const dynamic = fs.readFileSync(path.join(here, "../src/share-card.js"), "utf8");
-  assert.match(dynamic, /roundRect\(ctx, 76, 380, 516, 116, 20\)/);
-  assert.match(dynamic, /ctx\.moveTo\(376, 404\)/);
-  assert.match(dynamic, /ctx\.fillText\("到达区域", 398, 412\)/);
+  // 动态合成与脚本共用同一组几何常量：成绩框 76/380/516/116、分隔线 376、右栏 398。
+  assert.match(dynamic, /const SCORE_BOX = \{ x: 76, y: 380, w: 516, h: 116, r: 20 \}/);
+  assert.match(dynamic, /const SCORE_SPLIT_X = 376/);
+  assert.match(dynamic, /ctx\.moveTo\(SCORE_SPLIT_X, 404\)/);
+  assert.match(dynamic, /ctx\.fillText\("到达区域", 398, SCORE_LABEL_Y\)/);
   assert.ok(fs.existsSync(path.join(here, "../public/art/share-card-base.png")));
 });
 

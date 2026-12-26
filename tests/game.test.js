@@ -160,7 +160,7 @@ test("three-layer signature fx render on every crane without touching game state
         for (const life of [1, 0.8, 0.5, 0.1]) game.drawNebulaCollapse(ctx, 210, 300, life);
       }
       // 黑钢塔顶发射加强：钢流锻打，按连击三档绘制。鎏金圣殿的圣光柱激光已移除。
-      if (id === "blacksteel") { for (const tier of [0, 1, 2]) game.drawForgeStrike(ctx, 210, 300, 0.8, tier); }
+      if (id === "blacksteel") { for (const tier of [0, 1, 2]) game.pourMoltenStream(ctx, 210, 300, 0.8, tier); }
     }, id);
   }
 });
@@ -168,7 +168,7 @@ test("three-layer signature fx render on every crane without touching game state
 test("tower-top launch fx stay in the render layer only", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
-  for (const name of ["drawNebulaBeam", "drawForgeStrike"]) {
+  for (const name of ["drawNebulaBeam", "pourMoltenStream"]) {
     const start = source.indexOf(`${name}(ctx, landX, landY, life`);
     assert.ok(start >= 0, `${name} exists`);
     const body = source.slice(start, source.indexOf("\n  }\n", start));
@@ -195,16 +195,16 @@ test("only blacksteel keeps a tower-top launch; aureate laser is removed", () =>
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "../src/game.js"), "utf8");
   // 黑钢保留塔顶钢流锻打；鎏金圣殿的白色圣光柱按用户要求移除，不再登记发射分支。
-  assert.match(source, /id === "blacksteel"\) this\.drawForgeStrike\(ctx, fxX, fxY, fx\.life, comboTier\)/);
+  assert.match(source, /id === "blacksteel"\) this\.pourMoltenStream\(ctx, fxX, fxY, fx\.life, comboTier\)/);
   assert.doesNotMatch(source, /drawSanctumBeam/);
   assert.match(source, /鎏金圣殿的塔顶圣光柱激光已按用户要求移除/);
-  const forgeStart = source.indexOf("  drawForgeStrike(ctx, landX, landY, life");
+  const forgeStart = source.indexOf("  pourMoltenStream(ctx, landX, landY, life");
   const forge = source.slice(forgeStart, source.indexOf("// 蒸汽铁师瞄准", forgeStart));
   assert.match(forge, /自然下垂成弧/); // 熔流是有重力的弧线，不是僵直斜线
   assert.match(forge, /炉口火光/);
   assert.match(forge, /落点只做「送料」/); // 钢流只送料，铁匠由落箱命中层统一画一次，避免同帧两个铁匠
-  assert.match(forge, /paintQuench/); // 钢流砸中也要淬火，不只是白热锻缝
-  assert.doesNotMatch(forge, /drawForgeSmith/); // 塔顶钢流段不画铁匠
+  assert.match(forge, /ventQuenchSteam/); // 钢流砸中也要淬火，不只是白热锻缝
+  assert.doesNotMatch(forge, /paintSmithFigure/); // 塔顶钢流段不画铁匠
   // 落箱日冕 sanctumBurst 仍保留，属于落稳特效、不是激光。
   assert.match(source, /impact === "sanctumBurst"/);
 });
@@ -221,14 +221,14 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   // 主角是打铁匠，配以撞击火花(白热闪光+放射火星) + 淬火蒸汽；都是黑钢独有方法。
   // 命中三件套已拆到 src/fx/forge.js，铁匠本体仍在主类里，两块一起检查。
   const fxSource = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/fx/forge.js"), "utf8");
-  const smith = between("  drawForgeSmith(ctx, x, y, size, alpha, swing) {", "  drawCelebrationBirds(ctx");
+  const smith = between("  paintSmithFigure(ctx, x, y, size, alpha, swing) {", "  drawCelebrationBirds(ctx");
   const mark = `${fxSource}\n${smith}`;
   assert.match(mark, /heatTint/); // 火星颜色随温度冷却
   assert.match(mark, /放射状火星/); // 撞击点迸射，不是横向弧线
   assert.doesNotMatch(mark, /quadraticCurveTo\(x, y \+ size \* 0\.24/); // 旧锻缝弧线已删
   assert.match(mark, /quenchPlume/); // 淬火蒸汽：其他塔吊没有的"冒汽"质感
   assert.match(mark, /蒸汽刃/); // 淬火瞬间两侧喷出的白汽刃，不是圆灰雾
-  assert.match(mark, /drawForgeSmith/); // 打铁匠是主角：侧脸+络腮胡+护目镜+围裙+大锤
+  assert.match(mark, /paintSmithFigure/); // 打铁匠是主角：侧脸+络腮胡+护目镜+围裙+大锤
   assert.match(mark, /蓬松络腮胡/); // 可爱精致的络腮胡，分绺+高光
   assert.match(mark, /护目镜/);
   assert.match(mark, /皮围裙/);
@@ -252,25 +252,25 @@ test("blacksteel forge effects use one unique impact mark instead of repeated sp
   assert.doesNotMatch(forgeFlair, /drawComboMotif/);
   // 箱顶命中：打铁匠是主角，举锤砸下+锻缝火星，不再是同心环 + 12 枚四芒火星。
   const hammer = between('impact === "forgeHammer"', 'impact === "sanctumBurst"', source.indexOf("  drawSignatureFx(ctx, id, accent"));
-  assert.match(hammer, /paintWeldMark/);
-  assert.match(hammer, /drawForgeSmith/); // 铁匠只在落箱命中这一层出现
-  assert.match(hammer, /drawForgeSmith\(ctx, -BOX \* 0\.78, -BOX \* 0\.3, 92/); // 站位在箱子左侧（用户指定区域）
+  assert.match(hammer, /stampWeldScar/);
+  assert.match(hammer, /paintSmithFigure/); // 铁匠只在落箱命中这一层出现
+  assert.match(hammer, /paintSmithFigure\(ctx, -BOX \* 0\.78, -BOX \* 0\.3, 92/); // 站位在箱子左侧（用户指定区域）
   assert.match(hammer, /strikeY = -BOX \* 0\.5/); // 撞击点在箱子上表面，与锤头落点重合
   assert.match(hammer, /this\.height % 5 === 0/); // 加强 = 每 5 次锤击触发气浪，不再靠连击档位放大
-  assert.match(hammer, /paintForgeWave\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
+  assert.match(hammer, /blastAnvilShock\(ctx, strikeX, strikeY, wp/); // 气浪从锤点向外扩散
   assert.doesNotMatch(hammer, /const boost =|tier \* 0\.14/); // 旧的连击 boost 已移除
   assert.doesNotMatch(hammer, /drawComboMotif|const rings|ctx\.ellipse\(0, 0, r/);
   // 连击进化：加宽同一道锻缝，不重复画铁匠。
   const evoStart = source.indexOf("  drawComboEvolutionForm(ctx, id, tier");
   const forgeEvo = between('} else if (id === "blacksteel") {', '} else if (id === "aureate") {', evoStart);
-  assert.match(forgeEvo, /paintWeldMark/);
-  assert.doesNotMatch(forgeEvo, /drawComboMotif|ctx\.ellipse|drawForgeSmith/);
+  assert.match(forgeEvo, /stampWeldScar/);
+  assert.doesNotMatch(forgeEvo, /drawComboMotif|ctx\.ellipse|paintSmithFigure/);
   // 塔顶钢流落点沿用同一符号，保留发射加强但不再叠第二套环、不重复画铁匠。
-  const forgeStrike = between("  drawForgeStrike(ctx, landX", "// 蒸汽铁师瞄准");
+  const forgeStrike = between("  pourMoltenStream(ctx, landX", "// 蒸汽铁师瞄准");
   assert.match(forgeStrike, /落点只做「送料」/);
-  assert.match(forgeStrike, /paintWeldMark/);
-  assert.match(forgeStrike, /paintQuench/);
-  assert.doesNotMatch(forgeStrike, /drawForgeSmith/);
+  assert.match(forgeStrike, /stampWeldScar/);
+  assert.match(forgeStrike, /ventQuenchSteam/);
+  assert.doesNotMatch(forgeStrike, /paintSmithFigure/);
   assert.doesNotMatch(forgeStrike, /const rings =|drawComboMotif/);
   // 专属是符号本身，不是把公共 spark 换个转速：数据源不再指向 spark。
   assert.match(source, /blacksteel:\s*\{[^}]*motif:\s*"forgeSlag"/);
@@ -287,7 +287,7 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
   ctx.createLinearGradient = () => ({ addColorStop: noop });
   const game = Object.create(TowerBuildGame.prototype);
   let waves = 0;
-  game.paintForgeWave = () => { waves += 1; };
+  game.blastAnvilShock = () => { waves += 1; };
   // 锤头接触箱面之后(progress>0.3)才触发气浪；第 5/10 次落箱各一次，其他次数没有。
   for (const height of [1, 2, 3, 4, 5, 6, 9, 10]) {
     game.height = height;
@@ -301,7 +301,7 @@ test("blacksteel shockwave fires on every fifth hammer strike only", () => {
   assert.equal(waves, 0);
   // 气浪绘制方法本身只消费参数，多个扩散进度都能安全渲染。
   for (const p of [0.05, 0.3, 0.6, 0.99]) {
-    assert.doesNotThrow(() => TowerBuildGame.prototype.paintForgeWave.call(game, ctx, 0, 0, p, 0.7));
+    assert.doesNotThrow(() => TowerBuildGame.prototype.blastAnvilShock.call(game, ctx, 0, 0, p, 0.7));
   }
 });
 
@@ -332,7 +332,7 @@ test("tower-top perfectChain ring removed; perfectChain feedback lives only in t
   // 四档节奏 1/3/5/10；冰川按示例分级，其他塔吊只借用思路不硬搬冰鸟。
   assert.match(source, /perfectChain >= 10 \? 4 : perfectChain >= 5 \? 3 : perfectChain >= 3 \? 2 : perfectChain >= 1 \? 1 : 0/);
   assert.match(source, /完美连击 ×3/);
-  assert.match(source, /drawComboTowerCharge\(ctx, id, stage/);
+  assert.match(source, /paintMastChargeBand\(ctx, id, stage/);
   assert.match(source, /蓝色六角雪花＋白色亮芯向外爆发/);
   assert.match(source, /10 连虚影：/);
   assert.match(source, /id === "glacier"/);
@@ -409,7 +409,7 @@ test("tower-top perfectChain ring removed; perfectChain feedback lives only in t
   assert.doesNotMatch(evo, /环绕凤身的浴火火苗/);
   assert.doesNotMatch(evo, /createLinearGradient\(ringX/);
   const phoenixEvo = evo.slice(evo.indexOf('id === "phoenix"'), evo.indexOf('id === "volt"'));
-  assert.match(phoenixEvo, /phoenixBlazeSprite/);
+  assert.match(phoenixEvo, /phoenixEmberArt/);
   assert.match(phoenixEvo, /向上飘散/);
   // 升级层对凤凰跳过双层冲击环＋环绕符号（用户：那是假火圈，不是身上冒火）。
   const boostBody = source.slice(boostStart, source.indexOf("  drawComboEvolutionForm", boostStart));
@@ -417,7 +417,7 @@ test("tower-top perfectChain ring removed; perfectChain feedback lives only in t
   assert.match(boostBody, /hasOwnWeldMark = id === "blacksteel"/);
   assert.match(boostBody, /if \(!isBlazeBody && !hasOwnWeldMark\)/);
   // 命中剪影：连续完美时改用浴火素材，且不画落点火环。
-  assert.match(source, /phoenixBlazeSprite \|\| this\.assets\?\.phoenixSprite/);
+  assert.match(source, /phoenixEmberArt \|\| this\.assets\?\.phoenixSprite/);
   assert.doesNotMatch(source, /impact === "phoenixBurst"[^\n]*\n[^\n]*\n[^\n]*ring = /);
   const volt = source.slice(
     source.indexOf("drawVoltBolt(ctx, landX, landY, life, tier = 0)"),
@@ -580,9 +580,12 @@ test("first flight past Earth triggers one-shot UFO encounter; later passes use 
   game.startUfoEncounter();
   assert.ok(game.ufoEncounter);
   assert.equal(game.ufoEncounter.total, 11);
-  assert.equal(game.ufoEncounterDone, true);
-  // settleCargo() 里的 done 守卫保证正常游玩只触发一次。
-  assert.match(source, /!this\.ufoEncounterDone && this\.height >= ALTITUDE\.orbit\) this\.startUfoEncounter\(\)/);
+  assert.equal(game.ufoContactPlayed, true);
+  // settleCargo() 走 maybePlayUfoContact() 守卫，保证正常游玩只播一次。
+  assert.match(source, /this\.maybePlayUfoContact\(\);/);
+  const ufoGuard = source.slice(source.indexOf("  maybePlayUfoContact() {"), source.indexOf("  checkZoneChange() {"));
+  assert.match(ufoGuard, /if \(this\.ufoContactPlayed\) return;/);
+  assert.match(ufoGuard, /if \(this\.height < ALTITUDE\.orbit\) return;/);
   // 生命周期推进后自动结束。
   game.update(11.1);
   assert.equal(game.ufoEncounter, null);
@@ -654,13 +657,13 @@ test("achievement panel and daily share reward are wired into both clients", () 
   assert.match(css, /\.milestone-card\.ready \{[\s\S]*?border-color: #7de0e8;/);
   assert.match(ui, /entry\.claimed \? "#ffc857" : entry\.unlocked \? "#7de0e8"/);
   assert.doesNotMatch(css, /#7bd6a5|#2e6f5e/);
-  assert.match(web, /achievementStates\(platform, bestClean\)/);
+  assert.match(web, /milestoneLedger\(platform, bestClean\)/);
   assert.match(web, /formatBolts\(bolts\)/);
   assert.match(ui, /formatBolts\(this\.bolts\)/);
   assert.match(web, /redeemDailyShareTicket\(platform\)/);
   assert.match(web, /shareForReward/);
   assert.match(ui, /drawAchievements\(ctx\)/);
-  assert.match(ui, /claimHeightAchievement\(id\)/);
+  assert.match(ui, /redeemMilestoneCard\(id\)/);
   assert.match(ui, /settleShareTicket\(\)/);
   assert.match(ui, /screen === "achievements"/);
   assert.match(rewards, /record\.day === day \|\| record\.date === day/);
@@ -794,7 +797,7 @@ test("signature ultimates are decided at the landing instant, not by lingering p
       height: 10, cleanHeight: 10, score: 0, perfectChain,
       targetAngle: 0, hookAngularSpeed: 0, angle: 0, cameraX: 0, camera: 0,
       blocks: [], craneStyle: craneById("nebula"), skin: skinById("wood"),
-      ufoEncounterDone: true, challenge: null, pendingSwingTime: 0,
+      ufoContactPlayed: true, challenge: null, pendingSwingTime: 0,
       dropBox: { x: 0, material: "wood" }, // x=0 与 towerTopX() 一致 → 完美落箱
       towerTopX: () => 0, towerTopScreenY: () => 0,
       showLandingFeedback: () => {}, checkZoneChange: () => {},
@@ -836,22 +839,26 @@ test("steampunk fires a small air shell on every releaseCargo and a locked super
   assert.doesNotMatch(source, /drawSteamBlast/);
 
   const barrel = source.slice(
-    source.indexOf("  drawAirCannonBarrel(ctx, aim, charge = 0, muzzleScale = 1, focus = 0, barrelScale = 1) {"),
+    source.indexOf("  paintPneumaticBarrel(ctx, aim, heat = 0, nozzleZoom = 1, focusGlow = 0, assemblyZoom = 1) {"),
     source.indexOf("  // 五连超级大炮的锁定过程"),
   );
-  assert.match(barrel, /ctx\.rotate\(angle\)/);
-  assert.match(barrel, /ctx\.scale\(barrelScale, barrelScale\)/); // 整门炮一起放大，炮管变长变粗
-  assert.match(barrel, /整门炮（铰接座→筒身→炮口）一起放大/);
+  assert.match(barrel, /ctx\.rotate\(aim\.angle\)/);
+  assert.match(barrel, /ctx\.scale\(assemblyZoom, assemblyZoom\)/); // 整门炮一起放大，炮管变长变粗
+  assert.match(barrel, /炮口段以筒身末端为中心单独缩放/);
   assert.match(barrel, /暖铜内环/);
-  assert.match(barrel, /旋转涡轮叶片/);
+  assert.match(barrel, /六段短弧随 worldTime 转/);
   assert.match(barrel, /体积白雾/);
   assert.match(barrel, /半透明气带/);
   assert.match(barrel, /收缩环/);
-  // 五连超级炮：整炮放大 2 倍 + 炮口段再放大 1.5 倍 = 炮口绝对 3 倍（以 tip 为中心），并有只画在炮口内的收束聚光。
-  assert.match(barrel, /ctx\.scale\(muzzleScale, muzzleScale\)/);
-  assert.match(barrel, /if \(focus > 0\)/);
+  // 五连超级炮：整炮放大 2 倍 + 炮口段再放大 1.5 倍 = 炮口绝对 3 倍（以筒身末端为中心），并有只画在炮口内的收束聚光。
+  assert.match(barrel, /ctx\.scale\(nozzleZoom, nozzleZoom\)/);
+  assert.match(barrel, /if \(focusGlow > 0\)/);
   assert.match(barrel, /收束光锥/);
   assert.match(barrel, /焦点亮核/);
+  // 三段各自独立成方法，炮身/炮口/炮口外气流可以单独调试。
+  for (const part of ["paintBarrelBody(ctx)", "paintNozzleCrown(ctx", "paintBarrelAirflow(ctx"]) {
+    assert.ok(barrel.includes(`this.${part}`), part);
+  }
 
   const body = source.slice(source.indexOf("  drawAirCannon(ctx) {"), source.indexOf("  drawNebulaBeam(ctx"));
   assert.match(body, /drawAirCannonLock\(ctx, sx, sy, landX, landY, p \/ 0\.32\)/);
@@ -859,7 +866,7 @@ test("steampunk fires a small air shell on every releaseCargo and a locked super
   assert.match(body, /isSuper \? 1\.8 : 0\.6/);
   assert.match(body, /const barrelScale = isSuper \? 2 : 1/);
   assert.match(body, /this\.airCannonAim\(targetX, targetY, barrelScale\)/);
-  assert.match(body, /drawAirCannonBarrel\(ctx, aim, chargeBoost, isSuper \? 1\.5 : 1, isSuper \? 1 : 0, barrelScale\)/);
+  assert.match(body, /paintPneumaticBarrel\(ctx, aim, chargeBoost, isSuper \? 1\.5 : 1, isSuper \? 1 : 0, barrelScale\)/);
   assert.match(body, /气压炮！/);
   assert.match(body, /超级气压炮！/);
   assert.match(body, /createRadialGradient/);

@@ -22,3 +22,6 @@ project.private.config.json
 
 # 工作Buddy 本地数据
 .workbuddy/
+
+# 本地 Agent 会话附件与缓存
+.trae/

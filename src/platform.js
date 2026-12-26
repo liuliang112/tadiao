@@ -2,7 +2,7 @@ import { createRewardGate } from "../vendor/wx-canvas-kit/src/reward-gate.js";
 import { pulse } from "../vendor/wx-canvas-kit/src/haptics.js";
 import { postOpenDataMessage, resizeSharedCanvas } from "../vendor/wx-canvas-kit/src/open-data.js";
 import { readValue, writeValue } from "../vendor/wx-canvas-kit/src/storage.js";
-import { createShareImageUrl, SHARE_IMAGE_URL } from "./share-card.js";
+import { composeShareCardImage, SHARE_IMAGE_URL } from "./share-card.js";
 
 const isWeChat = typeof wx !== "undefined";
 
@@ -70,7 +70,7 @@ export function shareContent(height, zone, { scoreTitle = false, craneId } = {})
     title: hasScore && scoreTitle
       ? `我在塔吊叠叠乐叠到了${height}层，到${zone}了，来比比`
       : "来玩塔吊叠叠乐，看看谁能吊得更高",
-    imageUrl: hasScore ? createShareImageUrl(height, zone, craneId) : SHARE_IMAGE_URL,
+    imageUrl: hasScore ? composeShareCardImage(height, zone, craneId) : SHARE_IMAGE_URL,
     query: "from=share",
   };
 }
