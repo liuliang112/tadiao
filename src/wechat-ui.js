@@ -7,6 +7,7 @@ import {
   CRANE_CATALOG,
   CURRENCY_NAME,
   LEGACY_BACKDROP_KEY,
+  RESULT_AD_COINS_ENTRY,
   SKINS,
   WELCOME_GIFT,
   sortByRank,
@@ -461,8 +462,8 @@ export class WechatUI {
     ctx.font = "600 9px sans-serif";
     ctx.fillStyle = share.claimed ? "#9fb8c2" : "#ffe6a1";
     ctx.fillText(share.claimed
-      ? "今日分享奖励已领 · 明天再来"
-      : `今日战绩发好友 · 领 ${share.nuts} ${CURRENCY_NAME}`, 199, shareY + 14);
+      ? "今日已分享 · 明天再来"
+      : "把今日战绩晒给好友", 199, shareY + 14);
 
     // 单一底部面板：顶边对齐箱子落点（534，约 77%），画布不再另画一块地面，
     // 避免「画布地面块 + UI 面板块」上下叠成两块、中间露天空缝。
@@ -940,7 +941,9 @@ export class WechatUI {
     const buttons = [];
     let y = 286 + top;
     const adContinue = Boolean(this.result?.canAdContinue) && this.platform.rewardAdAvailable?.("continue");
-    const adCoins = Boolean(this.platform.rewardAdAvailable?.("coins"));
+    // 「看广告领 30 配重块」入口由 RESULT_AD_COINS_ENTRY 控制，默认关闭：按钮不渲染，
+    // 广告调用与发放逻辑仍保留；续吊入口不受这个开关影响。
+    const adCoins = RESULT_AD_COINS_ENTRY && Boolean(this.platform.rewardAdAvailable?.("coins"));
     if (this.result?.canContinue) {
       buttons.push({ id: "continue", y, h: 48 });
       this.button(ctx, 44, y, 302, 48, "免费续吊一次");
@@ -955,10 +958,8 @@ export class WechatUI {
     this.button(ctx, 44, y, 302, 48, "重新开始", true);
     y += 58;
     buttons.push({ id: "share", y, h: 48 });
-    const shareState = dailyShareTicket(this.platform);
-    this.button(ctx, 44, y, 302, 48, shareState.claimed
-      ? "发给好友比一层（今日分享奖励已领）"
-      : `发给好友比一层 · 领 ${shareState.nuts} ${CURRENCY_NAME}`);
+    // 分享按钮只描述分享本身，不出现奖励承诺；层数取本局实际成绩。
+    this.button(ctx, 44, y, 302, 48, `把这 ${this.result?.height || 0} 层战绩晒给好友`);
     y += 58;
     buttons.push({ id: "home", y, h: 48 });
     this.button(ctx, 44, y, 302, 48, "返回首页");
@@ -1170,16 +1171,13 @@ export class WechatUI {
     this.showToast(`成就达成，${granted.reward}`);
   }
 
+  // 每日分享奖励改为静默入账：分享按钮不再承诺奖励，成功或已领过都不弹提示。
   settleShareTicket() {
     const state = dailyShareTicket(this.platform);
-    if (state.claimed || !redeemDailyShareTicket(this.platform)) {
-      this.showToast("今日分享奖励已领，明天再来");
-      return;
-    }
+    if (state.claimed || !redeemDailyShareTicket(this.platform)) return;
     this.bolts += state.nuts;
     this.save();
     this.game.render();
-    this.showToast(`分享成功，${state.nuts} ${CURRENCY_NAME}已入库`);
   }
 
   async shareFromHome() {
@@ -1344,7 +1342,6 @@ export class WechatUI {
           this.equippedCrane,
         );
         if (sent) this.settleShareTicket();
-        else this.showToast("分享未完成，今日奖励未发放");
       } else if (hit?.id === "retry") this.game.start();
       else if (hit?.id === "home") this.openHome();
       return;

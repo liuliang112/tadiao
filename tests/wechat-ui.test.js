@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WechatUI } from "../src/wechat-ui.js";
-import { WELCOME_GIFT } from "../src/catalog.js";
+import { RESULT_AD_COINS_ENTRY, WELCOME_GIFT } from "../src/catalog.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = fs.readFileSync(path.join(here, "../src/wechat-ui.js"), "utf8");
@@ -271,6 +271,50 @@ test("WeChat achievement and daily share rewards pay once through shared helpers
   assert.equal(ui.bolts, 250);
   ui.settleShareTicket();
   assert.equal(ui.bolts, 250);
+});
+
+test("WeChat result share button only describes sharing and pays the bonus silently", () => {
+  const text = [];
+  const toasts = [];
+  const store = new Map();
+  const noop = () => {};
+  const ctx = {
+    measureText: (value) => ({ width: String(value).length * 10 }),
+    createLinearGradient: () => ({ addColorStop: noop }),
+    fillText: (value) => text.push(String(value)),
+  };
+  for (const key of ["fill", "stroke", "beginPath", "moveTo", "lineTo", "arc", "arcTo",
+    "ellipse", "closePath", "fillRect", "drawImage", "save", "restore", "clip"]) ctx[key] = noop;
+  const ui = Object.create(WechatUI.prototype);
+  Object.assign(ui, {
+    result: { height: 17, zone: "云海", earnedBolts: 40 },
+    resultButtons: [],
+    adBusy: "",
+    bolts: 0,
+    platform: {
+      load: (key, fallback) => (store.has(key) ? store.get(key) : fallback),
+      save: (key, value) => { store.set(key, value); },
+      // 假设广告位已接入且处于预览态：领配重块入口仍应被开关挡住不渲染。
+      rewardAdAvailable: () => true,
+      isRewardAdPreview: () => true,
+    },
+    game: { chromeShift: () => 0, render: () => {} },
+    save: () => {},
+    showToast: (message) => toasts.push(message),
+  });
+  ui.drawResult(ctx);
+  assert.ok(text.includes("把这 17 层战绩晒给好友"), "share button must use this run's height");
+  assert.ok(text.every((value) => !/领\s*\d|奖励/.test(value)), "result dialog must not promise rewards");
+  // 「看广告领 30 配重块」入口默认关闭：广告位可用时也不出按钮、不出文案。
+  assert.equal(RESULT_AD_COINS_ENTRY, false);
+  assert.ok(!ui.resultButtons.some((button) => button.id === "ad-coins"), "ad-coins entry must stay hidden");
+  assert.ok(text.every((value) => !value.includes("看广告领")), "ad-coins copy must not be drawn");
+  // 分享成功后的每日分享奖励仍然发放，但只静默入账，不弹任何提示。
+  ui.settleShareTicket();
+  assert.equal(ui.bolts, 100);
+  ui.settleShareTicket();
+  assert.equal(ui.bolts, 100);
+  assert.equal(toasts.length, 0);
 });
 
 test("WeChat play screen has a top-right pause that freezes the loop and offers resume/exit", () => {

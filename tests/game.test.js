@@ -662,6 +662,16 @@ test("achievement panel and daily share reward are wired into both clients", () 
   assert.match(ui, /formatBolts\(this\.bolts\)/);
   assert.match(web, /redeemDailyShareTicket\(platform\)/);
   assert.match(web, /shareForReward/);
+  // 结算页分享按钮只描述分享行为；每日分享奖励双端都改为静默入账，不再有「分享成功 +100」提示。
+  assert.match(web, /把这 \$\{result\.height\} 层战绩晒给好友/);
+  assert.doesNotMatch(web, /分享成功，\$\{state\.nuts\}/);
+  assert.doesNotMatch(ui, /分享成功，\$\{state\.nuts\}/);
+  // 首页分享胶囊同样只写纯分享文案，不出现奖励金额。
+  assert.match(html, /把今日战绩晒给好友/);
+  assert.doesNotMatch(html, /领 \d+ 配重块/);
+  assert.doesNotMatch(web, /今日战绩发好友 · 领/);
+  assert.doesNotMatch(ui, /今日战绩发好友 · 领/);
+  assert.doesNotMatch(rewards, /今日分享可领/);
   assert.match(ui, /drawAchievements\(ctx\)/);
   assert.match(ui, /redeemMilestoneCard\(id\)/);
   assert.match(ui, /settleShareTicket\(\)/);

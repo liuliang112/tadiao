@@ -149,6 +149,8 @@ const game = new TowerBuildGame(canvas, {
     document.querySelector("#result-reason").textContent = result.reason;
     document.querySelector("#result-height").textContent = `${result.height} 层`;
     document.querySelector("#result-zone").textContent = `到达${result.zone}`;
+    // 分享按钮只描述分享本身，不出现奖励承诺；层数取本局实际成绩。
+    document.querySelector("#share-button").textContent = `把这 ${result.height} 层战绩晒给好友`;
     playGameOver();
     document.querySelector("#result-score").textContent = result.score;
     continueButton.classList.toggle("hidden", !result.canContinue || result.demoMode);
@@ -363,12 +365,9 @@ function updateDailyShareHint() {
   const state = dailyShareTicket(platform);
   const chip = document.querySelector("#daily-share-button");
   chip.querySelector(".daily-share-text").textContent = state.claimed
-    ? "今天的分享奖励已领 · 明天再来"
-    : `今日战绩发好友 · 领 ${state.nuts} ${CURRENCY_NAME}`;
+    ? "今日已分享 · 明天再来"
+    : "把今日战绩晒给好友";
   chip.classList.toggle("claimed", state.claimed);
-  document.querySelector("#share-button").textContent = state.claimed
-    ? "发给好友比一层（今日分享奖励已领）"
-    : `发给好友比一层 · 领 ${state.nuts} ${CURRENCY_NAME}`;
 }
 
 async function shareForReward() {
@@ -397,13 +396,13 @@ async function shareForReward() {
       showToast(text);
     }
   }
+  // 每日分享奖励静默入账：分享按钮不承诺奖励，成功或已领过都不弹提示。
   if (shared && redeemDailyShareTicket(platform)) {
     bolts += state.nuts;
     platform.save("bolts", bolts);
     updateWallets();
     renderAchievements();
     updateDailyShareHint();
-    showToast(`分享成功，${state.nuts} ${CURRENCY_NAME}已入库`);
   }
 }
 

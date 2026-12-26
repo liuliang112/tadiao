@@ -66,7 +66,8 @@ export function dailyShareTicket(platform, now = new Date()) {
   return {
     claimed,
     nuts: DAILY_SHARE_BONUS.nuts,
-    text: claimed ? "今天的分享奖励已领" : `今日分享可领 ${DAILY_SHARE_BONUS.nuts} ${CURRENCY_NAME}`,
+    // 界面文案：只描述分享本身，奖励静默发放，因此这里不写任何奖励承诺。
+    text: claimed ? "今日已分享 · 明天再来" : "把今日战绩晒给好友",
   };
 }
 

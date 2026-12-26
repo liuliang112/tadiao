@@ -519,6 +519,11 @@ export const HEIGHT_MILESTONES = [
 // 每日分享奖励：按本地自然日去重，分享成功后才发；两端共用同一份数值。
 export const DAILY_SHARE_BONUS = { nuts: 100, flag: "dailyShareReward" };
 
+// 结算页「看广告领 30 配重块」入口开关：广告位尚未接入，默认关闭（按钮不渲染），
+// 领取逻辑与广告调用保留；接上流量主广告位后把这里改成 true 即恢复显示。
+// 只作用于「领配重块」入口，结算页的续吊入口不受影响。
+export const RESULT_AD_COINS_ENTRY = false;
+
 export const COIN_PACKS = [
   { id: "coins_60", coins: 60, price: 6, label: "小袋" },
   { id: "coins_330", coins: 330, price: 30, label: "常用袋", bonus: "多 30" },
